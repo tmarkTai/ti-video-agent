@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cài bộ skill ti-* trên macOS. Chạy lại bao nhiêu lần cũng được.
 #   bash install.sh            kiểm tra, tạo thư mục, liên kết skill, tạo config.json nếu chưa có
-#   bash install.sh --install  như trên, và tự `brew install` công cụ thiếu, tải model chép lời nếu thiếu
+#   bash install.sh --install  như trên, và tự `brew install` công cụ thiếu, `npm ci`, tải model chép lời nếu thiếu
+# Không bao giờ tự cài Google Chrome và không sửa config.json đã có. Còn thiếu gì thì thoát mã 1 và nói rõ cách xử lý.
 set -euo pipefail
 
 INSTALL=0
@@ -24,7 +25,7 @@ SUMMARY=()
 
 # 1. Công cụ (lệnh:gói brew)
 MISSING_PKGS=()
-for pair in node:node ffmpeg:ffmpeg ffprobe:ffmpeg whisper-cli:whisper-cpp yt-dlp:yt-dlp gh:gh uv:uv; do
+for pair in node:node ffmpeg:ffmpeg ffprobe:ffmpeg whisper-cli:whisper-cpp yt-dlp:yt-dlp uv:uv; do
   cmd="${pair%%:*}"; pkg="${pair##*:}"
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "Thiếu: $cmd"
@@ -50,7 +51,34 @@ if (( ${#MISSING_PKGS[@]} )); then
     exit 1
   fi
 else
-  SUMMARY+=("Công cụ: đủ (node $(node -v), ffmpeg, ffprobe, whisper-cli, yt-dlp, gh, uv)")
+  SUMMARY+=("Công cụ: đủ (node $(node -v), ffmpeg, ffprobe, whisper-cli, yt-dlp, uv)")
+fi
+if command -v gh >/dev/null 2>&1; then
+  SUMMARY+=("Tuỳ chọn: gh có sẵn (không bắt buộc)")
+else
+  SUMMARY+=("Tuỳ chọn: gh chưa cài (không bắt buộc, bỏ qua được)")
+fi
+
+# 1b. Thư viện Node của repo (playwright-core, dùng để điều khiển trình duyệt đăng TikTok)
+if [[ -d "$REPO/node_modules/playwright-core" ]]; then
+  SUMMARY+=("Thư viện Node: có sẵn (node_modules/playwright-core)")
+elif (( INSTALL )); then
+  command -v npm >/dev/null 2>&1 || { echo "Thiếu npm (đi kèm node). Cài node rồi chạy lại." >&2; exit 1; }
+  (cd "$REPO" && npm ci)
+  SUMMARY+=("Thư viện Node: đã chạy npm ci")
+else
+  echo "Thiếu: node_modules/playwright-core. Chạy: cd \"$REPO\" && npm ci   (hoặc chạy lại: bash \"$REPO/install.sh\" --install)"
+  SUMMARY+=("Thư viện Node: THIẾU node_modules/playwright-core")
+  PROBLEMS=$((PROBLEMS + 1))
+fi
+
+# 1c. Google Chrome (chỉ kiểm tra, không bao giờ tự cài)
+if [[ -d "/Applications/Google Chrome.app" ]] || [[ -n "$(mdfind "kMDItemCFBundleIdentifier == 'com.google.Chrome'" 2>/dev/null | head -n 1)" ]]; then
+  SUMMARY+=("Google Chrome: đã cài")
+else
+  echo "Thiếu: Google Chrome. Tự tải và cài từ https://www.google.com/chrome rồi chạy lại install.sh (script này không cài Chrome)."
+  SUMMARY+=("Google Chrome: THIẾU (cần để đăng TikTok)")
+  PROBLEMS=$((PROBLEMS + 1))
 fi
 
 # 2. Thư mục làm việc
@@ -61,8 +89,16 @@ SUMMARY+=("Thư mục: $BASE/work/_inbox, $BASE/models")
 if [[ -f "$CONFIG" ]]; then
   SUMMARY+=("Cấu hình: giữ nguyên $CONFIG")
 else
-  cp "$REPO/config.example.json" "$CONFIG"
-  SUMMARY+=("Cấu hình: đã tạo $CONFIG từ mẫu (chạy skill ti-setup để điền)")
+  node -e '
+    const fs = require("fs");
+    const c = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    c.workDir = "~/VideoAgent/work";
+    c.modelPath = "~/VideoAgent/models/ggml-large-v3-turbo.bin";
+    c.profileDir = "~/VideoAgent/browser-profile";
+    fs.writeFileSync(process.argv[2], JSON.stringify(c, null, 2) + "\n");
+  ' "$REPO/config.example.json" "$CONFIG.part"
+  mv "$CONFIG.part" "$CONFIG"
+  SUMMARY+=("Cấu hình: đã tạo $CONFIG (workDir, modelPath, profileDir đã có đường dẫn thật; driveMedia, docsDir, sheetId còn PLACEHOLDER, chạy skill ti-setup để điền)")
 fi
 
 # 4. Model chép lời
@@ -107,7 +143,22 @@ for dir in "$REPO"/skills/ti-*/; do
 done
 SUMMARY+=("Skill đã liên kết vào $SKILLS_DIR: ${LINKED[*]:-không có}")
 
-# 6. Tóm tắt
+# 6. Skill HyperFrames (dùng để dựng video; cài từ nguồn chính thức của HyperFrames, script này không tự tải)
+HF_MISSING=()
+for hf in hyperframes hyperframes-core hyperframes-cli hyperframes-studio hyperframes-audio; do
+  [[ -e "$SKILLS_DIR/$hf" ]] || HF_MISSING+=("$hf")
+done
+if (( ${#HF_MISSING[@]} )); then
+  echo "Thiếu skill HyperFrames trong $SKILLS_DIR: ${HF_MISSING[*]}"
+  echo "Cài skill HyperFrames (lệnh theo tài liệu của HyperFrames):"
+  echo "  npx skills add heygen-com/hyperframes --all"
+  SUMMARY+=("Skill HyperFrames: THIẾU ${HF_MISSING[*]}")
+  PROBLEMS=$((PROBLEMS + 1))
+else
+  SUMMARY+=("Skill HyperFrames: đủ")
+fi
+
+# 7. Tóm tắt
 echo
 echo "== Kết quả cài đặt =="
 for s in "${SUMMARY[@]}"; do echo "- $s"; done
