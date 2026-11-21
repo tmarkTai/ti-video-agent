@@ -1,6 +1,8 @@
 {
   "driveMedia": "~/PLACEHOLDER/media",
   "workDir": "~/VideoAgent/work",
+  "profileDir": "~/VideoAgent/browser-profile",
+  "docsDir": "~/PLACEHOLDER/tai-lieu-kenh",
   "modelPath": "~/VideoAgent/models/PLACEHOLDER.bin",
   "sheetId": "PLACEHOLDER_SHEET_ID",
   "phase": "an_danh",
@@ -10,5 +12,5 @@
   "maxUploadsPerRun": 3,
   "bannedTerms": [],
   "holidays": [],
-  "vocabulary": "Ti, bảo hiểm, chứng chỉ, Bộ Tài chính, đại lý, hợp đồng bảo hiểm, nhân thọ, phi nhân thọ, U40"
+  "vocabulary": ""
 }
