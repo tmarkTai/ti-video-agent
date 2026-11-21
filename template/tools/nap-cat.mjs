@@ -11,13 +11,63 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { POSE_NAMES, POSE_TOP, PROPS, PROP_NAMES } from "./hinh-nguoi-que.mjs";
 
 export const W = 1080;
 export const H = 1920;
-export const POSES = ["dung_ke", "chi_tay", "vay", "gai_dau", "gio_tay"];
+export const POSES = POSE_NAMES;
 export const SIDES = ["left", "right", "center"];
 export const COVER_KINDS = ["hinh", "dau"];
-export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, voice: 10, music: 11 };
+export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, voice: 10, music: 11 };
+export const SCENE_BG = ["nen", "video"];
+export const FIGURE_ENTER = ["none", "walk_in", "pop", "fade"];
+export const PROP_ENTER = ["draw", "pop", "fade", "none"];
+export const PROP_LEAVE = ["fade", "ghost"];
+export const TRANSITIONS = ["cut", "gat"];
+/** Vùng chữ lớn của cảnh người que (px). */
+export const BIG_TEXT_ZONE = { x0: 120, y0: 300, x1: 888, y1: 620 };
+const SIDE_X = { left: 330, center: 540, right: 750 };
+
+/** Dải phụ đề (px) suy từ captions.day_phu_de / co_chu — giống compositions/captions.html. */
+export function captionBand(cut) {
+  const c = (cut && cut.captions) || {};
+  const day = isNum(c.day_phu_de) ? c.day_phu_de : 692;
+  const co = isNum(c.co_chu) ? c.co_chu : 76;
+  return { x0: 120, x1: 780, y0: H - day - Math.round(co * 1.28 + 34), y1: H - day + 12 };
+}
+
+/**
+ * Bố cục một cảnh người que: mặt sàn, cỡ người que, hộp người que và hộp từng đồ vật (px).
+ * Phụ đề ở nửa dưới (mặc định) → người que đứng ngay trên dải phụ đề; phụ đề đặt cao → người que
+ * đứng dưới dải phụ đề. Có chữ lớn → người que tự thu nhỏ để nằm dưới vùng chữ lớn.
+ */
+export function sceneLayout(cut, sc) {
+  const band = captionBand(cut);
+  const f = (sc && sc.figure) || null;
+  const low = band.y0 >= 960;
+  const hasBig = !!(sc && sc.text && sc.text.big);
+  const top = f && POSE_TOP[f.pose] != null ? POSE_TOP[f.pose] : 10;
+  const floor = f && isNum(f.floor) ? f.floor : low ? band.y0 - 40 : 1640;
+  let height = f && isNum(f.height) ? f.height : null;
+  if (height == null) {
+    const ceiling = hasBig ? BIG_TEXT_ZONE.y1 + 30 : low ? 200 : band.y1 + 30;
+    height = Math.max(300, Math.min(900, Math.floor((600 * (floor - ceiling)) / (566 - top))));
+  }
+  const u = height / 600;
+  const cx = SIDE_X[(f && f.side) || "center"] || 540;
+  const figBox = f ? { x0: cx - 200 * u, x1: cx + 200 * u, y0: floor - (560 - top) * u, y1: floor + 6 * u } : null;
+  const propBoxes = ((sc && sc.props) || []).map((p) => {
+    const def = PROPS[p && p.name];
+    if (!def || !isNum(p.x) || !isNum(p.y)) return null;
+    const k = (isNum(p.scale) ? p.scale : 1) * u;
+    const [b0, b1, b2, b3] = def.box;
+    const x0 = p.flip ? p.x - b2 * k : p.x + b0 * k;
+    const x1 = p.flip ? p.x - b0 * k : p.x + b2 * k;
+    return { x0, x1, y0: p.y + b1 * k, y1: p.y + b3 * k };
+  });
+  return { band, floor, height: Math.round(height), u, cx, figBox, propBoxes, low };
+}
+const hit = (a, b) => a && b && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const EPS = 1e-3;
 // Màu kênh: khoá trong kenh.json → biến CSS (mặc định = bảng màu trong style.css)
 export const COLOR_KEYS = { mau_nhan: "--mau-nhan", mau_chu: "--mau-chu", mau_nen: "--mau-nen", mau_tieu_de: "--mau-tieu-de" };
@@ -63,10 +113,78 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     }
   };
 
+  // cảnh người que (cảnh "nen" tự phủ hình, không cần cảnh quay)
+  const scenes = Array.isArray(cut.scenes) ? cut.scenes : cut.scenes == null ? [] : (err("scenes phải là mảng."), []);
+  const nenRanges = [];
+  scenes.forEach((sc, i) => {
+    const w = `scenes #${i + 1}`;
+    if (!sc || typeof sc !== "object") return err(`${w}: phải là object.`);
+    if (!range(w, sc.start, sc.end)) return;
+    const bg = sc.bg || "nen";
+    if (!SCENE_BG.includes(bg)) err(`${w}: bg phải là "nen" hoặc "video".`);
+    if (bg === "nen") nenRanges.push([sc.start, sc.end]);
+    if (sc.transition != null && !TRANSITIONS.includes(sc.transition)) err(`${w}: transition phải là "cut" hoặc "gat".`);
+    const f = sc.figure;
+    if (f != null) {
+      if (typeof f !== "object") err(`${w}: figure phải là object hoặc null.`);
+      else {
+        if (!POSES.includes(f.pose)) err(`${w}: figure.pose "${f.pose}" không có. Tư thế hợp lệ: ${POSES.join(", ")}.`);
+        if (f.side != null && !SIDES.includes(f.side)) err(`${w}: figure.side phải là left, center hoặc right.`);
+        if (f.height != null && (!isNum(f.height) || f.height < 300 || f.height > 1200)) err(`${w}: figure.height phải trong khoảng 300..1200.`);
+        if (f.floor != null && (!isNum(f.floor) || f.floor < 600 || f.floor > 1900)) err(`${w}: figure.floor phải trong khoảng 600..1900.`);
+        if (f.enter != null && !FIGURE_ENTER.includes(f.enter)) err(`${w}: figure.enter phải là một trong ${FIGURE_ENTER.join(", ")}.`);
+      }
+    }
+    const props = Array.isArray(sc.props) ? sc.props : sc.props == null ? [] : (err(`${w}: props phải là mảng.`), []);
+    const len = sc.end - sc.start;
+    props.forEach((p, j) => {
+      const pw = `${w} props #${j + 1}`;
+      if (!p || !PROPS[p.name]) return err(`${pw}: đồ vật "${p && p.name}" không có. Đồ vật hợp lệ: ${PROP_NAMES.join(", ")}.`);
+      if (!isNum(p.x) || !isNum(p.y)) err(`${pw}: x, y phải là số (px, điểm giữa đáy của đồ vật).`);
+      if (p.scale != null && (!isNum(p.scale) || p.scale < 0.2 || p.scale > 3)) err(`${pw}: scale phải trong khoảng 0.2..3.`);
+      if (p.enter != null && !PROP_ENTER.includes(p.enter)) err(`${pw}: enter phải là một trong ${PROP_ENTER.join(", ")}.`);
+      if (p.at != null && (!isNum(p.at) || p.at < 0 || p.at >= len)) err(`${pw}: at phải trong khoảng 0..${num(len)} (giây tính từ đầu cảnh).`);
+      if (p.layer != null && !["back", "front"].includes(p.layer)) err(`${pw}: layer phải là "back" hoặc "front".`);
+      if (p.leave != null) {
+        const l = p.leave;
+        if (!l || !isNum(l.at) || l.at < 0 || l.at >= len) err(`${pw}: leave.at phải trong khoảng 0..${num(len)}.`);
+        if (l && l.kind != null && !PROP_LEAVE.includes(l.kind)) err(`${pw}: leave.kind phải là "fade" hoặc "ghost".`);
+      }
+    });
+    if (sc.text != null) {
+      const t = sc.text;
+      if (typeof t !== "object" || typeof t.big !== "string" || !t.big.trim()) err(`${w}: text.big phải là chữ, không để trống.`);
+      else {
+        if (t.big.length > 60) err(`${w}: text.big dài quá 60 ký tự — chữ lớn chỉ nên là một câu ngắn.`);
+        if (t.highlight && !t.big.includes(t.highlight)) warnings.push(`${w}: text.highlight "${t.highlight}" không có trong text.big — bỏ qua phần nhấn.`);
+        if (!captionBand(cut).y0 || captionBand(cut).y0 < 960) err(`${w}: không dùng text.big khi phụ đề đặt cao (day_phu_de lớn) — hai lớp chữ sẽ chồng nhau.`);
+      }
+    }
+    // bố cục: người que và đồ vật không được đè lên dải phụ đề / vùng chữ lớn
+    if (errors.some((m) => m.startsWith(w))) return;
+    const L = sceneLayout(cut, sc);
+    if (hit(L.figBox, L.band)) err(`${w}: người que (y ${Math.round(L.figBox.y0)}–${Math.round(L.figBox.y1)}) đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}). Giảm figure.height hoặc bỏ figure.floor.`);
+    if (sc.text && sc.text.big && hit(L.figBox, BIG_TEXT_ZONE)) err(`${w}: người que (đỉnh y ${Math.round(L.figBox.y0)}) đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}). Giảm figure.height.`);
+    if (L.figBox && L.figBox.y0 < 150) warnings.push(`${w}: đầu người que lên tới y ${Math.round(L.figBox.y0)} — có thể bị thanh trên cùng của nền tảng che.`);
+    L.propBoxes.forEach((b, j) => {
+      if (!b) return;
+      if (hit(b, L.band)) err(`${w} props #${j + 1} (${props[j].name}): đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}); hộp đồ vật y ${Math.round(b.y0)}–${Math.round(b.y1)}.`);
+      if (sc.text && sc.text.big && hit(b, BIG_TEXT_ZONE)) err(`${w} props #${j + 1} (${props[j].name}): đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}).`);
+      if (b.x1 < 0 || b.x0 > W || b.y1 < 0 || b.y0 > H) warnings.push(`${w} props #${j + 1} (${props[j].name}): nằm ngoài khung hình.`);
+    });
+  });
+  noOverlap("scenes", scenes.filter((x) => x && isNum(x.start) && isNum(x.end)), (x) => x.start, (x) => x.end);
+  const sm0 = Array.isArray(cut.stickman) ? cut.stickman : [];
+  sm0.forEach((s, i) => {
+    if (s && nenRanges.some(([a, b]) => s.start < b - EPS && a < s.end - EPS))
+      warnings.push(`stickman #${i + 1}: trùng thời gian với một cảnh người que trên nền — sẽ có hai người que cùng lúc.`);
+  });
+
   // cảnh quay
-  if (!Array.isArray(cut.video) || !cut.video.length) err("video: cần ít nhất một đoạn cảnh quay.");
+  const video = Array.isArray(cut.video) ? cut.video : cut.video == null ? [] : (err("video phải là mảng."), []);
+  if (!video.length && !nenRanges.length) err("video: cần ít nhất một đoạn cảnh quay (hoặc các cảnh người que bg \"nen\").");
   else {
-    cut.video.forEach((v, i) => {
+    video.forEach((v, i) => {
       const w = `video #${i + 1}`;
       if (!v || typeof v.src !== "string" || !v.src) return err(`${w}: thiếu src.`);
       if (!exists(v.src)) err(`${w}: không thấy file ${v.src}.`);
@@ -76,15 +194,15 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (v.at + (v.out - v.in) > dur + EPS) err(`${w}: kết thúc ở ${num(v.at + v.out - v.in)}s, vượt quá độ dài clip ${dur}s.`);
     });
     if (!errors.some((m) => m.startsWith("video"))) {
-      noOverlap("video", cut.video, (v) => v.at, (v) => v.at + v.out - v.in);
-      // phải phủ kín 0..duration: chỗ hở sẽ ra màn hình đen
-      const pieces = cut.video.map((v) => [v.at, v.at + v.out - v.in]).sort((a, b) => a[0] - b[0]);
+      noOverlap("video", video, (v) => v.at, (v) => v.at + v.out - v.in);
+      // mọi thời điểm 0..duration phải có hình: một đoạn cảnh quay HOẶC một cảnh người que bg "nen"
+      const pieces = video.map((v) => [v.at, v.at + v.out - v.in]).concat(nenRanges).sort((a, b) => a[0] - b[0]);
       let t = 0;
       for (const [s, e] of pieces) {
-        if (s > t + EPS) err(`video: hở từ ${num(t)}s tới ${num(s)}s — chỗ hở sẽ ra màn hình đen. Các đoạn cảnh quay phải phủ kín 0..duration (cảnh chỉ có tiếng cũng cần một đoạn hình).`);
+        if (s > t + EPS) err(`video: hở từ ${num(t)}s tới ${num(s)}s — chỗ hở sẽ ra màn hình đen. Mỗi thời điểm 0..duration cần một đoạn cảnh quay hoặc một cảnh người que bg "nen" (cảnh chỉ có tiếng cũng cần một trong hai).`);
         t = Math.max(t, e);
       }
-      if (t < dur - EPS) err(`video: hở từ ${num(t)}s tới ${num(dur)}s (hết clip) — chỗ hở sẽ ra màn hình đen. Kéo dài đoạn cuối hoặc thêm đoạn hình.`);
+      if (t < dur - EPS) err(`video: hở từ ${num(t)}s tới ${num(dur)}s (hết clip) — chỗ hở sẽ ra màn hình đen. Kéo dài đoạn cuối, thêm đoạn hình hoặc một cảnh người que bg "nen".`);
     }
   }
 
@@ -133,7 +251,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   sm.forEach((s, i) => {
     const w = `stickman #${i + 1}`;
     if (!range(w, s && s.start, s && s.end)) return;
-    if (!POSES.includes(s.pose)) err(`${w}: pose phải là một trong ${POSES.join(", ")}.`);
+    if (!POSES.includes(s.pose)) err(`${w}: pose "${s.pose}" không có. Tư thế hợp lệ: ${POSES.join(", ")}.`);
     if (!SIDES.includes(s.side || "left")) err(`${w}: side phải là left, right hoặc center.`);
     if (s.height != null && (!isNum(s.height) || s.height < 200 || s.height > 900)) err(`${w}: height phải trong khoảng 200..900.`);
   });
@@ -243,7 +361,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         .join("\n")}\n      }\n    </style>`
     : "";
 
-  out["canh-quay"] = cut.video
+  out["canh-quay"] = (cut.video || [])
     .map((v, i) =>
       indent(
         [
@@ -282,6 +400,42 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         8,
       ),
     )
+    .join("\n");
+
+  out["canh-nen"] = (cut.scenes || [])
+    .map((sc, i) => {
+      const L = sceneLayout(cut, sc);
+      const f = sc.figure || null;
+      const props = (sc.props || []).map((p) => {
+        const o = { name: p.name, x: p.x, y: p.y };
+        for (const k of ["scale", "enter", "at", "flip", "layer", "leave"]) if (p[k] != null) o[k] = p[k];
+        return o;
+      });
+      return indent(
+        host({
+          id: `canh-nen-${i + 1}`,
+          cls: "lop-canh",
+          src: "compositions/canh-nen.html",
+          start: sc.start,
+          end: sc.end,
+          track: TRACK.scene,
+          kind: "graphics",
+          vars: {
+            nen: sc.bg || "nen",
+            tu_the: f ? f.pose : "none",
+            ben: (f && f.side) || "center",
+            cao: L.height,
+            san: Math.round(L.floor),
+            vao: (f && f.enter) || "none",
+            do_vat: JSON.stringify(props),
+            chu_lon: (sc.text && sc.text.big) || "",
+            chu_nhan: (sc.text && sc.text.highlight) || "",
+            chuyen: sc.transition || "cut",
+          },
+        }),
+        6,
+      );
+    })
     .join("\n");
 
   const cards = [];
@@ -483,7 +637,7 @@ function main(argv) {
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def;
   };
   const kenhIdx = argv.indexOf("--kenh");
-  const positional = argv.filter((a, i) => !a.startsWith("--") && i !== kenhIdx + 1);
+  const positional = argv.filter((a, i) => !a.startsWith("--") && (kenhIdx < 0 || i !== kenhIdx + 1));
   const cutPath = resolve(ROOT, positional[0] || "data/cat.json");
   const kenhPath = resolve(ROOT, flag("--kenh", "data/kenh.json"));
   const read = (p, label) => {
@@ -519,7 +673,7 @@ function main(argv) {
   const html = applyBlocks(readFileSync(idx, "utf8"), buildBlocks(cut, kenh, { exists }));
   writeFileSync(idx, html);
   console.log(
-    `Đã dựng index.html: ${cut.video.length} đoạn cảnh quay, ${(cut.covers || []).length} khối che, ` +
+    `Đã dựng index.html: ${(cut.video || []).length} đoạn cảnh quay, ${(cut.scenes || []).length} cảnh người que, ${(cut.covers || []).length} khối che, ` +
       `${(cut.stickman || []).length} lần người que, ${(cut.punchIn || []).length} lần zoom, dài ${num(cut.duration)}s.`,
   );
   return 0;

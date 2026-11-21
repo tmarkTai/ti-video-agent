@@ -62,12 +62,15 @@
         position: absolute;
         inset: 0;
       }
-      /* Thứ tự lớp: cảnh quay < che < thẻ < người que < phụ đề */
+      /* Thứ tự lớp: cảnh quay < che < cảnh người que < thẻ < người que < phụ đề */
       #khung-quay {
         z-index: 1;
       }
       #khung-quay > .lop-che {
         z-index: 10;
+      }
+      #root > .lop-canh {
+        z-index: 15;
       }
       #root > .lop-the {
         z-index: 20;
@@ -146,6 +149,8 @@
         ></div>
         <!-- CAT:KET-THUC che -->
       </div>
+      <!-- CAT:BAT-DAU canh-nen -->
+      <!-- CAT:KET-THUC canh-nen -->
       <!-- CAT:BAT-DAU the -->
       <div
         id="title"

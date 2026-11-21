@@ -64,6 +64,7 @@ ghi đè phụ đề.
 | 2 | Thẻ: tiêu đề mở, số liệu, thẻ kết | `cat.json → title, stat, endcard` | `index.html`: `title`, `stat-card`, `endcard` |
 | 3 | Nhân vật người que | `cat.json → stickman` (+ 1 cái vẫy tay ở thẻ kết) | `index.html`: `nq-N` (`compositions/stickman.html`) |
 | 4 | Phụ đề (một track duy nhất) | `nap-phu-de` | `compositions/captions.html` |
+| 5 | Cảnh người que (nền màu kênh, hoặc đè cảnh quay) | `cat.json → scenes` | `index.html`: `canh-nen-N` (`compositions/canh-nen.html`) |
 | 10 | Lời đọc `media/loi.wav` | `cat.json → voice` | `index.html`: `<audio id="loi">` |
 | 11 | Nhạc nền `media/nhac.mp3` (tuỳ chọn) | `cat.json → music` | `index.html`: `<audio id="nhac">` |
 
@@ -71,9 +72,10 @@ ghi đè phụ đề.
 
 1. cảnh quay;
 2. khối che;
-3. thẻ;
-4. người que;
-5. phụ đề.
+3. cảnh người que (`scenes`);
+4. thẻ;
+5. người que;
+6. phụ đề.
 
 Cảnh quay và khối che nằm chung trong khung `#khung-quay` (khung này không có thời gian) nên zoom
 cùng nhau.
@@ -159,9 +161,11 @@ Cách công cụ làm việc:
 node tools/ve-nguoi-que.mjs
 ```
 
-Sinh các file `assets/stickman/{dung_ke,chi_tay,vay,gai_dau,gio_tay,dau}.svg` và chèn hình vào
-`compositions/stickman.html` và `compositions/cover.html`. Muốn đổi dáng nhân vật thì sửa số đo
-trong file này rồi chạy lại.
+Mọi hình (tư thế + đồ vật) nằm ở **một chỗ**: `tools/hinh-nguoi-que.mjs`. Lệnh này sinh
+`assets/stickman/<tư thế>.svg` + `dau.svg`, chèn hình vào `compositions/stickman.html`,
+`compositions/canh-nen.html`, `compositions/cover.html`, và vẽ ảnh tổng hợp
+`docs/nguoi-que-va-do-vat.svg`. Muốn đổi dáng nhân vật thì sửa số đo trong `hinh-nguoi-que.mjs`
+rồi chạy lại (chạy nhiều lần cho cùng kết quả).
 
 ### Tự kiểm
 
@@ -203,7 +207,7 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `video[]` | có, ≥ 1 | `src` phải có file. `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). Cảnh chỉ có tiếng vẫn cần bên gọi cấp một đoạn hình phủ thời gian đó |
+| `video[]` | có, ≥ 1 (trừ khi đã có cảnh `scenes` nền `nen` phủ kín) | `src` phải có file. `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). **Luật phủ kín:** mỗi thời điểm phải có một đoạn cảnh quay **hoặc** một cảnh `scenes` nền `nen` — đoạn chỉ có tiếng thì dùng cảnh người que (xem [Clip chỉ có giọng kể](#clip-chỉ-có-giọng-kể)) |
 | `voice` | không | `{src}`, hoặc `null`. Phát từ 0 (hoặc `voice.start`) tới hết clip, âm lượng 1 |
 | `music` | không | `{src, level_db?}`, hoặc `null`. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào |
 | `punchIn[]` | không | `scale` 1–2, tâm zoom `x` 0–1080, `y` 0–1920. Các lần zoom không chồng nhau. Vào/ra 0.15 s |
@@ -213,7 +217,7 @@ trái là (0, 0).
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
 | `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920; `null` = che **cả khung** (0, 0, 1080, 1920). Toạ độ tính trên khung cảnh quay chưa zoom; khối che nằm trong khung zoom nên khi punch-in nó phóng to cùng cảnh quay và vẫn che đúng vùng đó. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
-| `stickman[]` | không | `pose` là `dung_ke`, `chi_tay`, `vay`, `gai_dau` hoặc `gio_tay`. `side` là `left`, `right` hoặc `center`. `height` 200–900, không bắt buộc (mặc định 300) |
+| `stickman[]` | không | `pose` là một trong 12 tư thế: `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay`, `ngoi`, `cui_dau`, `nhin_len`, `di_bo`, `om_dau`, `giang_tay`, `cam_dien_thoai`. `side` là `left`, `right` hoặc `center`. `height` 200–900, không bắt buộc (mặc định 300) |
 
 **Thẻ và phụ đề**
 
@@ -225,6 +229,113 @@ trái là (0, 0).
 | `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)) |
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
+
+## Clip chỉ có giọng kể
+
+Khi chỉ có giọng (không có cảnh quay), **người que đóng vai hình ảnh**: mỗi đoạn là một cảnh
+`scenes[]` trên nền màu kênh, người que lớn ở giữa khung, vài đồ vật tự vẽ nét. Có thể trộn với
+cảnh quay thật trong cùng một clip (đoạn có hình dùng `video`, đoạn không có hình dùng `scenes`).
+
+![Tư thế và đồ vật](docs/nguoi-que-va-do-vat.svg)
+
+### Bố cục (khung 1080×1920, phụ đề ở vị trí mặc định)
+
+| Vùng | y (px) | Ghi chú |
+| --- | --- | --- |
+| Chữ lớn (`text.big`) | 300–620 | x 120–888. Chỉ dùng khi phụ đề ở thấp (mặc định) |
+| Người que + đồ vật | trên dải phụ đề | sàn mặc định = mép trên dải phụ đề − 40 ≈ **1061**; đầu không lên quá y 150 |
+| Dải phụ đề | 1101–1240 (`day_phu_de` 692, `co_chu` 76) | x 120–780; suy từ `captions` — đổi cỡ chữ/độ cao thì dải đổi theo |
+| Chữ của nền tảng | dưới 1246 | để trống |
+
+Chiều cao người que mặc định: lớn nhất có thể (tối đa 900 px) mà vẫn nằm giữa trần (y 200, hoặc
+650 khi có chữ lớn) và sàn. Đặt `figure.height` (300–1200) để chỉnh; tư thế ngồi chỉ chiếm ~2/3
+chiều cao khung nên ngồi thường đặt 1000–1150. `figure.side`: `left` (tâm x 330), `center`
+(540), `right` (750). **`nap-cat` báo lỗi** khi hộp người que hoặc hộp một đồ vật chạm dải phụ đề
+(hay vùng chữ lớn khi có `text.big`), và cảnh báo khi đầu lên quá y 150 hoặc đồ vật ra ngoài khung.
+
+### Cú pháp
+
+```json
+"scenes": [
+  { "start": 0, "end": 13.3, "bg": "nen", "transition": "cut",
+    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "fade" },
+    "props": [
+      { "name": "ghe",     "x": 330, "y": 1061, "enter": "none" },
+      { "name": "hoa_don", "x": 800, "y": 880, "scale": 0.75, "enter": "draw", "at": 0.4 }
+    ] },
+  { "start": 13.3, "end": 16.3, "bg": "nen",
+    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "none" },
+    "props": [
+      { "name": "ghe",           "x": 330, "y": 1061, "enter": "none" },
+      { "name": "vi_tien_rong",  "x": 790, "y": 1050, "scale": 0.65, "at": 0.1 },
+      { "name": "mui_ten_xuong", "x": 805, "y": 780,  "scale": 0.7,  "at": 1.6 }
+    ] },
+  { "start": 16.3, "end": 21, "bg": "nen",
+    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "none" },
+    "props": [
+      { "name": "ghe",      "x": 330, "y": 1061, "enter": "none" },
+      { "name": "gia_dinh", "x": 800, "y": 1050, "scale": 0.62, "enter": "fade", "at": 0.1,
+        "leave": { "at": 1.9, "kind": "ghost" } }
+    ] }
+]
+```
+
+(Ví dụ trên là clip "tâm sự" 21 s: người que ngồi gục trên ghế; hoá đơn tự vẽ ra; tới "tài chính
+thì âm" thì ví rỗng + mũi tên xuống màu nhấn; tới "gia đình thì gần như không" thì ba người nhỏ mờ
+dần thành nét mảnh. Không cần `video`.)
+
+| Trường | Bắt buộc | Luật |
+| --- | --- | --- |
+| `start`, `end` | có | giây trên timeline; các cảnh không chồng nhau |
+| `bg` | không | `nen` (mặc định — nền màu kênh, **tự phủ hình** cho luật phủ kín) hoặc `video` (người que đè lên cảnh quay; vẫn cần `video` phủ thời gian đó) |
+| `transition` | không | `cut` (mặc định) hoặc `gat` — thanh màu nhấn quét ngang 0.42 s, cảnh mới lộ ra sau thanh. Phần phía trước thanh là những gì nằm dưới: sau một đoạn cảnh quay, cho đoạn đó chạy dài thêm ~0.5 s qua `start` của cảnh (cảnh quay được phép trùng cảnh nền) để thanh quét lên hình cũ; giữa hai cảnh nền thì phía trước thanh là màu nền |
+| `figure` | không | `{pose, side?, height?, floor?, enter?}`; `null`/bỏ trống = cảnh không có người que. `pose`: 12 tư thế ở dưới. `floor` (600–1900) = y của bàn chân. `enter`: `none` (mặc định), `fade`, `pop`, `walk_in` (đi từ mép vào) |
+| `props[]` | không | `{name, x, y, scale?, enter?, at?, flip?, layer?, leave?}`. `x, y` = **điểm giữa đáy** đồ vật (px). `scale` 0.2–3, nhân với tỉ lệ của người que trong cảnh (scale 1 = cùng tỉ lệ với người que). `enter`: `draw` (mặc định — tự vẽ nét), `pop`, `fade`, `none` (có sẵn — dùng để giữ một đồ vật qua lần cắt cảnh). `at` = giây tính từ đầu cảnh. `flip: true` lật ngang. `layer`: `back`/`front` (mặc định ghế, bàn, cửa, đèn đường, nhà, cầu thang, mưa nằm sau người que). `leave: {at, kind}`: `fade` (mờ hẳn) hoặc `ghost` (mờ một nửa, nét mảnh còn ~1/3 — "chỉ còn đường viền") |
+| `text` | không | `{big, highlight?}` — chữ lớn ≤ 60 ký tự ở vùng 300–620. Không dùng khi phụ đề đặt cao |
+
+Tên sai (tư thế, đồ vật) → `nap-cat` thoát mã 2 và in danh sách tên hợp lệ.
+
+**Tư thế (12):** `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay`, `ngoi` (ngồi gục, khuỷu tay
+trên gối — đặt ghế ở cùng `x` với tâm người que, `y` = sàn), `cui_dau`, `nhin_len`, `di_bo` (đi
+bộ, chân tay đưa đều, lặp được), `om_dau`, `giang_tay`, `cam_dien_thoai`. Tư thế nào cũng thở nhẹ
+và chớp mắt (theo timeline, tua tới đâu cũng đúng).
+
+**Đồ vật (19):** `ghe`, `ban`, `dien_thoai`, `hoa_don`, `vi_tien_rong`, `canh_cua`, `dong_ho`,
+`den_duong`, `trai_tim_nut`, `dau_hoi`, `bong_den`, `mui_ten_len`, `mui_ten_xuong`, `nha`,
+`gia_dinh`, `sach`, `to_giay_thi`, `mua`, `cau_thang`. Nét = `mau_chu`, điểm nhấn = `mau_nhan`
+(từ `kenh.json`), cùng độ dày nét với người que.
+
+**Cảnh nền và màu:** trên nền `nen`, người que đổi sang nét `mau_chu` (mặt tô `mau_nen`). Trên
+`video`, người que giữ nét mực + viền sáng như lớp `stickman`.
+
+### Thêm một đồ vật
+
+1. Mở `tools/hinh-nguoi-que.mjs`, thêm một mục vào `PROPS`:
+   ```js
+   coc: {
+     ten: "Cốc",
+     box: [-60, -150, 60, 0],            // [x0, y0, x1, y1] — gốc (0,0) là giữa đáy, y âm là lên trên
+     draw: (p) =>
+       p.line("M-50 -140 L-40 0 L40 0 L50 -140", W, "chu") +  // nét chính: vai "chu"
+       p.accent("M-30 -100 L30 -100"),                    // điểm nhấn: màu nhấn
+   },
+   ```
+   Đơn vị giống người que (khung 400×600, chân ở y 560, nét `W` = 12). Dùng `p.line` cho nét,
+   `p.shape` cho hình kín (tô `"nen"`), `p.accent` cho điểm nhấn, `p.dot` cho chấm. `box` phải bao
+   trọn hình — `nap-cat` dùng nó để kiểm tra đè phụ đề.
+2. Chạy `node tools/ve-nguoi-que.mjs` (chèn vào `canh-nen.html` + vẽ lại ảnh tổng hợp), rồi
+   `node --test tools/*.test.mjs`.
+3. Đồ vật "đứng sau" người que: thêm tên vào danh sách lớp sau trong `compositions/canh-nen.html`
+   (`SAU`), hoặc đặt `"layer": "back"` trong `cat.json`.
+
+### Mẹo dựng
+
+- Giữ ít chuyển động: một tư thế cho cả đoạn, đồ vật hiện đúng chữ then chốt (`at` = giây của chữ
+  đó trừ `start` của cảnh). Đo giây chữ bằng ffmpeg (`silencedetect`), đừng tin giờ từng chữ của
+  bản chép.
+- Muốn đồ vật vẫn còn khi sang cảnh sau (ví dụ cái ghế): lặp lại nó ở cảnh sau với `enter: "none"`
+  và cùng `x, y, scale`; người que để `enter: "none"`.
+- Không đặt `stickman[]` trùng thời gian một cảnh nền (sẽ có hai người que; `nap-cat` cảnh báo).
 
 ## Nhận diện kênh — `data/kenh.json`
 
@@ -311,7 +422,7 @@ Câu ~12 chữ cần giữ ≥ 4 giây.
 
 | Biến | Mặc định | Cho phép | Ý nghĩa |
 | --- | --- | --- | --- |
-| `tu_the` | `dung_ke` | `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay` | tư thế |
+| `tu_the` | `dung_ke` | `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay`, `ngoi`, `cui_dau`, `nhin_len`, `di_bo`, `om_dau`, `giang_tay`, `cam_dien_thoai` | tư thế |
 | `ben` | `left` | `left`, `right` (tự lật để quay vào giữa), `center` | chỗ đứng |
 | `cao` | 300 | 200–900 | chiều cao (px) |
 | `cach_day` | 380 | 380–1400 | cách mép dưới (px); không nhỏ hơn 380 để tránh chữ của nền tảng |

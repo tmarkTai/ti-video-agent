@@ -217,3 +217,110 @@ test("khối che nằm trong khung zoom, nên theo punch-in cùng cảnh quay", 
   // zoom tác động lên #khung-quay (chứa cả khối che), không lên từng video
   assert.match(html, /tl\.to\("#khung-quay"/);
 });
+
+// ---------------- cảnh người que (clip chỉ có giọng kể) ----------------
+const voiceOnly = () => ({
+  duration: 10,
+  voice: { src: "media/loi.wav" },
+  scenes: [
+    { start: 0, end: 6, bg: "nen", figure: { pose: "ngoi", side: "left" }, props: [{ name: "ghe", x: 330, y: 1061 }, { name: "hoa_don", x: 800, y: 880, scale: 0.75, at: 0.4 }] },
+    { start: 6, end: 10, bg: "nen", transition: "gat", figure: { pose: "cui_dau" }, props: [{ name: "gia_dinh", x: 800, y: 1050, scale: 0.6, leave: { at: 2, kind: "ghost" } }] },
+  ],
+});
+
+test("cảnh người que: clip không có cảnh quay vẫn hợp lệ, sinh khối canh-nen", () => {
+  assert.deepEqual(ok(voiceOnly()), []);
+  const html = build(voiceOnly());
+  assert.match(html, /id="canh-nen-1"[^>]*|id="canh-nen-1"/);
+  assert.match(html, /compositions\/canh-nen\.html/);
+  assert.match(html, /"tu_the":"ngoi"/);
+  assert.match(html, /"chuyen":"gat"/);
+  assert.match(html, /data-track-index="5"/);
+});
+
+test("cảnh người que: tư thế / đồ vật lạ → lỗi kèm danh sách tên hợp lệ", () => {
+  const a = voiceOnly();
+  a.scenes[0].figure.pose = "nhay_mua";
+  assert.ok(ok(a).some((m) => /nhay_mua/.test(m) && /ngoi, /.test(m) && /cam_dien_thoai/.test(m)), JSON.stringify(ok(a)));
+  const b = voiceOnly();
+  b.scenes[0].props[0].name = "xe_hoi";
+  assert.ok(ok(b).some((m) => /xe_hoi/.test(m) && /vi_tien_rong/.test(m) && /cau_thang/.test(m)), JSON.stringify(ok(b)));
+});
+
+test("cảnh người que: mọi thời điểm phải có cảnh quay HOẶC cảnh nền", () => {
+  const gap = voiceOnly();
+  gap.scenes[1].start = 7; // hở 6–7
+  assert.ok(ok(gap).some((m) => /hở từ 6s tới 7s/.test(m)), JSON.stringify(ok(gap)));
+  // trộn: cảnh quay 0–6, cảnh nền 6–10 → kín
+  const mix = voiceOnly();
+  mix.scenes.shift();
+  mix.video = [{ src: "media/a.mp4", in: 0, out: 6, at: 0 }];
+  assert.deepEqual(ok(mix), []);
+  // cảnh "video" (người que đè cảnh quay) không tự phủ hình
+  const ov = voiceOnly();
+  ov.scenes[0].bg = "video";
+  assert.ok(ok(ov).some((m) => /hở từ 0s tới 6s/.test(m)), JSON.stringify(ok(ov)));
+  const overlap = voiceOnly();
+  overlap.scenes[1].start = 5;
+  assert.ok(ok(overlap).some((m) => /scenes.*chồng/.test(m)));
+});
+
+test("cảnh người que: người que / đồ vật không được đè dải phụ đề hay vùng chữ lớn", () => {
+  const tall = voiceOnly();
+  tall.scenes[0].figure.floor = 1300;
+  assert.ok(ok(tall).some((m) => /người que .*dải phụ đề/.test(m)), JSON.stringify(ok(tall)));
+  const prop = voiceOnly();
+  prop.scenes[0].props[1].y = 1200;
+  assert.ok(ok(prop).some((m) => /hoa_don.*dải phụ đề/.test(m)), JSON.stringify(ok(prop)));
+  const big = voiceOnly();
+  big.scenes[0].text = { big: "Tài chính thì âm" };
+  big.scenes[0].figure.height = 1100;
+  assert.ok(ok(big).some((m) => /vùng chữ lớn/.test(m)), JSON.stringify(ok(big)));
+  big.scenes[0].figure.height = 600;
+  big.scenes[0].props = [];
+  assert.deepEqual(ok(big), []);
+});
+
+test("cảnh người que: giá trị enter / leave / transition sai bị chặn", () => {
+  const cases = [
+    [(c) => (c.scenes[0].figure.enter = "bay"), /figure.enter/],
+    [(c) => (c.scenes[0].props[0].enter = "lan"), /enter phải/],
+    [(c) => (c.scenes[0].props[1].at = 9), /at phải/],
+    [(c) => (c.scenes[1].props[0].leave.kind = "nổ"), /leave.kind/],
+    [(c) => (c.scenes[1].transition = "xoay"), /transition/],
+    [(c) => (c.scenes[0].bg = "anh"), /bg phải/],
+  ];
+  for (const [mut, re] of cases) {
+    const c = voiceOnly();
+    mut(c);
+    assert.ok(ok(c).some((m) => re.test(m)), `${re}: ${JSON.stringify(ok(c))}`);
+  }
+});
+
+test("không có scenes → khối canh-nen rỗng (đầu ra như trước)", () => {
+  const sample = JSON.parse(readFileSync(join(ROOT, "data/cat.json"), "utf8"));
+  const block = (h) => h.match(/<!-- CAT:BAT-DAU canh-nen -->([\s\S]*?)<!-- CAT:KET-THUC canh-nen -->/)[1].trim();
+  assert.equal(block(build(sample)), "");
+  assert.equal(block(SKELETON), "");
+  assert.doesNotMatch(build(sample), /canh-nen-1/);
+});
+
+test("dòng lệnh: tư thế lạ → thoát mã 2, in danh sách tên hợp lệ", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, writeFileSync: wf } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "nap-cat-"));
+  const c = voiceOnly();
+  c.scenes[0].figure.pose = "bay";
+  wf(join(dir, "cat.json"), JSON.stringify(c));
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/nap-cat.mjs"), join(dir, "cat.json"), "--kiem"], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /"bay" không có\. Tư thế hợp lệ: .*ngoi.*di_bo/);
+});
+
+test("đủ 12 tư thế và 19 đồ vật đã hứa", async () => {
+  const { POSE_NAMES, PROP_NAMES } = await import("./hinh-nguoi-que.mjs");
+  for (const k of ["dung_ke", "chi_tay", "vay", "gai_dau", "gio_tay", "ngoi", "cui_dau", "nhin_len", "di_bo", "om_dau", "giang_tay", "cam_dien_thoai"]) assert.ok(POSE_NAMES.includes(k), k);
+  for (const k of ["ghe", "ban", "dien_thoai", "hoa_don", "vi_tien_rong", "canh_cua", "dong_ho", "den_duong", "trai_tim_nut", "dau_hoi", "bong_den", "mui_ten_len", "mui_ten_xuong", "nha", "gia_dinh", "sach", "to_giay_thi", "mua", "cau_thang"])
+    assert.ok(PROP_NAMES.includes(k), k);
+});

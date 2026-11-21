@@ -1,123 +1,21 @@
 #!/usr/bin/env node
-// Vẽ nhân vật người que của kênh từ MỘT bộ toạ độ chung, rồi:
-//   1. ghi 5 file SVG tư thế + 1 file đầu (icon che mặt) vào assets/stickman/
-//   2. chép cùng hình vẽ vào compositions/stickman.html và compositions/cover.html
-//      (giữa hai dấu <!-- NGUOI-QUE:BAT-DAU --> ... <!-- NGUOI-QUE:KET-THUC -->)
-// Sửa hình thì sửa file này rồi chạy:  node tools/ve-nguoi-que.mjs
-import { writeFileSync, readFileSync, existsSync } from "node:fs";
+// Vẽ nhân vật người que và đồ vật của kênh từ MỘT bộ hình chung (tools/hinh-nguoi-que.mjs), rồi:
+//   1. ghi file SVG từng tư thế + icon đầu vào assets/stickman/ (mã màu mặc định)
+//   2. chép hình vào composition (dùng biến màu CSS, giữa các dấu NGUOI-QUE / DO-VAT):
+//        compositions/stickman.html   — người que đè lên cảnh quay
+//        compositions/canh-nen.html   — cảnh người que (nền màu kênh hoặc đè cảnh quay) + đồ vật
+//        compositions/cover.html      — icon đầu dùng che mặt
+//   3. vẽ ảnh tổng hợp docs/nguoi-que-va-do-vat.svg (xem nhanh mọi tư thế và đồ vật)
+// Chạy lại bao nhiêu lần cũng cho cùng kết quả.  node tools/ve-nguoi-que.mjs
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HEX, PROPS, VB, figure, head, painter, poses } from "./hinh-nguoi-que.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-// Màu theo VAI TRÒ (giống style.css): nhan = nét nhấn, nen = nét/mực, chu = mặt + quầng sáng.
-// File SVG độc lập dùng mã màu mặc định; hình chép vào composition dùng biến CSS
-// (style="stroke: var(--mau-nen)") để đổi theo màu kênh trong data/kenh.json.
-const HEX = { nhan: "#FFD23F", nen: "#15171C", chu: "#FFF8EA" };
-let MODE = "hex"; // "hex" | "var"
-const paint = (o) =>
-  MODE === "hex"
-    ? Object.entries(o).map(([k, r]) => `${k}="${HEX[r]}"`).join(" ")
-    : `style="${Object.entries(o).map(([k, r]) => `${k}: var(--mau-${r})`).join("; ")}"`;
-
-const W = 12; // nét thân
-const VB = "0 0 400 600";
-
-const line = (d, w = W, role = "nen") =>
-  `<path d="${d}" fill="none" ${paint({ stroke: role })} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const dot = (x, y, r, role = "nen") => `<circle cx="${x}" cy="${y}" r="${r}" ${paint({ fill: role })}/>`;
-// nét nhấn có viền mực bên dưới để đọc được trên nền sáng lẫn tối
-const accent = (d, w = 9) => line(d, w + 9, "nen") + line(d, w, "nhan");
-
-// ---- Đầu: tròn, kính tròn, một lọn tóc dựng (đặc điểm nhận diện của nhân vật) ----
-const MOUTH = () => ({
-  cuoi: line("M182 170 Q200 184 218 170", 7),
-  ke: line("M184 172 Q200 180 216 172", 7),
-  mo: `<path d="M178 166 Q200 200 222 166 Z" ${paint({ fill: "nen", stroke: "nen" })} stroke-width="5" stroke-linejoin="round"/>`,
-  ngo: line("M184 176 Q192 170 200 176 Q208 182 216 176", 6),
-});
-function head(mouth = "cuoi") {
-  return [
-    line("M196 64 C186 26 226 12 238 38", 10), // lọn tóc
-    `<circle cx="200" cy="130" r="68" ${paint({ fill: "chu", stroke: "nen" })} stroke-width="${W}"/>`,
-    // kính tròn
-    `<circle cx="172" cy="128" r="20" ${paint({ fill: "chu", stroke: "nen" })} stroke-width="7"/>`,
-    `<circle cx="228" cy="128" r="20" ${paint({ fill: "chu", stroke: "nen" })} stroke-width="7"/>`,
-    line("M192 126 Q200 119 208 126", 6),
-    dot(174, 130, 5.5),
-    dot(226, 130, 5.5),
-    MOUTH()[mouth],
-  ].join("");
-}
-
-const BODY = () => line("M200 198 L200 398");
-const LEGS = () => line("M200 398 L160 556 L136 560") + line("M200 398 L240 556 L264 560");
-const ARM_DOWN_L = () => line("M200 252 L160 322 L152 392") + dot(152, 392, 10);
-
-// Mỗi tư thế: tay trái, tay phải (nhóm có thể xoay quanh khuỷu), miệng, phụ kiện.
-// Toạ độ khuỷu ghi trong data-* để file composition biết tâm xoay.
-const makePoses = () => ({
-  dung_ke: {
-    ten: "Đứng kể",
-    mouth: "ke",
-    armL: ARM_DOWN_L(),
-    armR: { shoulder: "M200 252 L258 318", elbow: [258, 318], fore: line("M258 318 L300 262") + dot(300, 262, 11) },
-    extra: "",
-  },
-  chi_tay: {
-    ten: "Chỉ tay",
-    mouth: "cuoi",
-    armL: ARM_DOWN_L(),
-    armR: {
-      shoulder: "M200 252 L272 214",
-      elbow: [272, 214],
-      fore: line("M272 214 L338 166") + dot(338, 166, 10) + line("M338 166 L366 146", 9),
-    },
-    extra: "",
-  },
-  vay: {
-    ten: "Vẫy tay",
-    mouth: "mo",
-    armL: ARM_DOWN_L(),
-    armR: {
-      shoulder: "M200 252 L274 232",
-      elbow: [274, 232],
-      fore: line("M274 232 L300 150") + dot(300, 146, 14) + accent("M330 120 Q342 136 334 156", 6) + accent("M350 106 Q368 134 354 166", 6),
-    },
-    extra: "",
-  },
-  gai_dau: {
-    ten: "Gãi đầu",
-    mouth: "ngo",
-    armL: line("M200 252 L150 304 L188 350") + dot(188, 350, 10), // chống hông
-    armR: { shoulder: "M200 252 L292 262", elbow: [292, 262], fore: line("M292 262 L262 84") + dot(262, 82, 11) },
-    extra: `<g class="sm-fx">${accent("M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80", 8)}${dot(324, 100, 9, "nen")}${dot(324, 100, 5, "nhan")}</g>`,
-  },
-  gio_tay: {
-    ten: "Giơ tay mừng",
-    mouth: "mo",
-    armL: line("M200 252 L130 200 L104 112") + dot(104, 110, 12),
-    armR: { shoulder: "M200 252 L270 200", elbow: [270, 200], fore: line("M270 200 L296 112") + dot(296, 110, 12) },
-    extra: `<g class="sm-fx">${accent("M80 74 L58 52", 7)}${accent("M72 112 L42 112", 7)}${accent("M320 74 L342 52", 7)}${accent("M328 112 L358 112", 7)}</g>`,
-  },
-});
-
-const TEN = Object.fromEntries(Object.entries(makePoses()).map(([k, p]) => [k, p.ten]));
-
-function figure(key, { withFilter }) {
-  const p = makePoses()[key];
-  const [ex, ey] = p.armR.elbow;
-  const body = [
-    `<g class="sm-legs">${LEGS()}</g>`,
-    `<g class="sm-torso">${BODY()}</g>`,
-    `<g class="sm-arm-l">${p.armL}</g>`,
-    `<g class="sm-arm-r">${line(p.armR.shoulder)}<g class="sm-fore-r" data-ex="${ex}" data-ey="${ey}">${p.armR.fore}</g></g>`,
-    `<g class="sm-head">${head(p.mouth)}</g>`,
-    p.extra,
-  ].join("");
-  const filterAttr = withFilter ? ` filter="url(#vien-${key})"` : "";
-  return `<g class="sm-fig"${filterAttr}>${body}</g>`;
-}
+const HEX_P = painter("hex");
+const VAR_P = painter("var");
+const TEN = Object.fromEntries(Object.entries(poses(HEX_P)).map(([k, v]) => [k, v.ten]));
 
 const haloFilter = (id) =>
   `<defs><filter id="${id}" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">` +
@@ -127,41 +25,82 @@ const haloFilter = (id) =>
   `<feFlood flood-color="#000" flood-opacity="0.35"/><feComposite in2="bo" operator="in" result="s"/>` +
   `<feMerge><feMergeNode in="s"/><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 
-// ---- 1. File SVG độc lập (dùng được ở mọi nơi: Canva, thumbnail...) ----
+// ---- 1. File SVG độc lập (Canva, thumbnail…) ----
 for (const key of Object.keys(TEN)) {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB}" width="400" height="600">` +
-    `<title>Người que — ${TEN[key]}</title>${haloFilter("vien-" + key)}${figure(key, { withFilter: true })}</svg>\n`;
+    `<title>Người que — ${TEN[key]}</title>${haloFilter("vien-" + key)}${figure(HEX_P, key, { filterId: "vien-" + key })}</svg>\n`;
   writeFileSync(join(ROOT, "assets/stickman", key + ".svg"), svg);
 }
-// icon đầu (che mặt)
 const HEAD_VB = "112 12 176 196";
 writeFileSync(
   join(ROOT, "assets/stickman/dau.svg"),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD_VB}" width="352" height="392"><title>Người que — icon che mặt</title>${head("cuoi")}</svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD_VB}" width="352" height="392"><title>Người que — icon che mặt</title>${head(HEX_P, "cuoi")}</svg>\n`,
 );
 
-// ---- 2. Chép vào composition (màu theo biến CSS của kênh) ----
-MODE = "var";
-function inject(file, html) {
+// ---- 2. Chép vào composition ----
+function inject(file, marker, html) {
   const path = join(ROOT, "compositions", file);
   if (!existsSync(path)) return console.warn("bỏ qua (chưa có):", file);
   const src = readFileSync(path, "utf8");
-  const re = /(<!-- NGUOI-QUE:BAT-DAU -->)[\s\S]*?(<!-- NGUOI-QUE:KET-THUC -->)/;
-  if (!re.test(src)) throw new Error("Không thấy dấu NGUOI-QUE trong " + file);
-  writeFileSync(path, src.replace(re, (_m, a, b) => `${a}\n${html}\n        ${b}`));
-  console.log("đã cập nhật", file);
+  const re = new RegExp(`(<!-- ${marker}:BAT-DAU -->)[\\s\\S]*?(<!-- ${marker}:KET-THUC -->)`);
+  if (!re.test(src)) throw new Error(`Không thấy dấu ${marker} trong ${file}`);
+  const out = src.replace(re, (_m, a, b) => `${a}\n${html}\n        ${b}`);
+  if (out !== src) writeFileSync(path, out);
+  console.log("đã cập nhật", file, `(${marker})`);
 }
 
 const poseBlocks = Object.keys(TEN)
   .map(
     (key) =>
-      `        <svg class="sm-pose" data-pose="${key}" viewBox="${VB}" aria-label="Người que — ${TEN[key]}">${figure(key, { withFilter: false })}</svg>`,
+      `        <svg class="sm-pose" data-pose="${key}" viewBox="${VB}" aria-label="Người que — ${TEN[key]}">${figure(VAR_P, key)}</svg>`,
   )
   .join("\n");
-inject("stickman.html", poseBlocks);
+inject("stickman.html", "NGUOI-QUE", poseBlocks);
+inject("canh-nen.html", "NGUOI-QUE", poseBlocks);
 inject(
   "cover.html",
-  `        <svg class="cv-head" viewBox="${HEAD_VB}" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt">${head("cuoi")}</svg>`,
+  "NGUOI-QUE",
+  `        <svg class="cv-head" viewBox="${HEAD_VB}" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt">${head(VAR_P, "cuoi")}</svg>`,
 );
-console.log("xong: 5 tư thế + icon đầu trong assets/stickman/");
+const propBlocks = Object.entries(PROPS)
+  .map(([k, v]) => `          <g data-prop="${k}" data-box="${v.box.join(" ")}">${v.draw(VAR_P)}</g>`)
+  .join("\n");
+inject("canh-nen.html", "DO-VAT", propBlocks);
+
+// ---- 3. Ảnh tổng hợp cho README ----
+const DARK = painter("hex", { nen: HEX.chu, chu: HEX.nen, nhan: HEX.nhan }); // người que nét sáng trên nền tối
+const PROP_P = painter("hex");
+const label = (x, y, t, size = 17) =>
+  `<text x="${x}" y="${y}" fill="${HEX.chu}" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="${size}" font-weight="700" text-anchor="middle">${t}</text>`;
+const cells = [];
+const poseKeys = Object.keys(TEN);
+poseKeys.forEach((k, i) => {
+  const x = (i % 6) * 200;
+  const y = 70 + Math.floor(i / 6) * 330;
+  cells.push(`<g transform="translate(${x + 10} ${y}) scale(0.45)">${figure(DARK, k)}</g>`, label(x + 100, y + 300, k));
+});
+const propKeys = Object.keys(PROPS);
+const top0 = 70 + 2 * 330 + 60;
+propKeys.forEach((k, i) => {
+  const [x0, y0, x1] = PROPS[k].box;
+  const s = Math.round(Math.min(150 / (x1 - x0), 170 / -y0) * 1000) / 1000;
+  const cx = (i % 6) * 200 + 100;
+  const base = top0 + Math.floor(i / 6) * 240 + 190;
+  cells.push(
+    `<g transform="translate(${Math.round(cx - ((x0 + x1) / 2) * s)} ${base}) scale(${s})">${PROPS[k].draw(PROP_P)}</g>`,
+    label(cx, base + 32, k),
+  );
+});
+const H = top0 + Math.ceil(propKeys.length / 6) * 240 + 20;
+const sheet =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 ${H}" width="1200" height="${H}">` +
+  `<title>Người que và đồ vật</title><style>.sm-lot{display:none}</style>` +
+  `<rect width="1200" height="${H}" fill="${HEX.nen}"/>` +
+  label(600, 40, "Tư thế (pose)", 26) +
+  label(600, top0 - 20, "Đồ vật (props)", 26) +
+  cells.join("") +
+  `</svg>\n`;
+mkdirSync(join(ROOT, "docs"), { recursive: true });
+writeFileSync(join(ROOT, "docs/nguoi-que-va-do-vat.svg"), sheet);
+console.log(`xong: ${poseKeys.length} tư thế, ${propKeys.length} đồ vật, docs/nguoi-que-va-do-vat.svg`);
