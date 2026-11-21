@@ -54,5 +54,13 @@ test("canTransition: bước đăng bài có thể kết thúc ở Chờ anh", (
   assert.equal(canTransition("Chờ anh", "Sẵn sàng"), true);
   assert.equal(canTransition("Chờ anh", "Đã hẹn giờ TikTok"), true);
   assert.equal(canTransition("Chờ anh", "Đã hẹn giờ Facebook"), true);
-  assert.equal(canTransition("Có clip thô", "Chờ anh"), false);
+});
+
+test("canTransition: hỏi chủ kênh trước khi có bản nháp, bỏ dòng kế hoạch", () => {
+  assert.equal(canTransition("Đã duyệt", "Chờ anh"), true);
+  assert.equal(canTransition("Có clip thô", "Chờ anh"), true);
+  assert.equal(canTransition("Chờ anh", "Đã duyệt"), true);
+  assert.equal(canTransition("Chờ anh", "Có clip thô"), true);
+  assert.equal(canTransition("Chờ duyệt kế hoạch", "Ý tưởng"), true);
+  assert.equal(canTransition("Ý tưởng", "Chờ anh"), false);
 });
