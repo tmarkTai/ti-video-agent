@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, truncateSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, truncateSync, existsSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   upload, parseUploadArgs, checkSchedule, exitCodeFor, resolveProfileDir, randomPauseMs, TikTokError,
+  failureJson, pruneDebugDirs, MAX_CAPTION_CHARS,
 } from "../scripts/tiktok-upload.mjs";
 import { tiktokLogin, parseLoginArgs } from "../scripts/tiktok-login.mjs";
 import {
-  LABELS, labelRegex, sameAccount, wallClock, LOGIN_URL, UPLOAD_URL,
+  LABELS, labelRegex, sameAccount, wallClock, fromWallClock, LOGIN_URL, UPLOAD_URL,
   SCHEDULE_MIN_MINUTES, SCHEDULE_MAX_DAYS, PAUSE_MIN_MS, PAUSE_MAX_MS,
 } from "../scripts/lib/tiktok-page.mjs";
 
@@ -44,9 +45,11 @@ test("checkSchedule: trong khoảng 20 phút – 10 ngày thì nhận", () => {
   assert.equal(r.date.toISOString(), "2026-12-01T12:30:00.000Z");
   assert.equal(checkSchedule(new Date(NOW + 20 * 60000).toISOString(), NOW).ok, true);
   assert.equal(checkSchedule(new Date(NOW + 10 * 86400000).toISOString(), NOW).ok, true);
+  assert.equal(checkSchedule("2026-12-01T19:30+07:00", NOW).ok, true, "không ghi giây vẫn nhận");
+  assert.equal(checkSchedule("2026-12-01T12:30:00.000Z", NOW).ok, true, "Z và .000 vẫn nhận");
 });
 
-test("checkSchedule: 5 phút nữa, quá 10 ngày, quá khứ, thiếu múi giờ, sai cú pháp -> từ chối", () => {
+test("checkSchedule: 5 phút nữa, quá 10 ngày, quá khứ, thiếu múi giờ, sai cú pháp (cả ngày không có thật, 24:00, giây khác 0) -> từ chối", () => {
   for (const s of [
     new Date(NOW + 5 * 60000).toISOString(),
     new Date(NOW + 19 * 60000).toISOString(),
@@ -55,6 +58,12 @@ test("checkSchedule: 5 phút nữa, quá 10 ngày, quá khứ, thiếu múi gi�
     "2026-12-01T19:30:00",
     "2026-12-01 19:30",
     "mai 19h30",
+    "2026-11-31T19:30:00+07:00",
+    "2026-12-01T24:00:00+07:00",
+    "2026-12-01T19:60:00+07:00",
+    "2026-12-01T19:30:15+07:00",
+    "2026-12-01T19:30:00.500+07:00",
+    "2026-12-01T19:30:00+25:00",
     "",
     undefined,
   ]) {
@@ -88,6 +97,7 @@ test("exitCodeFor: ánh xạ mã thoát", () => {
   assert.equal(exitCodeFor(new TikTokError(3, "x")), 3);
   assert.equal(exitCodeFor(new TikTokError(4, "x")), 4);
   assert.equal(exitCodeFor(new TikTokError(5, "x")), 5);
+  assert.equal(exitCodeFor(new TikTokError(6, "x")), 6);
   assert.equal(exitCodeFor(new Error("khác")), 1);
   assert.equal(exitCodeFor(Object.assign(new Error("lạ"), { exitCode: 9 })), 1);
   assert.equal(exitCodeFor("chuỗi"), 1);
@@ -98,9 +108,17 @@ test("labelRegex: khớp cả tiếng Việt lẫn tiếng Anh, không phân bi�
   assert.ok(re.test("Chọn video"));
   assert.ok(re.test("  select VIDEO "));
   assert.ok(!re.test("Chọn video khác ngay"));
-  const loose = labelRegex(LABELS.scheduledDone, { exact: false });
-  assert.ok(loose.test("Video của bạn đã được lên lịch"));
-  assert.ok(loose.test("Your video has been scheduled"));
+  const done = labelRegex(LABELS.scheduledDone);
+  assert.ok(done.test("Video của bạn đã được lên lịch"));
+  assert.ok(done.test("Your video has been scheduled"));
+  const up = labelRegex(LABELS.uploaded);
+  assert.ok(up.test("Đã tải lên") && up.test("Uploaded"));
+  // Chữ có sẵn ở thanh bên không được khớp
+  for (const side of ["Scheduled posts", "Unscheduled", "Scheduled", "Đã lên lịch", "Bài đăng đã lên lịch", "Chưa lên lịch"]) {
+    assert.ok(!done.test(side), side);
+  }
+  for (const side of ["Uploaded videos", "Not uploaded", "Video đã tải lên", "Chưa tải lên"]) assert.ok(!up.test(side), side);
+  assert.ok(!LABELS.confirm.some((l) => /^(đăng|post)$/i.test(l)), "nút xác nhận không bao giờ là Đăng/Post");
   assert.ok(labelRegex(["a.b"]).test("a.b") && !labelRegex(["a.b"]).test("axb"), "ký tự đặc biệt được thoát");
   for (const k of ["login", "account", "selectVideo", "uploaded", "caption", "scheduleToggle", "date", "time", "confirm", "scheduledDone"]) {
     assert.ok(Array.isArray(LABELS[k]) && LABELS[k].length >= 2, `LABELS.${k} cần cả hai thứ tiếng`);
@@ -110,7 +128,8 @@ test("labelRegex: khớp cả tiếng Việt lẫn tiếng Anh, không phân bi�
 test("sameAccount: bỏ @, khoảng trắng, hoa thường; không khớp một phần", () => {
   assert.ok(sameAccount("@ti_u40", "ti_u40"));
   assert.ok(sameAccount("  @TI_U40\n", "@ti_u40"));
-  assert.ok(sameAccount("TikTok Studio @ti_u40", "ti_u40"));
+  assert.ok(!sameAccount("TikTok Studio @ti_u40", "ti_u40"), "phải đúng nguyên tên, không 'có chứa'");
+  assert.ok(!sameAccount("@ti_u40 @khac", "ti_u40"));
   assert.ok(!sameAccount("@ti_u40x", "ti_u40"));
   assert.ok(!sameAccount("@tai_khoan_khac", "ti_u40"));
   assert.ok(!sameAccount("", "ti_u40"));
@@ -121,6 +140,38 @@ test("wallClock: đổi giờ hẹn sang ngày/giờ theo múi giờ của trìn
   assert.deepEqual(wallClock(new Date(SCHEDULE), "Asia/Ho_Chi_Minh"), { date: "2026-12-01", time: "19:30" });
   assert.deepEqual(wallClock(new Date(SCHEDULE), "UTC"), { date: "2026-12-01", time: "12:30" });
   assert.deepEqual(wallClock(new Date("2026-12-01T00:05:00+07:00"), "UTC"), { date: "2026-11-30", time: "17:05" });
+});
+
+test("fromWallClock: ngày/giờ hiển thị -> thời điểm (ngược của wallClock)", () => {
+  assert.equal(fromWallClock("2026-12-01", "19:30", "Asia/Ho_Chi_Minh").toISOString(), "2026-12-01T12:30:00.000Z");
+  assert.equal(fromWallClock("2026-12-01", "12:30", "UTC").toISOString(), "2026-12-01T12:30:00.000Z");
+  assert.equal(fromWallClock("2026-07-01", "09:00", "Europe/Berlin").toISOString(), "2026-07-01T07:00:00.000Z");
+  assert.equal(fromWallClock("2026-13-01", "09:00", "UTC"), null);
+  assert.equal(fromWallClock("", "09:00", "UTC"), null);
+});
+
+test("failureJson: mã 6 báo maybeScheduled, mã khác không", () => {
+  const e6 = Object.assign(new TikTokError(6, "không thấy báo"), { maybeScheduled: true, scheduledAt: "2026-12-01T12:30:00.000Z", screenshot: "/x.png", debugDir: "/d" });
+  assert.deepEqual(failureJson(e6), { ok: false, exitCode: 6, maybeScheduled: true, scheduledAt: "2026-12-01T12:30:00.000Z", screenshot: "/x.png", message: "không thấy báo", debugDir: "/d" });
+  const e4 = new TikTokError(4, "lạ");
+  assert.deepEqual(failureJson(e4), { ok: false, exitCode: 4, maybeScheduled: false, message: "lạ", debugDir: null });
+  assert.equal(failureJson(new Error("x")).exitCode, 1);
+});
+
+test("pruneDebugDirs: xoá thư mục debug quá 14 ngày, giữ cái mới, quyền 0700", () => {
+  const { config } = baseCfg();
+  const base = join(config.workDir, "_tiktok_debug");
+  const old = join(base, "2026-11-01T00-00-00-000Z");
+  const fresh = join(base, "2026-11-24T00-00-00-000Z");
+  const stray = join(base, "khong-phai-cua-minh");
+  for (const d of [old, fresh, stray]) mkdirSync(d, { recursive: true });
+  const t = (NOW - 20 * 86400000) / 1000;
+  utimesSync(old, t, t);
+  utimesSync(stray, t, t);
+  pruneDebugDirs(config.workDir, NOW);
+  assert.ok(!existsSync(old));
+  assert.ok(existsSync(fresh));
+  assert.ok(existsSync(stray), "chỉ xoá thư mục có tên dạng thời điểm");
 });
 
 test("resolveProfileDir: mặc định ~/VideoAgent/browser-profile, tự mở rộng ~", () => {
@@ -167,6 +218,20 @@ test("upload: thiếu file video hoặc caption -> mã 1, không mở trình duy
   await assert.rejects(upload({ config, file, captionFile: join(root, "x.txt"), account: "a", schedule: SCHEDULE, now: NOW, launch }), (e) => exitCodeFor(e) === 1 && /caption/.test(e.message));
   writeFileSync(captionFile, "   \n");
   await assert.rejects(upload({ config, file, captionFile, account: "a", schedule: SCHEDULE, now: NOW, launch }), (e) => exitCodeFor(e) === 1 && /trống/.test(e.message));
+});
+
+test("upload: file không phải video, file rỗng, caption quá dài -> mã 1, không mở trình duyệt", async () => {
+  const { root, config } = baseCfg();
+  const { captionFile } = writeInputs(root);
+  const launch = async () => { throw new Error("không được mở"); };
+  const txt = join(root, "a.txt"); writeFileSync(txt, "x");
+  await assert.rejects(upload({ config, file: txt, captionFile, account: "a", schedule: SCHEDULE, now: NOW, launch }), (e) => exitCodeFor(e) === 1 && /\.mp4/.test(e.message));
+  const empty = join(root, "rong.mp4"); writeFileSync(empty, "");
+  await assert.rejects(upload({ config, file: empty, captionFile, account: "a", schedule: SCHEDULE, now: NOW, launch }), (e) => exitCodeFor(e) === 1 && /rỗng/.test(e.message));
+  const ok = join(root, "b.MOV"); writeFileSync(ok, "x");
+  writeFileSync(captionFile, "ạ".repeat(MAX_CAPTION_CHARS + 1));
+  await assert.rejects(upload({ config, file: ok, captionFile, account: "a", schedule: SCHEDULE, now: NOW, launch }), (e) => exitCodeFor(e) === 1 && /2200/.test(e.message));
+  assert.equal(MAX_CAPTION_CHARS, 2200);
 });
 
 test("CLI: giờ hẹn 5 phút nữa thoát mã 5, in JSON ok:false", () => {
@@ -252,7 +317,7 @@ function testLaunch(dir, opts) {
   launchedOpts.push({ dir, opts });
   return chromium.launchPersistentContext(dir, { ...opts, headless: true });
 }
-const FAST = { state: 4000, upload: 15000, step: 4000 };
+const FAST = { state: 4000, upload: 15000, step: 4000, confirm: 2000 };
 
 async function runFake(query, extra = {}) {
   const { root, config } = baseCfg();
@@ -260,14 +325,19 @@ async function runFake(query, extra = {}) {
   let log;
   let err;
   let res;
+  const launch = extra.patchPage
+    ? async (dir, opts) => { const ctx = await testLaunch(dir, opts); extra.patchPage(ctx.pages()[0]); return ctx; }
+    : testLaunch;
   try {
     res = await upload({
       config, file: inputs.file, captionFile: inputs.captionFile, account: extra.account ?? "ti_u40",
-      schedule: SCHEDULE, now: NOW, url: `${FAKE}?${query}`, dryRun: extra.dryRun ?? false,
-      launch: testLaunch, pause: async () => {}, timeouts: FAST,
+      schedule: extra.schedule ?? SCHEDULE, now: NOW, clock: extra.clock, url: `${FAKE}?${query}`, dryRun: extra.dryRun ?? false,
+      launch, pause: async () => {}, timeouts: FAST,
       onBeforeClose: async (page) => { log = await page.evaluate(() => window.__log).catch(() => null); },
     });
   } catch (e) { err = e; }
+  if (log) assert.equal(log.postedNow, false, "không bao giờ bấm nút Đăng/Post (đăng ngay)");
+  if (log) assert.equal(log.suggestionPicked, 0, "không bao giờ chọn nhầm gợi ý hashtag");
   return { root, config, inputs, log, err, res };
 }
 
@@ -282,14 +352,15 @@ test("trình duyệt: tải file 30 MB giả lập, caption có dấu và hashta
   assert.equal(err, undefined, err?.stack);
   assert.equal(log.fileName, "2612-01_ban-cuoi.mp4");
   assert.equal(log.fileSize, 30 * 1024 * 1024);
-  assert.equal(log.caption.normalize("NFC").trim(), inputs.caption);
+  assert.equal(log.caption.normalize("NFC"), inputs.caption);
   assert.equal(log.scheduleEnabled, true);
   const wc = wallClock(new Date(SCHEDULE), Intl.DateTimeFormat().resolvedOptions().timeZone);
   assert.equal(log.schedule, `${wc.date} ${wc.time}`);
   assert.equal(log.confirmClicks, 1);
   assert.equal(res.ok, true);
   assert.equal(res.scheduledAt, "2026-12-01T12:30:00.000Z");
-  assert.match(res.reference, /lên lịch/);
+  assert.equal(res.scheduledLocal, `${wc.date} ${wc.time}`);
+  assert.equal(res.reference, "Video của bạn đã được lên lịch");
   assert.ok(existsSync(res.screenshot), "có ảnh chụp kết quả");
   assert.ok(res.screenshot.startsWith(config.workDir));
   assert.deepEqual(debugFiles(config), [], "thành công thì không có thư mục debug");
@@ -302,14 +373,67 @@ test("trình duyệt: giao diện tiếng Anh cũng nhận ra", { skip: skipBrow
   const { log, err, res } = await runFake("state=ok&lang=en&account=ti_u40");
   assert.equal(err, undefined, err?.stack);
   assert.equal(log.confirmClicks, 1);
-  assert.match(res.reference, /scheduled/);
+  assert.equal(res.reference, "Your video has been scheduled", "không lấy nhầm chữ 'Scheduled' ở thanh bên");
 });
 
-test("trình duyệt: caption nhiều dòng giữ xuống dòng", { skip: skipBrowser }, async () => {
-  const caption = "Dòng một có dấu: ướt át, ở đâu?\nDòng hai #U40 #tâmsự";
-  const { log, err } = await runFake("state=ok", { inputs: { caption } });
+for (const caption of [
+  "Dòng một có dấu: ướt át, ở đâu?\nDòng hai #U40 #tâmsự",
+  "Mở đầu #U40\n\n@ban_be ơi xem nè\n#bảohiểm #tâmsự",
+]) {
+  test(`trình duyệt: caption nhiều dòng, hashtag cuối dòng, danh sách gợi ý đang mở -> đến nguyên văn (${JSON.stringify(caption).slice(0, 30)}…)`, { skip: skipBrowser }, async () => {
+    const { log, err } = await runFake("state=ok", { inputs: { caption } });
+    assert.equal(err, undefined, err?.stack);
+    assert.equal(log.caption.normalize("NFC"), caption);
+    assert.ok(log.escapes >= 1, "đã đóng danh sách gợi ý bằng Escape");
+    assert.equal(log.confirmClicks, 1);
+  });
+}
+
+for (const [name, query] of [
+  ["công tắc lên lịch không ăn", "state=ok&quirk=toggle_fails"],
+  ["gõ giờ làm mất ngày", "state=ok&quirk=reset_date"],
+]) {
+  test(`trình duyệt: ${name} -> mã 4, không bấm xác nhận`, { skip: skipBrowser }, async () => {
+    const { log, err } = await runFake(query);
+    assert.ok(err, "phải lỗi");
+    assert.equal(exitCodeFor(err), 4, err.stack);
+    assert.equal(err.maybeScheduled, undefined);
+    assert.equal(log.confirmClicks, 0);
+  });
+}
+
+test("trình duyệt: tới lúc xác nhận thì giờ hẹn đã quá gần -> mã 4, không bấm", { skip: skipBrowser }, async () => {
+  const schedule = new Date(NOW + 25 * 60000).toISOString();
+  let calls = 0;
+  const { log, err } = await runFake("state=ok", { schedule, clock: () => NOW + (calls++ ? 10 * 60000 : 0) });
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 4, err.stack);
+  assert.match(err.message, /20 phút/);
+  assert.equal(log.confirmClicks, 0);
+});
+
+test("trình duyệt: đã bấm xác nhận nhưng không thấy báo thành công -> mã 6, maybeScheduled", { skip: skipBrowser }, async () => {
+  const { log, err, config } = await runFake("state=ok&quirk=no_success");
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 6, err.stack);
+  assert.equal(err.maybeScheduled, true);
+  assert.equal(err.scheduledAt, "2026-12-01T12:30:00.000Z");
+  assert.ok(err.screenshot && existsSync(err.screenshot));
+  assert.equal(log.confirmClicks, 1, "bấm đúng một lần, không thử lại");
+  const j = failureJson(err);
+  assert.equal(j.ok, false);
+  assert.equal(j.maybeScheduled, true);
+  assert.ok(debugFiles(config).some((f) => f.endsWith(".html")));
+});
+
+test("trình duyệt: lỗi khi chụp ảnh sau khi đã thấy báo thành công vẫn là thành công (screenshot null)", { skip: skipBrowser }, async () => {
+  const { log, err, res } = await runFake("state=ok", {
+    patchPage: (page) => { page.screenshot = async () => { throw new Error("hỏng chụp ảnh"); }; },
+  });
   assert.equal(err, undefined, err?.stack);
-  assert.equal(log.caption.normalize("NFC").replace(/\n+$/, ""), caption);
+  assert.equal(res.ok, true);
+  assert.equal(res.screenshot, null);
+  assert.equal(log.confirmClicks, 1);
 });
 
 test("trình duyệt: --dry-run làm mọi bước nhưng không bấm xác nhận", { skip: skipBrowser }, async () => {
@@ -340,5 +464,7 @@ for (const [name, query, account, code] of [
     assert.ok(files.some((f) => f.endsWith(".html")), "có HTML");
     assert.ok(err.debugDir && files.every((f) => f.startsWith(err.debugDir)));
     if (log) assert.equal(log.confirmClicks, 0);
+    assert.notEqual(err.maybeScheduled, true);
+    if (process.platform !== "win32") assert.equal(statSync(err.debugDir).mode & 0o777, 0o700);
   });
 }

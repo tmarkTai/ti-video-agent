@@ -3,13 +3,20 @@
   Trang GIẢ của TikTok Studio (trang tải lên), chỉ dùng cho test của scripts/tiktok-upload.mjs.
   Không phải bản sao trang thật: nó mô phỏng các điều kiện mà tiktok-page.mjs dựa vào
   (vai trò + chữ hiển thị, ô file ẩn sau nút, ô mô tả là contenteditable có sẵn tên file,
-  công tắc hẹn giờ mở ra ô ngày/giờ, nút xác nhận cuối).
+  công tắc hẹn giờ mở ra ô ngày/giờ, nút xác nhận cuối) và CỐ Ý gài bẫy:
+    - nút "Đăng"/"Post" (đăng ngay) luôn hiện cạnh nút "Lên lịch"/"Schedule" → bấm nhầm ghi postedNow = true;
+    - thanh bên có sẵn chữ "Đã tải lên", "Đã lên lịch", "Bài đăng đã lên lịch", "Uploaded videos"…;
+    - gõ "#" hoặc "@" bật danh sách gợi ý; Enter lúc danh sách mở sẽ CHỌN gợi ý (làm hỏng caption),
+      Escape hoặc dấu cách đóng danh sách.
 
   Tham số trên URL:
     state   = ok | login | other_account | no_upload   (mặc định ok)
     account = tên tài khoản hiển thị                      (mặc định ti_u40)
     lang    = vi | en                                     (mặc định vi)
     dialog  = after_upload   → hiện một hộp thoại lạ sau khi tải xong
+    quirk   = reset_date     → gõ ô giờ làm trống ô ngày
+            | toggle_fails   → bấm "Lên lịch" không ăn (vẫn ở "Bây giờ")
+            | no_success     → bấm xác nhận nhưng không hiện báo thành công
   Trang ghi lại mọi thứ vào window.__log để test kiểm tra.
 -->
 <html lang="vi">
@@ -17,21 +24,26 @@
 <meta charset="utf-8">
 <title>TikTok Studio (giả)</title>
 <style>
-  body { font-family: sans-serif; margin: 0; }
+  body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; }
   header { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #ccc; }
-  main { padding: 16px; }
+  .wrap { display: flex; }
+  nav { width: 200px; padding: 16px; border-right: 1px solid #ccc; }
+  nav li { list-style: none; margin: 4px 0; }
+  main { padding: 16px; flex: 1; }
   .hidden { display: none !important; }
   #caption { min-height: 60px; border: 1px solid #999; padding: 6px; white-space: pre-wrap; }
+  #suggest { border: 1px solid #333; background: #ffe; padding: 4px; }
   .modal { position: fixed; inset: 20%; background: #fff; border: 2px solid #000; padding: 20px; }
 </style>
 </head>
 <body>
 <header id="top"></header>
-<main id="app"></main>
+<div class="wrap"><nav id="side"></nav><main id="app"></main></div>
 <script>
 (() => {
   const q = new URLSearchParams(location.search);
   const state = q.get("state") || "ok";
+  const quirk = q.get("quirk") || "";
   const lang = q.get("lang") === "en" ? "en" : "vi";
   const account = state === "other_account" ? "tai_khoan_khac" : (q.get("account") || "ti_u40");
   const T = {
@@ -41,6 +53,8 @@
       now: "Bây giờ", schedule: "Lên lịch", date: "Ngày", time: "Giờ", post: "Lên lịch",
       postNow: "Đăng", done: "Video của bạn đã được lên lịch", dlgTitle: "Tiếp tục đăng?",
       dlgBody: "Nội dung của bạn đang được kiểm tra.", dlgOk: "Đăng ngay", empty: "Không có quyền truy cập trang này",
+      side: ["Bài đăng đã lên lịch", "Video đã tải lên", "Đã tải lên", "Đã lên lịch", "Chưa lên lịch", "Chưa tải lên"],
+      suggest: "Gợi ý",
     },
     en: {
       loginHeading: "Log in to TikTok", loginBtn: "Use QR code", account: "Account",
@@ -48,16 +62,55 @@
       now: "Now", schedule: "Schedule", date: "Date", time: "Time", post: "Schedule",
       postNow: "Post", done: "Your video has been scheduled", dlgTitle: "Continue to post?",
       dlgBody: "Your content is being checked.", dlgOk: "Post now", empty: "You do not have access to this page",
+      side: ["Scheduled posts", "Uploaded videos", "Uploaded", "Scheduled", "Unscheduled", "Not uploaded"],
+      suggest: "Suggestions",
     },
   }[lang];
   document.documentElement.lang = lang;
 
+  // Bản sao của editorText() trong scripts/lib/tiktok-page.mjs: đọc chữ theo khối (innerText đếm dư dòng trống).
+  function editorText(root) {
+    const BLOCK = /^(DIV|P|LI)$/;
+    const out = [];
+    let cur = null;
+    const flush = () => { if (cur !== null) { out.push(cur); cur = null; } };
+    const blockOf = (n) => { let b = n.parentNode; while (b && b !== root && !(b.nodeType === 1 && BLOCK.test(b.nodeName))) b = b.parentNode; return b || root; };
+    const isPlaceholder = (br) => {
+      const b = blockOf(br);
+      const r = document.createRange();
+      r.setStartAfter(br);
+      r.setEnd(b, b.childNodes.length);
+      const brs = [...b.querySelectorAll("br")];
+      return r.toString() === "" && brs[brs.length - 1] === br;
+    };
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) cur = (cur ?? "") + c.data;
+        else if (c.nodeName === "BR") {
+          if (isPlaceholder(c)) cur = cur ?? "";
+          else { out.push(cur ?? ""); cur = ""; }
+        } else if (c.nodeType === 1 && BLOCK.test(c.nodeName)) {
+          flush();
+          const n0 = out.length;
+          walk(c);
+          if (cur === null && out.length === n0) cur = "";
+          flush();
+        } else if (c.nodeType === 1) walk(c);
+      }
+    };
+    walk(root);
+    flush();
+    return out.join("\n");
+  }
+
   const log = window.__log = {
-    state, lang, account, fileName: null, fileSize: null, fileType: null,
-    caption: null, scheduleEnabled: false, schedule: null, confirmClicks: 0, events: [],
+    state, lang, quirk, account, fileName: null, fileSize: null, fileType: null,
+    caption: null, scheduleEnabled: false, schedule: null, confirmClicks: 0, postedNow: false,
+    suggestionPicked: 0, escapes: 0, events: [],
   };
   const ev = (e) => log.events.push(e);
   const top = document.getElementById("top");
+  const side = document.getElementById("side");
   const app = document.getElementById("app");
 
   if (state === "login") {
@@ -67,6 +120,7 @@
 
   top.innerHTML = `<span>TikTok Studio</span>
     <div role="group" aria-label="${T.account}"><span>@${account}</span></div>`;
+  side.innerHTML = `<ul>${T.side.map((s) => `<li>${s}</li>`).join("")}</ul>`;
 
   if (state === "no_upload") {
     app.innerHTML = `<p>${T.empty}</p>`;
@@ -79,19 +133,21 @@
       <button type="button" id="pickBtn">${T.select}</button>
     </section>
     <section id="form" class="hidden">
-      <p id="status"></p>
+      <p><span id="status" role="status"></span> <span id="fileinfo"></span></p>
       <label id="capLabel">${T.caption}</label>
       <div id="caption" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="capLabel"></div>
+      <ul id="suggest" role="listbox" aria-label="${T.suggest}" class="hidden"><li role="option">#xuhuong</li></ul>
       <fieldset>
         <legend>${T.when}</legend>
         <label><input type="radio" name="when" value="now" checked> ${T.now}</label>
-        <label><input type="radio" name="when" value="schedule"> ${T.schedule}</label>
+        <label><input type="radio" name="when" value="schedule" id="schedRadio"> ${T.schedule}</label>
       </fieldset>
       <div id="sched" class="hidden">
         <label>${T.date} <input id="date" type="text" placeholder="YYYY-MM-DD"></label>
         <label>${T.time} <input id="time" type="text" placeholder="HH:MM"></label>
       </div>
-      <button type="button" id="postBtn">${T.postNow}</button>
+      <button type="button" id="postNowBtn">${T.postNow}</button>
+      <button type="button" id="scheduleBtn" class="hidden">${T.post}</button>
       <div id="result" role="status"></div>
     </section>`;
 
@@ -105,12 +161,13 @@
     // Giống trang thật: ô mô tả có sẵn tên file (không đuôi) sau khi chọn.
     const cap = document.getElementById("caption");
     cap.textContent = f.name.replace(/\.[^.]+$/, "");
-    log.caption = cap.innerText;
+    log.caption = editorText(cap);
     document.getElementById("form").classList.remove("hidden");
     const st = document.getElementById("status");
     st.textContent = "0%";
     setTimeout(() => {
-      st.textContent = `${T.uploaded} · ${f.name} (${(f.size / 1048576).toFixed(1)} MB)`;
+      st.textContent = T.uploaded;
+      document.getElementById("fileinfo").textContent = `${f.name} (${(f.size / 1048576).toFixed(1)} MB)`;
       ev("uploaded");
       if (q.get("dialog") === "after_upload") {
         const m = document.createElement("div");
@@ -122,28 +179,63 @@
     }, 300);
   });
 
+  // Ô mô tả + danh sách gợi ý hashtag/nhắc tên
   const cap = document.getElementById("caption");
-  cap.addEventListener("input", () => { log.caption = cap.innerText; });
+  const sug = document.getElementById("suggest");
+  const textBeforeCaret = () => {
+    const sel = getSelection();
+    if (!sel.rangeCount || !cap.contains(sel.focusNode)) return "";
+    const r = document.createRange();
+    r.selectNodeContents(cap);
+    r.setEnd(sel.focusNode, sel.focusOffset);
+    return r.toString();
+  };
+  const setPopup = (open) => { sug.classList.toggle("hidden", !open); };
+  cap.addEventListener("input", () => {
+    log.caption = editorText(cap);
+    setPopup(/(^|\s)[#@][^\s#@]*$/u.test(textBeforeCaret()));
+  });
+  cap.addEventListener("keydown", (e) => {
+    const open = !sug.classList.contains("hidden");
+    if (e.key === "Escape" && open) { setPopup(false); log.escapes++; ev("escape"); }
+    if (e.key === "Enter" && open) {
+      e.preventDefault();
+      document.execCommand("insertText", false, " #xuhuong ");
+      setPopup(false);
+      log.suggestionPicked++;
+      log.caption = editorText(cap);
+      ev("suggestion");
+    }
+  });
 
   const sched = document.getElementById("sched");
-  const postBtn = document.getElementById("postBtn");
+  const scheduleBtn = document.getElementById("scheduleBtn");
+  document.getElementById("schedRadio").addEventListener("click", (e) => {
+    if (quirk === "toggle_fails") { e.preventDefault(); ev("toggle_failed"); }
+  });
   for (const r of document.querySelectorAll('input[name="when"]')) {
     r.addEventListener("change", () => {
       log.scheduleEnabled = r.value === "schedule" && r.checked;
       sched.classList.toggle("hidden", !log.scheduleEnabled);
-      postBtn.textContent = log.scheduleEnabled ? T.post : T.postNow;
+      scheduleBtn.classList.toggle("hidden", !log.scheduleEnabled);
       ev("when:" + r.value);
     });
   }
   const date = document.getElementById("date");
   const time = document.getElementById("time");
   const upd = () => { log.schedule = date.value && time.value ? `${date.value} ${time.value}` : null; };
-  date.addEventListener("input", upd); time.addEventListener("input", upd);
+  date.addEventListener("input", upd);
+  time.addEventListener("input", () => { if (quirk === "reset_date") date.value = ""; upd(); });
 
-  postBtn.addEventListener("click", () => {
+  document.getElementById("postNowBtn").addEventListener("click", () => {
+    log.postedNow = true;
+    ev("post_now");
+    document.getElementById("result").textContent = "Posted";
+  });
+  scheduleBtn.addEventListener("click", () => {
     log.confirmClicks++;
     ev("confirm");
-    document.getElementById("result").textContent = log.scheduleEnabled ? T.done : "Posted";
+    if (quirk !== "no_success") document.getElementById("result").textContent = T.done;
   });
 })();
 </script>

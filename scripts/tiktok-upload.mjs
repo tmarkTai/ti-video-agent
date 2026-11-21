@@ -2,31 +2,42 @@
  * Hẹn lịch đăng một clip lên TikTok Studio bằng trình duyệt riêng (Google Chrome đã cài,
  * hồ sơ <profileDir> mà chủ kênh đã đăng nhập bằng tiktok-login.mjs).
  *
- *   node scripts/tiktok-upload.mjs --file <mp4> --caption-file <txt> --schedule <ISO có múi giờ>
+ *   node scripts/tiktok-upload.mjs --file <mp4|mov|webm> --caption-file <txt> --schedule <ISO có múi giờ>
  *        --account <tên tài khoản> [--dry-run] [--url <trang tải lên>] [--config p]
  *
- * In một dòng JSON ra stdout: {ok, dryRun, scheduledAt, reference, screenshot} (lỗi: {ok:false, exitCode, error, debugDir}).
- * Mã thoát: 0 xong, 2 cần đăng nhập, 3 sai tài khoản, 4 không nhận ra giao diện, 5 giờ hẹn ngoài khoảng cho phép, 1 lỗi khác
- * (kể cả thiếu đối số — không dùng mã 2 cho "cách dùng" vì 2 nghĩa là cần đăng nhập).
+ * Thành công: một dòng JSON {ok:true, dryRun, scheduledAt, scheduledLocal, timeZone, reference, screenshot}.
+ *   scheduledAt là giờ ĐỌC LẠI từ ô ngày/giờ trên trang (đổi về ISO UTC); screenshot có thể null nếu chụp lỗi.
+ * Thất bại: một dòng JSON {ok:false, exitCode, maybeScheduled, message, debugDir}
+ *   (mã 6 thêm scheduledAt, screenshot).
+ * Mã thoát:
+ *   0 xong; 1 lỗi khác (kể cả thiếu/sai đối số, file không phải video, caption > 2200 ký tự —
+ *     không dùng mã 2 cho "cách dùng" vì 2 nghĩa là cần đăng nhập);
+ *   2 cần đăng nhập; 3 sai tài khoản; 4 không nhận ra giao diện (luôn TRƯỚC lần bấm xác nhận, chưa đăng gì);
+ *   5 giờ hẹn sai (ngoài 20 phút – 10 ngày, thiếu múi giờ, ngày/giờ không có thật, giây khác 0) — kiểm trước khi mở trình duyệt;
+ *   6 ĐÃ BẤM xác nhận nhưng không chắc kết quả (maybeScheduled: true) — bài có thể đã được hẹn,
+ *     TUYỆT ĐỐI không chạy lại, chủ kênh kiểm tay trên TikTok Studio.
  *
  * Luật an toàn:
  *   - Luôn chạy có giao diện (headless: false); mỗi lần chạy một file; dừng 0,5–2 giây ngẫu nhiên giữa các thao tác.
  *   - Không bao giờ gõ mật khẩu hay mã xác minh: trang đăng nhập → thoát mã 2, chủ kênh tự đăng nhập bằng tiktok-login.mjs.
  *   - Không rời luồng tải lên: chỉ mở đúng một trang (--url); trang tự chuyển đi nơi khác, mở tab mới,
  *     hay bật hộp thoại lạ → thoát mã 4.
+ *   - Ngay trước khi bấm: kiểm lại công tắc lịch, ô ngày/giờ, và khoảng giờ hẹn theo đồng hồ hiện tại.
  *   - Không đọc, không xuất cookie hay kho lưu trữ của hồ sơ ra ngoài.
- *   - Lỗi sau khi đã mở trang: lưu ảnh chụp + HTML vào <workDir>/_tiktok_debug/<thời điểm>/ rồi thoát.
+ *   - Lỗi sau khi đã mở trang: lưu ảnh chụp + HTML vào <workDir>/_tiktok_debug/<thời điểm>/ (quyền 0700,
+ *     thư mục quá 14 ngày bị dọn ở đầu mỗi lần chạy) rồi thoát.
  *   - Không bao giờ tự thử lại, kể cả khi lỗi sau lần bấm xác nhận.
  * Mọi hiểu biết về giao diện TikTok nằm ở scripts/lib/tiktok-page.mjs.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { parseArgs, isMain } from "./lib/media.mjs";
 import {
   TikTokError, UPLOAD_URL, SCHEDULE_MIN_MINUTES, SCHEDULE_MAX_DAYS, SCHEDULE_MINUTE_STEP, PAUSE_MIN_MS, PAUSE_MAX_MS,
-  detectState, readAccount, attachVideo, fillCaption, setSchedule, confirm, hasUnexpectedDialog, sameAccount,
+  detectState, readAccount, attachVideo, fillCaption, setSchedule, verifySchedule, findConfirm, snapshotDone, waitDone,
+  hasUnexpectedDialog, sameAccount, fromWallClock,
 } from "./lib/tiktok-page.mjs";
 
 export { TikTokError };
@@ -35,6 +46,9 @@ const USAGE = "Cách dùng: tiktok-upload.mjs --file <mp4> --caption-file <txt> 
 
 export const DEFAULT_PROFILE_DIR = "~/VideoAgent/browser-profile";
 export const LAUNCH_OPTIONS = Object.freeze({ channel: "chrome", headless: false, viewport: null });
+export const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm"];
+export const MAX_CAPTION_CHARS = 2200;
+export const DEBUG_KEEP_DAYS = 14;
 const DEFAULT_TIMEOUTS = { state: 30000, step: 15000, upload: 10 * 60000, confirm: 60000 };
 
 /** Thư mục hồ sơ trình duyệt. TODO(điều phối): chuyển khoá profileDir vào loadConfig. */
@@ -62,26 +76,48 @@ export function parseUploadArgs(argv) {
   return a;
 }
 
-/** Giờ hẹn phải là ISO có múi giờ và cách `now` từ SCHEDULE_MIN_MINUTES phút tới SCHEDULE_MAX_DAYS ngày. */
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+/**
+ * Giờ hẹn phải là ISO có múi giờ, ngày/giờ có thật, giây bằng 0, và cách `now`
+ * từ SCHEDULE_MIN_MINUTES phút tới SCHEDULE_MAX_DAYS ngày.
+ */
 export function checkSchedule(iso, now = Date.now()) {
-  if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(iso)) {
-    return { ok: false, reason: `"${iso}" không phải giờ ISO có múi giờ (ví dụ 2026-12-01T19:30:00+07:00)` };
+  const m = typeof iso === "string" ? ISO_RE.exec(iso) : null;
+  if (!m) return { ok: false, reason: `"${iso}" không phải giờ ISO có múi giờ (ví dụ 2026-12-01T19:30:00+07:00)` };
+  const [, y, mo, d, h, mi, s = "00", frac = "0", sign, oh = "00", om = "00"] = m;
+  const n = (x) => Number(x);
+  const local = Date.UTC(n(y), n(mo) - 1, n(d), n(h), n(mi));
+  const back = new Date(local);
+  if (back.getUTCFullYear() !== n(y) || back.getUTCMonth() !== n(mo) - 1 || back.getUTCDate() !== n(d) || back.getUTCHours() !== n(h) || back.getUTCMinutes() !== n(mi)) {
+    return { ok: false, reason: `"${iso}" có ngày hoặc giờ không có thật` };
   }
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return { ok: false, reason: `"${iso}" không đọc được thành thời điểm` };
+  if (s !== "00" || /[^0]/.test(frac)) return { ok: false, reason: `"${iso}" phải có giây bằng 0` };
+  if (n(oh) > 14 || n(om) > 59) return { ok: false, reason: `"${iso}" có múi giờ không hợp lệ` };
+  const offset = sign ? (sign === "-" ? -1 : 1) * (n(oh) * 60 + n(om)) * 60000 : 0;
+  const t = local - offset;
   const diff = t - now;
   if (diff < SCHEDULE_MIN_MINUTES * 60000) return { ok: false, reason: `phải cách hiện tại ít nhất ${SCHEDULE_MIN_MINUTES} phút` };
   if (diff > SCHEDULE_MAX_DAYS * 86400000) return { ok: false, reason: `không được xa quá ${SCHEDULE_MAX_DAYS} ngày` };
-  const date = new Date(t);
-  if (SCHEDULE_MINUTE_STEP > 1 && (date.getUTCMinutes() % SCHEDULE_MINUTE_STEP !== 0 || date.getUTCSeconds() !== 0)) {
-    return { ok: false, reason: `phút phải là bội số của ${SCHEDULE_MINUTE_STEP}` };
-  }
-  return { ok: true, date };
+  if (SCHEDULE_MINUTE_STEP > 1 && n(mi) % SCHEDULE_MINUTE_STEP !== 0) return { ok: false, reason: `phút phải là bội số của ${SCHEDULE_MINUTE_STEP}` };
+  return { ok: true, date: new Date(t) };
 }
 
 export function exitCodeFor(err) {
   const c = err?.exitCode;
-  return [2, 3, 4, 5].includes(c) ? c : 1;
+  return [2, 3, 4, 5, 6].includes(c) ? c : 1;
+}
+
+/** Dòng JSON in ra stdout khi thất bại. */
+export function failureJson(err) {
+  const j = { ok: false, exitCode: exitCodeFor(err), maybeScheduled: err?.maybeScheduled === true };
+  if (j.maybeScheduled) {
+    j.scheduledAt = err.scheduledAt ?? null;
+    j.screenshot = err.screenshot ?? null;
+  }
+  j.message = err?.message ?? String(err);
+  j.debugDir = err?.debugDir ?? null;
+  return j;
 }
 
 export function randomPauseMs() {
@@ -95,34 +131,64 @@ export async function defaultLaunch(profileDir, options) {
 }
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+const STAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
 const flowKey = (u) => { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname}`; };
+
+/** Xoá các thư mục <workDir>/_tiktok_debug/<thời điểm>/ cũ hơn DEBUG_KEEP_DAYS ngày (theo mtime). */
+export function pruneDebugDirs(workDir, now = Date.now()) {
+  const base = join(workDir, "_tiktok_debug");
+  if (!existsSync(base)) return;
+  for (const name of readdirSync(base)) {
+    if (!STAMP_RE.test(name)) continue;
+    const p = join(base, name);
+    try {
+      const st = statSync(p);
+      if (st.isDirectory() && now - st.mtimeMs > DEBUG_KEEP_DAYS * 86400000) rmSync(p, { recursive: true, force: true });
+    } catch {}
+  }
+}
 
 async function saveDebug(page, workDir) {
   const dir = join(workDir, "_tiktok_debug", stamp());
-  mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: join(dir, "trang.png") }).catch(() => {});
-  try { writeFileSync(join(dir, "trang.html"), await page.content()); } catch {}
-  return dir;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  let png = join(dir, "trang.png");
+  try { await page.screenshot({ path: png }); } catch { png = null; }
+  try { writeFileSync(join(dir, "trang.html"), await page.content(), { mode: 0o600 }); } catch {}
+  return { dir, png };
+}
+
+function preflight({ file, captionFile, account, schedule, now, config }) {
+  if (!config?.workDir) throw new TikTokError(1, "Cấu hình thiếu workDir");
+  if (!account || !String(account).replace(/^@/, "").trim()) throw new TikTokError(1, "Thiếu tên tài khoản (--account)");
+  if (!file || !existsSync(file) || !statSync(file).isFile()) throw new TikTokError(1, `Không thấy file video: ${file}`);
+  if (!VIDEO_EXTENSIONS.includes(extname(file).toLowerCase())) throw new TikTokError(1, `File video phải có đuôi ${VIDEO_EXTENSIONS.join(", ")}: ${file}`);
+  if (statSync(file).size === 0) throw new TikTokError(1, `File video rỗng: ${file}`);
+  let caption;
+  try { caption = readFileSync(captionFile, "utf8").normalize("NFC").replace(/\r\n?/g, "\n").replace(/\s+$/, ""); } catch (e) {
+    throw new TikTokError(1, `Không đọc được file caption ${captionFile}: ${e.message}`);
+  }
+  if (!caption.trim()) throw new TikTokError(1, `File caption trống: ${captionFile}`);
+  const len = [...caption].length;
+  if (len > MAX_CAPTION_CHARS) throw new TikTokError(1, `Caption dài ${len} ký tự, TikTok cho tối đa ${MAX_CAPTION_CHARS}`);
+  const sc = checkSchedule(schedule, now);
+  if (!sc.ok) throw new TikTokError(5, `Giờ hẹn ngoài khoảng cho phép: ${sc.reason}`);
+  return { caption, sc };
 }
 
 /**
  * Lõi của script. `launch(profileDir, LAUNCH_OPTIONS)` trả về BrowserContext (test truyền bản ẩn cửa sổ).
- * Kiểm đối số và giờ hẹn TRƯỚC khi mở trình duyệt.
+ * Kiểm đối số và giờ hẹn TRƯỚC khi mở trình duyệt. `clock()` cho đồng hồ lúc kiểm lại trước khi bấm
+ * (mặc định: `now` cộng thời gian đã trôi).
  */
 export async function upload({
-  config, file, captionFile, schedule, account, dryRun = false, url = UPLOAD_URL, now = Date.now(),
+  config, file, captionFile, schedule, account, dryRun = false, url = UPLOAD_URL, now = Date.now(), clock,
   launch = defaultLaunch, pause = defaultPause, timeouts = {}, onBeforeClose, log = (m) => console.error(m),
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 }) {
-  if (!config?.workDir) throw new TikTokError(1, "Cấu hình thiếu workDir");
-  if (!account || !String(account).replace(/^@/, "").trim()) throw new TikTokError(1, "Thiếu tên tài khoản (--account)");
-  if (!file || !existsSync(file) || !statSync(file).isFile()) throw new TikTokError(1, `Không thấy file video: ${file}`);
-  let caption;
-  try { caption = readFileSync(captionFile, "utf8").normalize("NFC").replace(/\s+$/, ""); } catch (e) {
-    throw new TikTokError(1, `Không đọc được file caption ${captionFile}: ${e.message}`);
-  }
-  if (!caption.trim()) throw new TikTokError(1, `File caption trống: ${captionFile}`);
-  const sc = checkSchedule(schedule, now);
-  if (!sc.ok) throw new TikTokError(5, `Giờ hẹn ngoài khoảng cho phép: ${sc.reason}`);
+  const { caption, sc } = preflight({ file, captionFile, account, schedule, now, config });
+  const t0 = Date.now();
+  const clk = clock ?? (() => now + (Date.now() - t0));
+  try { pruneDebugDirs(config.workDir, clk()); } catch {}
 
   const t = { ...DEFAULT_TIMEOUTS, ...timeouts };
   const profileDir = resolveProfileDir(config);
@@ -130,6 +196,8 @@ export async function upload({
   log(`Mở Chrome với hồ sơ ${profileDir}`);
   const context = await launch(profileDir, { ...LAUNCH_OPTIONS });
   let page;
+  let clicked = false;
+  let scheduledAt = sc.date.toISOString();
   const problems = [];
   try {
     page = context.pages()[0] ?? (await context.newPage());
@@ -153,21 +221,58 @@ export async function upload({
     if (!sameAccount(shown, account)) throw new TikTokError(3, `Trình duyệt đang đăng nhập "${shown}", không phải "${account}"`);
     await step("tải video", () => attachVideo(page, file, { timeout: t.step, uploadTimeout: t.upload }));
     await step("điền caption", () => fillCaption(page, caption, { timeout: t.step }));
-    await step("đặt giờ hẹn", () => setSchedule(page, sc.date, { timeout: t.step }));
-    await guard("xác nhận");
+    await step("đặt giờ hẹn", () => setSchedule(page, sc.date, { timeout: t.step, timeZone, guard }));
+
+    // Kiểm lại ngay trước lần bấm duy nhất.
+    await guard("kiểm lại giờ hẹn");
+    const set = await verifySchedule(page, sc.date, { timeZone });
+    const actual = fromWallClock(set.date, set.time, timeZone);
+    if (!actual || actual.getTime() !== sc.date.getTime()) throw new TikTokError(4, `Giờ trên trang (${set.date} ${set.time}) không khớp giờ hẹn`);
+    scheduledAt = actual.toISOString();
+    const again = checkSchedule(schedule, clk());
+    if (!again.ok) throw new TikTokError(4, `Tới lúc xác nhận thì giờ hẹn không còn hợp lệ: ${again.reason}`);
 
     let reference = null;
-    if (dryRun) log("--dry-run: dừng trước nút xác nhận cuối");
-    else reference = await confirm(page, { timeout: t.confirm });
+    if (dryRun) {
+      log("--dry-run: dừng trước nút xác nhận cuối");
+    } else {
+      await guard("xác nhận");
+      const btn = await findConfirm(page);
+      const before = await snapshotDone(page);
+      log("• bấm xác nhận (một lần duy nhất)");
+      clicked = true;
+      await btn.click({ timeout: 10000 });
+      reference = await waitDone(page, before, { timeout: t.confirm });
+      if (reference === null) throw new TikTokError(6, "Đã bấm xác nhận nhưng không thấy báo đã lên lịch.");
+    }
 
-    const shots = join(config.workDir, "_tiktok_shots");
-    mkdirSync(shots, { recursive: true });
-    const screenshot = join(shots, `${stamp()}${dryRun ? "_dry-run" : ""}.png`);
-    await page.screenshot({ path: screenshot });
-    return { ok: true, dryRun, scheduledAt: sc.date.toISOString(), reference, screenshot };
+    let screenshot = null;
+    try {
+      const shots = join(config.workDir, "_tiktok_shots");
+      mkdirSync(shots, { recursive: true, mode: 0o700 });
+      const p = join(shots, `${stamp()}${dryRun ? "_dry-run" : ""}.png`);
+      await page.screenshot({ path: p });
+      screenshot = p;
+    } catch (e) {
+      log(`Không chụp được ảnh kết quả (không ảnh hưởng kết quả): ${e.message.split("\n")[0]}`);
+    }
+    return { ok: true, dryRun, scheduledAt, scheduledLocal: `${set.date} ${set.time}`, timeZone, reference, screenshot };
   } catch (e) {
-    const err = e instanceof TikTokError ? e : new TikTokError(1, e?.message ?? String(e), { cause: e });
-    if (page) err.debugDir = await saveDebug(page, config.workDir);
+    let err = e instanceof TikTokError ? e : new TikTokError(1, e?.message ?? String(e), { cause: e });
+    if (clicked) {
+      if (err.exitCode !== 6) err = new TikTokError(6, `Đã bấm xác nhận rồi gặp lỗi: ${err.message}`, { cause: e });
+      err.message += " Bài CÓ THỂ đã được hẹn: kiểm tay trên TikTok Studio, KHÔNG chạy lại.";
+      err.maybeScheduled = true;
+      err.scheduledAt = scheduledAt;
+    }
+    if (page) {
+      try {
+        const d = await saveDebug(page, config.workDir);
+        err.debugDir = d.dir;
+        if (clicked) err.screenshot = d.png;
+      } catch {}
+    }
+    if (clicked && err.screenshot === undefined) err.screenshot = null;
     throw err;
   } finally {
     if (onBeforeClose && page) await onBeforeClose(page).catch(() => {});
@@ -181,6 +286,7 @@ if (isMain(import.meta.url)) {
     args = parseUploadArgs(process.argv.slice(2));
   } catch (e) {
     console.error(e.message);
+    console.log(JSON.stringify(failureJson(e)));
     process.exit(1);
   }
   try {
@@ -190,10 +296,9 @@ if (isMain(import.meta.url)) {
     console.log(JSON.stringify(r));
     process.exit(0);
   } catch (e) {
-    const code = exitCodeFor(e);
     console.error(e.message);
     if (e.debugDir) console.error(`Ảnh chụp và HTML: ${e.debugDir}`);
-    console.log(JSON.stringify({ ok: false, exitCode: code, error: e.message, debugDir: e.debugDir ?? null }));
-    process.exit(code);
+    console.log(JSON.stringify(failureJson(e)));
+    process.exit(exitCodeFor(e));
   }
 }
