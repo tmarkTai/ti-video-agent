@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1080, height=1920" />
-    <title>Ti — clip mẫu</title>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <title>Clip mẫu</title>
+    <script src="assets/vendor/gsap.min.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
       @font-face {
@@ -40,19 +40,30 @@
         overflow: hidden;
         font-family: "Be Vietnam Pro", sans-serif;
       }
-      #root > video {
+      /* Khung cảnh quay: KHÔNG có thời gian; chỉ để zoom (punch-in) cả cảnh quay lẫn khối che. */
+      #khung-quay {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        transform-origin: 0 0;
+      }
+      #khung-quay > video {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
       }
+      #khung-quay > div[data-composition-src],
       #root > div[data-composition-src] {
         position: absolute;
         inset: 0;
       }
-      /* Thứ tự lớp (trên cùng = số lớn): cảnh quay < che < thẻ < người que < phụ đề */
-      #root > .lop-che {
+      /* Thứ tự lớp: cảnh quay < che < thẻ < người que < phụ đề */
+      #khung-quay {
+        z-index: 1;
+      }
+      #khung-quay > .lop-che {
         z-index: 10;
       }
       #root > .lop-the {
@@ -68,13 +79,9 @@
   </head>
   <body>
     <!--
-      CLIP MẪU (~20 giây). Mỗi clip thật = chép cả thư mục này rồi sửa:
-        1. Cảnh quay (track 0): src, data-start, data-duration, data-media-start.
-        2. Che vùng nhạy cảm (track 1): toạ độ + thời gian trong data-variable-values.
-        3. Thẻ (track 2): tiêu đề mở, thẻ số liệu, thẻ kết.
-        4. Người que (track 3): tư thế + thời gian.
-        5. Phụ đề (track 4): node tools/nap-phu-de.mjs data/phu-de.json
-      Xem README.md để biết từng nút chỉnh.
+      Các khối giữa hai dấu CAT:BAT-DAU / CAT:KET-THUC do tools/nap-cat.mjs viết từ
+      data/cat.json (chạy lại là ghi đè các khối đó). Sửa nhỏ trong Studio vẫn được;
+      muốn dựng lại từ đầu thì sửa data/cat.json rồi chạy:  node tools/nap-cat.mjs
     -->
     <div
       id="root"
@@ -84,63 +91,65 @@
       data-width="1080"
       data-height="1920"
     >
-      <!-- ===== Track 0 · Cảnh quay (A-roll) ===== -->
-      <video
-        id="canh-1"
-        src="media/canh-1.mp4"
-        data-start="0"
-        data-duration="11.5"
-        data-media-start="0"
-        data-track-index="0"
-        muted
-        playsinline
-      ></video>
-      <video
-        id="canh-2"
-        src="media/canh-2.mp4"
-        data-start="11.5"
-        data-duration="6"
-        data-media-start="2"
-        data-track-index="0"
-        muted
-        playsinline
-      ></video>
-
-      <!-- ===== Track 1 · Che vùng nhạy cảm (khối đặc, không làm mờ) ===== -->
+      <div id="khung-quay">
+        <!-- CAT:BAT-DAU canh-quay -->
+        <video
+          id="canh-1"
+          src="media/mau-1.mp4"
+          data-start="0"
+          data-duration="11.5"
+          data-media-start="0"
+          data-track-index="0"
+          muted
+          playsinline
+        ></video>
+        <video
+          id="canh-2"
+          src="media/mau-2.mp4"
+          data-start="11.5"
+          data-duration="6"
+          data-media-start="1"
+          data-track-index="0"
+          muted
+          playsinline
+        ></video>
+        <!-- CAT:KET-THUC canh-quay -->
+        <!-- CAT:BAT-DAU che -->
+        <div
+          id="che-1"
+          class="clip lop-che"
+          data-composition-id="che-1"
+          data-composition-src="compositions/cover.html"
+          data-variable-values='{"x":0,"y":176,"rong":1080,"cao":1560,"kieu":"hinh","chu":"Đề thi — đã che"}'
+          data-start="11.5"
+          data-duration="6"
+          data-track-index="1"
+          data-track-kind="graphics"
+          data-width="1080"
+          data-height="1920"
+        ></div>
+        <div
+          id="che-2"
+          class="clip lop-che"
+          data-composition-id="che-2"
+          data-composition-src="compositions/cover.html"
+          data-variable-values='{"x":0,"y":0,"rong":1080,"cao":190,"kieu":"hinh","chu":""}'
+          data-start="11.5"
+          data-duration="6"
+          data-track-index="1"
+          data-track-kind="graphics"
+          data-width="1080"
+          data-height="1920"
+        ></div>
+        <!-- CAT:KET-THUC che -->
+      </div>
+      <!-- CAT:BAT-DAU the -->
       <div
-        id="che-de-thi"
-        class="clip lop-che"
-        data-composition-id="che-de-thi"
-        data-composition-src="compositions/cover.html"
-        data-variable-values='{"x":0,"y":176,"rong":1080,"cao":1560,"kieu":"khoi","chu":"Đề thi — đã che"}'
-        data-start="11.5"
-        data-duration="6"
-        data-track-index="1"
-        data-track-kind="graphics"
-        data-width="1080"
-        data-height="1920"
-      ></div>
-      <div
-        id="che-dia-chi"
-        class="clip lop-che"
-        data-composition-id="che-dia-chi"
-        data-composition-src="compositions/cover.html"
-        data-variable-values='{"x":0,"y":0,"rong":1080,"cao":190,"kieu":"khoi","chu":""}'
-        data-start="11.5"
-        data-duration="6"
-        data-track-index="1"
-        data-track-kind="graphics"
-        data-width="1080"
-        data-height="1920"
-      ></div>
-
-      <!-- ===== Track 2 · Thẻ: tiêu đề mở, số liệu, kết ===== -->
-      <div
-        id="tieu-de"
+        id="title"
         class="clip lop-the"
         data-composition-id="title"
         data-composition-src="compositions/title.html"
-        data-variable-values='{"tieu_de":"Ở tuổi 40, mình bắt đầu lại từ [số 0] — được không?","nhan":"Ti · Ngày 1"}'
+        data-variable-values='{"tieu_de":"Ở tuổi 40, mình bắt đầu lại từ [số 0] — được không?","nhan":"Bin · Ngày 1"}'
         data-start="0"
         data-duration="4.05"
         data-track-index="2"
@@ -149,11 +158,11 @@
         data-height="1920"
       ></div>
       <div
-        id="so-lieu"
+        id="stat-card"
         class="clip lop-the"
         data-composition-id="stat-card"
         data-composition-src="compositions/stat-card.html"
-        data-variable-values='{"so":90,"sau_so":"ngày","nhan":"Mình tự cho để thử lại","nguon":"Nguồn: kế hoạch của Ti (mẫu)"}'
+        data-variable-values='{"so":90,"so_le":0,"truoc_so":"","sau_so":"ngày","nhan":"Mình tự cho để thử lại","nguon":"Nguồn: số liệu mẫu"}'
         data-start="8.5"
         data-duration="3"
         data-track-index="2"
@@ -162,10 +171,11 @@
         data-height="1920"
       ></div>
       <div
-        id="the-ket"
+        id="endcard"
         class="clip lop-the"
         data-composition-id="endcard"
         data-composition-src="compositions/endcard.html"
+        data-variable-values='{"loi_moi":"Theo dõi Bin","dong_phu":"Kể thật, mỗi ngày một chút.","ten_kenh":"Kênh Mẫu Hư Cấu"}'
         data-start="17.3"
         data-duration="3.2"
         data-track-index="2"
@@ -173,53 +183,53 @@
         data-width="1080"
         data-height="1920"
       ></div>
-
-      <!-- ===== Track 3 · Người que Ti ===== -->
+      <!-- CAT:KET-THUC the -->
+      <!-- CAT:BAT-DAU nguoi-que -->
       <div
-        id="nq-ke"
+        id="nq-1"
         class="clip lop-nguoi-que"
-        data-composition-id="nq-ke"
+        data-composition-id="nq-1"
         data-composition-src="compositions/stickman.html"
-        data-variable-values='{"tu_the":"dung-ke","ben":"trai"}'
-        data-start="4"
-        data-duration="2"
+        data-variable-values='{"tu_the":"dung_ke","ben":"left"}'
+        data-start="4.05"
+        data-duration="1.95"
         data-track-index="3"
         data-track-kind="graphics"
         data-width="1080"
         data-height="1920"
       ></div>
       <div
-        id="nq-gai-dau"
+        id="nq-2"
         class="clip lop-nguoi-que"
-        data-composition-id="nq-gai-dau"
+        data-composition-id="nq-2"
         data-composition-src="compositions/stickman.html"
-        data-variable-values='{"tu_the":"gai-dau","ben":"trai"}'
+        data-variable-values='{"tu_the":"gai_dau","ben":"left"}'
         data-start="6"
-        data-duration="2.6"
+        data-duration="2.5"
         data-track-index="3"
         data-track-kind="graphics"
         data-width="1080"
         data-height="1920"
       ></div>
       <div
-        id="nq-chi-tay"
+        id="nq-3"
         class="clip lop-nguoi-que"
-        data-composition-id="nq-chi-tay"
+        data-composition-id="nq-3"
         data-composition-src="compositions/stickman.html"
-        data-variable-values='{"tu_the":"chi-tay","ben":"trai"}'
-        data-start="8.6"
-        data-duration="2.9"
+        data-variable-values='{"tu_the":"chi_tay","ben":"left"}'
+        data-start="8.5"
+        data-duration="3"
         data-track-index="3"
         data-track-kind="graphics"
         data-width="1080"
         data-height="1920"
       ></div>
       <div
-        id="nq-mung"
+        id="nq-4"
         class="clip lop-nguoi-que"
-        data-composition-id="nq-mung"
+        data-composition-id="nq-4"
         data-composition-src="compositions/stickman.html"
-        data-variable-values='{"tu_the":"mung","ben":"phai","cao":280}'
+        data-variable-values='{"tu_the":"gio_tay","ben":"right","cao":280}'
         data-start="14.8"
         data-duration="2.5"
         data-track-index="3"
@@ -228,11 +238,11 @@
         data-height="1920"
       ></div>
       <div
-        id="nq-vay"
+        id="nq-5"
         class="clip lop-nguoi-que"
-        data-composition-id="nq-vay"
+        data-composition-id="nq-5"
         data-composition-src="compositions/stickman.html"
-        data-variable-values='{"tu_the":"vay","ben":"giua","cao":420}'
+        data-variable-values='{"tu_the":"vay","ben":"right","cao":320}'
         data-start="17.6"
         data-duration="2.9"
         data-track-index="3"
@@ -240,13 +250,14 @@
         data-width="1080"
         data-height="1920"
       ></div>
-
-      <!-- ===== Track 4 · Phụ đề (một track duy nhất) ===== -->
+      <!-- CAT:KET-THUC nguoi-que -->
+      <!-- CAT:BAT-DAU phu-de -->
       <div
-        id="phu-de"
+        id="captions"
         class="clip lop-phu-de"
         data-composition-id="captions"
         data-composition-src="compositions/captions.html"
+        data-variable-values='{"day_phu_de":692,"co_chu":76}'
         data-start="0"
         data-duration="20.5"
         data-track-index="4"
@@ -254,29 +265,43 @@
         data-width="1080"
         data-height="1920"
       ></div>
-
-      <!-- ===== Track 10 · Âm thanh (tiếng gốc của cảnh quay) ===== -->
+      <!-- CAT:KET-THUC phu-de -->
+      <!-- CAT:BAT-DAU am-thanh -->
       <audio
-        id="canh-1-am"
-        src="media/canh-1.mp4"
+        id="loi"
+        src="media/loi.wav"
         data-start="0"
-        data-duration="11.5"
-        data-media-start="0"
+        data-duration="20.5"
         data-track-index="10"
-        data-volume="0.6"
+        data-volume="1"
       ></audio>
       <audio
-        id="canh-2-am"
-        src="media/canh-2.mp4"
-        data-start="11.5"
-        data-duration="6"
-        data-media-start="2"
-        data-track-index="10"
-        data-volume="0.6"
+        id="nhac"
+        src="media/nhac.mp3"
+        data-start="0"
+        data-duration="20.5"
+        data-media-start="0"
+        data-track-index="11"
+        data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.5,"v":0.112},{"t":19,"v":0.112},{"t":20.5,"v":0}]}]}'
       ></audio>
+      <!-- CAT:KET-THUC am-thanh -->
     </div>
     <script>
-      window.__timelines["main"] = gsap.timeline({ paused: true });
+      (function () {
+        // CAT:BAT-DAU punch-in
+        var PUNCH_IN = [{"start":6,"end":8.4,"scale":1.25,"x":540,"y":900}];
+        // CAT:KET-THUC punch-in
+        var tl = gsap.timeline({ paused: true });
+        // Zoom cả khung cảnh quay quanh điểm (x, y) — tất định, tua tới/lui đều đúng.
+        tl.set("#khung-quay", { scale: 1, x: 0, y: 0 }, 0);
+        PUNCH_IN.forEach(function (p) {
+          var ramp = Math.min(0.15, (p.end - p.start) / 3);
+          var to = { scale: p.scale, x: p.x * (1 - p.scale), y: p.y * (1 - p.scale) };
+          tl.to("#khung-quay", Object.assign({ duration: ramp, ease: "power2.out" }, to), p.start);
+          tl.to("#khung-quay", { scale: 1, x: 0, y: 0, duration: ramp, ease: "power2.in" }, p.end - ramp);
+        });
+        window.__timelines["main"] = tl;
+      })();
     </script>
   </body>
 </html>

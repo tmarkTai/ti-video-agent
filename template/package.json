@@ -1,12 +1,16 @@
 {
-  "name": "ti-clip-mau",
+  "name": "clip-mau",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npx --yes hyperframes@0.9.77 preview",
-    "check": "npx --yes hyperframes@0.9.77 check",
-    "render": "npx --yes hyperframes@0.9.77 render",
+    "media-mau": "node tools/tao-media-mau.mjs",
+    "cat": "node tools/nap-cat.mjs",
     "phu-de": "node tools/nap-phu-de.mjs",
-    "nguoi-que": "node tools/ve-nguoi-que.mjs"
+    "nguoi-que": "node tools/ve-nguoi-que.mjs",
+    "test": "node --test tools/*.test.mjs",
+    "lint": "npx --yes hyperframes@0.9.77 lint",
+    "check": "npx --yes hyperframes@0.9.77 check",
+    "dev": "npx --yes hyperframes@0.9.77 preview",
+    "render": "npx --yes hyperframes@0.9.77 render"
   }
 }

@@ -1,12 +1,12 @@
 /* ==========================================================================
-   Phong cách kênh "Phải mua bảo hiểm kêu Ti" — dùng chung cho mọi clip.
+   Phong cách chung cho mọi clip của kênh.
    Chỉ 1 phông (Be Vietnam Pro, đủ dấu tiếng Việt — khai báo @font-face trong index.html) và 3 màu.
    ========================================================================== */
 
 
 :root {
   /* 3 màu của kênh */
-  --vang: #ffd23f; /* Vàng Ti: tiêu đề, từ khoá, con số */
+  --vang: #ffd23f; /* Vàng: tiêu đề, từ khoá, con số */
   --muc: #15171c; /* Mực: viền chữ, nền thẻ, khối che */
   --kem: #fff8ea; /* Kem: chữ thường, viền người que */
 

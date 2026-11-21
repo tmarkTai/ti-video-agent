@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Vẽ người que "Ti" từ MỘT bộ toạ độ chung, rồi:
+// Vẽ nhân vật người que của kênh từ MỘT bộ toạ độ chung, rồi:
 //   1. ghi 5 file SVG tư thế + 1 file đầu (icon che mặt) vào assets/stickman/
 //   2. chép cùng hình vẽ vào compositions/stickman.html và compositions/cover.html
 //      (giữa hai dấu <!-- NGUOI-QUE:BAT-DAU --> ... <!-- NGUOI-QUE:KET-THUC -->)
@@ -24,7 +24,7 @@ const dot = (x, y, r, color = MUC) => `<circle cx="${x}" cy="${y}" r="${r}" fill
 // nét vàng có viền mực bên dưới để đọc được trên nền sáng lẫn tối
 const accent = (d, w = 9) => line(d, w + 9, MUC) + line(d, w, VANG);
 
-// ---- Đầu: tròn, kính tròn, một lọn tóc dựng (đặc điểm nhận diện của Ti) ----
+// ---- Đầu: tròn, kính tròn, một lọn tóc dựng (đặc điểm nhận diện của nhân vật) ----
 const MOUTH = {
   cuoi: line("M182 170 Q200 184 218 170", 7),
   ke: line("M184 172 Q200 180 216 172", 7),
@@ -52,14 +52,14 @@ const ARM_DOWN_L = line("M200 252 L160 322 L152 392") + dot(152, 392, 10);
 // Mỗi tư thế: tay trái, tay phải (nhóm có thể xoay quanh khuỷu), miệng, phụ kiện.
 // Toạ độ khuỷu ghi trong data-* để file composition biết tâm xoay.
 const POSES = {
-  "dung-ke": {
+  dung_ke: {
     ten: "Đứng kể",
     mouth: "ke",
     armL: ARM_DOWN_L,
     armR: { shoulder: "M200 252 L258 318", elbow: [258, 318], fore: line("M258 318 L300 262") + dot(300, 262, 11) },
     extra: "",
   },
-  "chi-tay": {
+  chi_tay: {
     ten: "Chỉ tay",
     mouth: "cuoi",
     armL: ARM_DOWN_L,
@@ -81,14 +81,14 @@ const POSES = {
     },
     extra: "",
   },
-  "gai-dau": {
+  gai_dau: {
     ten: "Gãi đầu",
     mouth: "ngo",
     armL: line("M200 252 L150 304 L188 350") + dot(188, 350, 10), // chống hông
     armR: { shoulder: "M200 252 L292 262", elbow: [292, 262], fore: line("M292 262 L262 84") + dot(262, 82, 11) },
     extra: `<g class="sm-fx">${accent("M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80", 8)}${dot(324, 100, 9, MUC)}${dot(324, 100, 5, VANG)}</g>`,
   },
-  mung: {
+  gio_tay: {
     ten: "Giơ tay mừng",
     mouth: "mo",
     armL: line("M200 252 L130 200 L104 112") + dot(104, 110, 12),
@@ -124,14 +124,14 @@ const haloFilter = (id) =>
 for (const key of Object.keys(POSES)) {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB}" width="400" height="600">` +
-    `<title>Ti — ${POSES[key].ten}</title>${haloFilter("vien-" + key)}${figure(key, { withFilter: true })}</svg>\n`;
+    `<title>Người que — ${POSES[key].ten}</title>${haloFilter("vien-" + key)}${figure(key, { withFilter: true })}</svg>\n`;
   writeFileSync(join(ROOT, "assets/stickman", key + ".svg"), svg);
 }
 // icon đầu (che mặt)
 const HEAD_VB = "112 12 176 196";
 writeFileSync(
   join(ROOT, "assets/stickman/dau.svg"),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD_VB}" width="352" height="392"><title>Ti — icon che mặt</title>${head("cuoi")}</svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD_VB}" width="352" height="392"><title>Người que — icon che mặt</title>${head("cuoi")}</svg>\n`,
 );
 
 // ---- 2. Chép vào composition ----
@@ -141,19 +141,19 @@ function inject(file, html) {
   const src = readFileSync(path, "utf8");
   const re = /(<!-- NGUOI-QUE:BAT-DAU -->)[\s\S]*?(<!-- NGUOI-QUE:KET-THUC -->)/;
   if (!re.test(src)) throw new Error("Không thấy dấu NGUOI-QUE trong " + file);
-  writeFileSync(path, src.replace(re, `$1\n${html}\n        $2`));
+  writeFileSync(path, src.replace(re, (_m, a, b) => `${a}\n${html}\n        ${b}`));
   console.log("đã cập nhật", file);
 }
 
 const poseBlocks = Object.keys(POSES)
   .map(
     (key) =>
-      `        <svg class="sm-pose" data-pose="${key}" viewBox="${VB}" aria-label="Ti — ${POSES[key].ten}">${figure(key, { withFilter: false })}</svg>`,
+      `        <svg class="sm-pose" data-pose="${key}" viewBox="${VB}" aria-label="Người que — ${POSES[key].ten}">${figure(key, { withFilter: false })}</svg>`,
   )
   .join("\n");
 inject("stickman.html", poseBlocks);
 inject(
   "cover.html",
-  `        <svg class="cv-head" viewBox="${HEAD_VB}" preserveAspectRatio="xMidYMid meet" aria-label="Ti — che mặt">${head("cuoi")}</svg>`,
+  `        <svg class="cv-head" viewBox="${HEAD_VB}" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt">${head("cuoi")}</svg>`,
 );
 console.log("xong: 5 tư thế + icon đầu trong assets/stickman/");

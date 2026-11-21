@@ -1,0 +1,140 @@
+// Tự kiểm: node --test template/tools/*.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { applyBlocks, buildBlocks, episodeLabel, validateCut } from "./nap-cat.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SKELETON = readFileSync(join(ROOT, "index.html"), "utf8");
+const KENH = { ten_kenh: "Kênh A", nhan_tap: "Tập {n}", loi_keu_goi: "Theo dõi", dong_phu_endcard: "Mỗi ngày.", ten_nhan_vat: "Bin" };
+const base = () => ({
+  duration: 12,
+  tap: 3,
+  video: [
+    { src: "media/a.mp4", in: 0, out: 6, at: 0 },
+    { src: "media/b.mp4", in: 2, out: 8, at: 6 },
+  ],
+  voice: { src: "media/loi.wav" },
+  music: { src: "media/nhac.mp3" },
+  punchIn: [{ start: 2, end: 4, scale: 1.2, x: 540, y: 900 }],
+  covers: [
+    { start: 6, end: 9, box: [0, 100, 1080, 800], kind: "hinh", label: "Đã che" },
+    { start: 6, end: 9, box: [100, 1000, 300, 300], kind: "dau", label: "" },
+  ],
+  stickman: [
+    { start: 1, end: 3, pose: "chi_tay", side: "left" },
+    { start: 7, end: 9, pose: "gai_dau", side: "right" },
+  ],
+  title: { text: "Bắt đầu lại từ số 0", highlight: "số 0", start: 0, end: 3 },
+  stat: { value: 90, unit: "ngày", label: "Thử", source: "Nguồn: mẫu", start: 3, end: 6 },
+  endcard: { start: 9.5 },
+});
+const ok = (cut, opt) => validateCut(cut, KENH, opt).errors;
+const build = (cut, opt) => applyBlocks(SKELETON, buildBlocks(cut, KENH, opt));
+
+test("dữ liệu mẫu hợp lệ", () => {
+  assert.deepEqual(ok(base()), []);
+  const sample = JSON.parse(readFileSync(join(ROOT, "data/cat.json"), "utf8"));
+  assert.deepEqual(validateCut(sample, KENH).errors, []);
+});
+
+test("báo lỗi tiếng Việt khi dữ liệu sai", () => {
+  const cases = [
+    [(c) => (c.duration = -1), /duration/],
+    [(c) => (c.video[1].at = 5), /chồng lên nhau/],
+    [(c) => (c.video[1].out = 1), /in < out/],
+    [(c) => (c.video[1].at = 10), /vượt quá độ dài clip/],
+    [(c) => (c.covers[0].box = [0, 100, 1200, 800]), /nằm trong khung/],
+    [(c) => (c.covers[0].box = [0, 1500, 100, 500]), /nằm trong khung/],
+    [(c) => (c.covers[0].box = [0, 0, 100]), /box phải là/],
+    [(c) => (c.covers[0].kind = "tron"), /kind/],
+    [(c) => (c.stickman[0].pose = "nhay"), /pose/],
+    [(c) => (c.stickman[0].side = "tren"), /side/],
+    [(c) => (c.stickman[0].end = 20), /vượt quá/],
+    [(c) => (c.punchIn[0].scale = 5), /scale/],
+    [(c) => c.punchIn.push({ start: 3, end: 5, scale: 1.1, x: 1, y: 1 }), /punchIn.*chồng/],
+    [(c) => (c.stat.source = ""), /stat.source/],
+    [(c) => (c.title.text = "có [ngoặc]"), /\[ \]/],
+    [(c) => (c.endcard.start = 12), /endcard/],
+    [(c) => (c.music.level_db = 0), /level_db/],
+    [(c) => (c.captions = { day_phu_de: 100 }), /day_phu_de/],
+    [(c) => (c.captions = { co_chu: 200 }), /co_chu/],
+  ];
+  for (const [mut, re] of cases) {
+    const c = base();
+    mut(c);
+    const errs = ok(c);
+    assert.ok(errs.some((m) => re.test(m)), `${re} → ${JSON.stringify(errs)}`);
+  }
+  assert.ok(ok(base(), { exists: (p) => p !== "media/b.mp4" }).some((m) => /không thấy file media\/b\.mp4/.test(m)));
+});
+
+test("chạy hai lần cho cùng kết quả", () => {
+  const once = build(base());
+  assert.equal(applyBlocks(once, buildBlocks(base(), KENH)), once);
+});
+
+test("mỗi đoạn cảnh quay là một clip riêng, tắt tiếng, có data-media-start", () => {
+  const html = build(base());
+  assert.equal((html.match(/<video\b/g) || []).length, 2);
+  assert.match(html, /id="canh-2"[\s\S]*?data-start="6"[\s\S]*?data-duration="6"[\s\S]*?data-media-start="2"[\s\S]*?muted/);
+  assert.match(html, /<div\s+id="root"[\s\S]*?data-duration="12"/);
+});
+
+test("id thành phần không trùng", () => {
+  const html = build(base());
+  const ids = [...html.matchAll(/data-composition-id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, ids.join(","));
+  assert.ok(ids.includes("che-1") && ids.includes("che-2") && ids.includes("nq-1") && ids.includes("nq-3"));
+});
+
+test("tiếng lời và nhạc nền: track riêng, nhạc có đường âm lượng, thiếu file thì bỏ", () => {
+  const html = build(base());
+  assert.match(html, /<audio\s+id="loi"[\s\S]*?data-track-index="10"/);
+  const m = html.match(/<audio\s+id="nhac"[\s\S]*?data-automation='([^']+)'/);
+  assert.ok(m);
+  const auto = JSON.parse(m[1].replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
+  const pts = auto.lanes[0].points;
+  assert.equal(auto.lanes[0].target, "volume");
+  assert.deepEqual(pts.map((p) => p.t), [0, 0.5, 10.5, 12]);
+  assert.ok(Math.abs(20 * Math.log10(pts[1].v) + 19) < 0.1);
+  assert.ok(!/loop/.test(html));
+  const noMusic = build(base(), { exists: (p) => p !== "media/nhac.mp3" });
+  assert.ok(!/id="nhac"/.test(noMusic));
+  assert.ok(/id="loi"/.test(noMusic));
+  const c = base();
+  c.music = null;
+  assert.ok(!/id="nhac"/.test(build(c)));
+});
+
+test("không còn thẻ <audio> tiếng máy quay", () => {
+  const html = build(base());
+  assert.equal((html.match(/<audio\b/g) || []).length, 2);
+});
+
+test("chữ $& / $1 trong nhãn không làm hỏng file", () => {
+  const c = base();
+  c.covers[0].label = "giá $& và $1";
+  c.title.text = "Lãi $1 mỗi $& ngày";
+  c.title.highlight = "$&";
+  const html = build(c);
+  assert.ok(html.includes("giá $&amp; và $1"));
+  assert.ok(html.includes("Lãi $1 mỗi [$&amp;] ngày"));
+  assert.equal(html.match(/CAT:BAT-DAU che/g).length, 1);
+});
+
+test("zoom ghi vào PUNCH_IN; nhãn tập lấy từ kenh.json", () => {
+  const html = build(base());
+  assert.match(html, /var PUNCH_IN = \[\{"start":2,"end":4,"scale":1.2,"x":540,"y":900\}\];/);
+  assert.equal(episodeLabel(KENH, 3), "Bin · Tập 3");
+  assert.match(html, /"nhan":"Bin · Tập 3"/);
+  assert.match(html, /"ten_kenh":"Kênh A"/);
+});
+
+test("biến phụ đề được truyền xuống", () => {
+  const c = base();
+  c.captions = { day_phu_de: 900, co_chu: 64 };
+  assert.match(build(c), /id="captions"[\s\S]*?data-variable-values='\{"day_phu_de":900,"co_chu":64\}'/);
+});

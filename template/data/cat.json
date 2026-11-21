@@ -1,0 +1,25 @@
+{
+  "duration": 20.5,
+  "tap": 1,
+  "video": [
+    { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 },
+    { "src": "media/mau-2.mp4", "in": 1, "out": 7, "at": 11.5 }
+  ],
+  "voice": { "src": "media/loi.wav" },
+  "music": { "src": "media/nhac.mp3" },
+  "punchIn": [{ "start": 6.0, "end": 8.4, "scale": 1.25, "x": 540, "y": 900 }],
+  "covers": [
+    { "start": 11.5, "end": 17.5, "box": [0, 176, 1080, 1560], "kind": "hinh", "label": "Đề thi — đã che" },
+    { "start": 11.5, "end": 17.5, "box": [0, 0, 1080, 190], "kind": "hinh", "label": "" }
+  ],
+  "stickman": [
+    { "start": 4.05, "end": 6.0, "pose": "dung_ke", "side": "left" },
+    { "start": 6.0, "end": 8.5, "pose": "gai_dau", "side": "left" },
+    { "start": 8.5, "end": 11.5, "pose": "chi_tay", "side": "left" },
+    { "start": 14.8, "end": 17.3, "pose": "gio_tay", "side": "right", "height": 280 }
+  ],
+  "title": { "text": "Ở tuổi 40, mình bắt đầu lại từ số 0 — được không?", "highlight": "số 0", "start": 0, "end": 4.05 },
+  "stat": { "value": 90, "unit": "ngày", "label": "Mình tự cho để thử lại", "source": "Nguồn: số liệu mẫu", "start": 8.5, "end": 11.5 },
+  "endcard": { "start": 17.3 },
+  "captions": { "day_phu_de": 692, "co_chu": 76 }
+}

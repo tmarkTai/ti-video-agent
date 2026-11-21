@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="vi">
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"day_phu_de","type":"number","label":"Đáy dải phụ đề cách mép dưới (px). Cho phép 692–1400","default":692,"min":692,"max":1400,"step":10},
+    {"id":"co_chu","type":"number","label":"Cỡ chữ phụ đề (px). Cho phép 56–96","default":76,"min":56,"max":96,"step":2}
+  ]'
+>
   <head>
     <meta charset="UTF-8" />
     <title>Phụ đề</title>
@@ -13,8 +19,8 @@
           pointer-events: none;
           font-family: var(--font);
         }
-        /* Dải phụ đề: giữa khung, đáy dải ở y=1248 (mép dưới vùng an toàn chữ);
-           bên dưới chừa cho người que và chữ/nút của TikTok. */
+        /* Dải phụ đề: đáy dải mặc định ở y=1228 (mép dưới vùng an toàn chữ là 1246);
+           bên dưới chừa cho người que và chữ/nút của nền tảng. Đổi bằng biến day_phu_de. */
         .cap-zone {
           position: absolute;
           left: var(--an-toan-trai);
@@ -73,7 +79,8 @@
           <p class="cg" data-s="11.00" data-e="11.74"><span data-s="11.00">Học</span> <span data-s="11.19">giữa</span> <span data-s="11.45" data-p="0.52">những</span></p>
           <p class="cg" data-s="11.76" data-e="12.55"><b data-s="11.76">ca</b> <b data-s="11.89">làm.</b></p>
           <p class="cg" data-s="12.60" data-e="13.30"><span data-s="12.60">Hôm</span> <span data-s="12.80">nay</span> <span data-s="12.99">là</span> <span data-s="13.12">bài</span></p>
-          <p class="cg" data-s="13.32" data-e="14.62"><b data-s="13.32">thi</b> <b data-s="13.52">thử</b> <span data-s="13.71">đầu</span> <span data-s="13.91">tiên.</span></p>
+          <p class="cg" data-s="13.32" data-e="13.89"><b data-s="13.32">thi</b> <b data-s="13.52">thử</b> <span data-s="13.71">đầu</span></p>
+          <p class="cg" data-s="13.91" data-e="14.62"><span data-s="13.91">tiên.</span></p>
           <p class="cg" data-s="14.80" data-e="15.45"><span data-s="14.80">Và…</span></p>
           <p class="cg" data-s="15.47" data-e="16.97"><span data-s="15.47">mình</span> <b data-s="15.85">đậu</b> <b data-s="16.14">rồi!</b></p>
           <!-- PHU-DE:KET-THUC -->
@@ -82,45 +89,71 @@
 
       <script>
         (function () {
-          var tl = gsap.timeline({ paused: true });
+          var v = window.__hyperframes.getVariables();
+          // nút chỉnh, luôn kẹp trong khoảng an toàn
+          var day = Math.min(1400, Math.max(692, Number(v.day_phu_de) || 692));
+          var co = Math.min(96, Math.max(56, Number(v.co_chu) || 76));
+          var coMin = 48; // nhóm dài tự thu nhỏ tới 48px để luôn một dòng
+          document.querySelector(".cap-zone").style.bottom = day + "px";
+
           var groups = document.querySelectorAll(".cg");
           Array.prototype.forEach.call(groups, function (g) {
             // bỏ khoảng trắng giữa các từ: khoảng cách do CSS (margin) lo, đều nhau
             Array.prototype.slice.call(g.childNodes).forEach(function (n) {
               if (n.nodeType === 3 && !n.textContent.trim()) g.removeChild(n);
             });
-            // nhóm dài hơn một dòng thì thu nhỏ chữ (tối thiểu 60px) để luôn nằm gọn một dòng
-            g.style.whiteSpace = "nowrap";
-            var fs = 76;
-            while (g.scrollWidth > g.clientWidth + 1 && fs > 60) {
-              fs -= 2;
-              g.style.fontSize = fs + "px";
-            }
-            if (g.scrollWidth > g.clientWidth + 1) g.style.whiteSpace = "normal";
-            var s = parseFloat(g.getAttribute("data-s"));
-            var e = parseFloat(g.getAttribute("data-e"));
-            if (!(e > s)) return;
-            tl.set(g, { visibility: "visible" }, s);
-            tl.fromTo(
-              g,
-              { opacity: 0, y: 22, scale: 0.94 },
-              { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: "back.out(2)" },
-              s,
-            );
-            // cả nhóm hiện cùng lúc; từ khoá nảy lên đúng lúc được nói
-            var ks = g.querySelectorAll("b[data-s]");
-            Array.prototype.forEach.call(ks, function (w) {
-              var at = parseFloat(w.getAttribute("data-s"));
-              if (!(at >= s)) at = s;
-              at = Math.min(at, e - 0.3);
-              tl.fromTo(w, { scale: 1 }, { scale: 1.1, duration: 0.12, ease: "power2.out" }, at);
-              tl.to(w, { scale: 1.03, duration: 0.18, ease: "power2.inOut" }, at + 0.12);
-            });
-            // ra: mờ nhanh rồi tắt hẳn (bảo đảm không bao giờ hai nhóm chồng nhau)
-            tl.to(g, { opacity: 0, duration: 0.08, ease: "power2.in" }, Math.max(s + 0.15, e - 0.08));
-            tl.set(g, { opacity: 0, visibility: "hidden" }, e);
+            g.style.fontSize = co + "px";
           });
-          window.__timelines["captions"] = tl;
+
+          function build() {
+            // Đo SAU khi phông đã nạp: xem trước và dựng hình chọn cùng một cỡ chữ.
+            // Nhóm dài hơn một dòng thì thu nhỏ dần (tối thiểu coMin) để luôn nằm gọn một dòng.
+            Array.prototype.forEach.call(groups, function (g) {
+              g.style.whiteSpace = "nowrap";
+              var fs = co;
+              g.style.fontSize = fs + "px";
+              while (g.scrollWidth > g.clientWidth + 1 && fs > coMin) {
+                fs -= 2;
+                g.style.fontSize = fs + "px";
+              }
+              if (g.scrollWidth > g.clientWidth + 1) g.style.whiteSpace = "normal";
+            });
+
+            var tl = gsap.timeline({ paused: true });
+            Array.prototype.forEach.call(groups, function (g) {
+              var s = parseFloat(g.getAttribute("data-s"));
+              var e = parseFloat(g.getAttribute("data-e"));
+              if (!(e > s)) return;
+              tl.set(g, { visibility: "visible" }, s);
+              tl.fromTo(
+                g,
+                { opacity: 0, y: 22, scale: 0.94 },
+                { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: "back.out(2)" },
+                s,
+              );
+              // cả nhóm hiện cùng lúc; từ khoá nảy lên đúng lúc được nói
+              var ks = g.querySelectorAll("b[data-s]");
+              Array.prototype.forEach.call(ks, function (w) {
+                var at = parseFloat(w.getAttribute("data-s"));
+                if (!(at >= s)) at = s;
+                at = Math.min(at, e - 0.3);
+                tl.fromTo(w, { scale: 1 }, { scale: 1.1, duration: 0.12, ease: "power2.out" }, at);
+                tl.to(w, { scale: 1.03, duration: 0.18, ease: "power2.inOut" }, at + 0.12);
+              });
+              // ra: mờ nhanh rồi tắt hẳn (không bao giờ hai nhóm chồng nhau)
+              tl.to(g, { opacity: 0, duration: 0.08, ease: "power2.in" }, Math.max(s + 0.15, e - 0.08));
+              tl.set(g, { opacity: 0, visibility: "hidden" }, e);
+            });
+            // đăng ký timeline sau cùng, khi đã dựng xong
+            window.__timelines["captions"] = tl;
+            if (typeof window.__hfForceTimelineRebind === "function") window.__hfForceTimelineRebind();
+          }
+
+          var waits = [document.fonts.ready];
+          [600, 800, 900].forEach(function (w) {
+            waits.push(document.fonts.load(w + " " + co + 'px "Be Vietnam Pro"', "Đâu"));
+          });
+          Promise.all(waits).then(build, build);
         })();
       </script>
     </template>

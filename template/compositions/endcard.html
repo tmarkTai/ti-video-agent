@@ -2,9 +2,10 @@
 <html
   lang="vi"
   data-composition-variables='[
-    {"id":"loi_moi","type":"string","label":"Lời mời lớn","default":"Theo dõi Ti"},
-    {"id":"dong_phu","type":"string","label":"Dòng nhỏ bên dưới","default":"Đổi nghề tuổi 40 — kể thật."},
-    {"id":"ten_kenh","type":"string","label":"Tên kênh","default":"Phải mua bảo hiểm kêu Ti"}
+    {"id":"loi_moi","type":"string","label":"Lời mời lớn","default":"Theo dõi kênh"},
+    {"id":"dong_phu","type":"string","label":"Dòng nhỏ bên dưới","default":"Mỗi ngày một chút."},
+    {"id":"ten_kenh","type":"string","label":"Tên kênh","default":"Tên kênh"},
+    {"id":"nut","type":"string","label":"Chữ trong nút","default":"Bấm theo dõi để xem tiếp"}
   ]'
 >
   <head>
@@ -87,7 +88,7 @@
           <div class="ec-name"></div>
           <div class="ec-cta"></div>
           <div class="ec-sub"></div>
-          <div class="ec-arrow">Bấm theo dõi để xem tiếp</div>
+          <div class="ec-arrow"></div>
         </div>
       </div>
 
@@ -97,6 +98,9 @@
           document.querySelector(".ec-name").textContent = v.ten_kenh || "";
           document.querySelector(".ec-cta").textContent = v.loi_moi || "";
           document.querySelector(".ec-sub").textContent = v.dong_phu || "";
+          var nut = document.querySelector(".ec-arrow");
+          nut.textContent = v.nut || "";
+          if (!v.nut) nut.style.display = "none";
 
           var tl = gsap.timeline({ paused: true });
           tl.fromTo(".ec-bg", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power1.out" }, 0);

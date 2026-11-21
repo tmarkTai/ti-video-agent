@@ -6,8 +6,8 @@
     {"id":"y","type":"number","label":"Mép trên (px)","default":300,"min":0,"max":1920},
     {"id":"rong","type":"number","label":"Rộng (px)","default":840,"min":10,"max":1080},
     {"id":"cao","type":"number","label":"Cao (px)","default":900,"min":10,"max":1920},
-    {"id":"kieu","type":"enum","label":"Kiểu che","default":"khoi","options":[
-      {"value":"khoi","label":"Khối đặc (giấy tờ, màn hình, mã QR, số tài khoản)"},
+    {"id":"kieu","type":"enum","label":"Kiểu che","default":"hinh","options":[
+      {"value":"hinh","label":"Khối đặc vuông góc (giấy tờ, màn hình, mã QR, số tài khoản)"},
       {"value":"dau","label":"Đầu người que (che mặt)"}
     ]},
     {"id":"chu","type":"string","label":"Chữ nhỏ trên khối che (để trống nếu không cần)","default":"Đã che"}
@@ -30,9 +30,12 @@
         .cv-block {
           position: absolute;
           box-sizing: border-box;
+          /* Khối vuông góc, đặc 100%: không bo góc (bo góc sẽ để lộ 4 góc vùng che).
+             Viền vàng vẽ bằng outline nên nằm NGOÀI vùng che, không ăn vào khối. */
           background: var(--muc);
-          border: 6px solid var(--vang);
-          border-radius: 28px;
+          outline: 6px solid var(--vang);
+          border-radius: 0;
+          opacity: 1;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -79,7 +82,7 @@
         </div>
         <div class="cv-headwrap">
         <!-- NGUOI-QUE:BAT-DAU -->
-        <svg class="cv-head" viewBox="112 12 176 196" preserveAspectRatio="xMidYMid meet" aria-label="Ti — che mặt"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M182 170 Q200 184 218 170" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="cv-head" viewBox="112 12 176 196" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M182 170 Q200 184 218 170" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <!-- NGUOI-QUE:KET-THUC -->
         </div>
       </div>
