@@ -1,0 +1,100 @@
+# Hợp đồng dữ liệu giữa các vai
+
+Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột ở đây. Sửa file này trước rồi mới sửa skill.
+
+## Mã clip
+
+`YYMM-NN`, ví dụ `2612-01` là clip thứ nhất của tháng 12/2026. Mã do Biên kịch cấp khi tạo dòng kế hoạch và không đổi.
+
+## Đường dẫn
+
+Đọc từ `~/VideoAgent/config.json` bằng `loadConfig()` (`scripts/lib/config.mjs`). Không viết cứng đường dẫn nào trong skill.
+
+| Thứ | Vị trí |
+|---|---|
+| Clip thô | `<driveMedia>/Video thô/` (file mới thả ở ngoài cùng; Phân cảnh xếp vào `NN Tên câu chuyện/`, đổi tên thành `NN_<tên gốc>`) |
+| Clip mẫu | `<driveMedia>/Video mẫu/` |
+| Clip cuối | `<driveMedia>/Xuất ra/<YYYY-MM-DD>_<mã>_<tên-ngắn>/` chứa `clip.mp4`, `caption.txt`, `cover.jpg` |
+| Hộp nhập | `<workDir>/_inbox/<tên file không đuôi>/` chứa `proxy.mp4` hoặc `audio.wav`, `voice.wav`, `voice16k.wav`, `frames/`, `meta.json`, `transcript.json` |
+| Dự án clip | `<workDir>/<mã>/` là bản sao của `template/`, thêm `clip.json`, `review.json`, `posted.json` |
+| Tài liệu kênh | `<docsDir>/` chứa hồ sơ nhân vật, bảng phong cách, kịch bản (riêng tư, không vào repo) |
+
+## File trong dự án clip
+
+`clip.json` (Phân cảnh tạo, Biên kịch và Dựng bổ sung):
+
+```json
+{
+  "code": "2612-01",
+  "story": "01 Vì sao có kênh này (20-11)",
+  "flow": 1,
+  "cutMode": "tam_su",
+  "voice": "co_san",
+  "title": "Ai mà nghe một thằng U40 khóc?",
+  "script": ["câu 1", "câu 2"],
+  "caption": "…",
+  "hashtags": ["#U40"],
+  "scenes": [
+    {"inbox": "03_LaChateau", "start": 0, "end": 135, "use": "audio", "note": "lời kể"},
+    {"inbox": "01_IMG_4910", "start": 0, "end": 40, "use": "video", "risks": []}
+  ]
+}
+```
+
+- `flow`: 1 = theo kế hoạch, 2 = quay tự do.
+- `cutMode`: `gon` hoặc `tam_su` (xem `PRESETS` trong `scripts/lib/silence.mjs`).
+- `voice`: `co_san` (lời có trong clip thô), `doc_kich_ban` (anh thu riêng), `noi_tu_nhien`, `ai` (giọng AI, luôn có cờ 5).
+- `scenes[].use`: `video`, `audio` hoặc `both`. `risks` là danh sách `{flag, start, end, box:[x,y,w,h], note}` theo toạ độ khung 1080×1920.
+
+`review.json` (Kiểm duyệt ghi): `{"pass": true|false, "checkedAt": ISO, "flags": [{"flag": 1-8, "at": giây, "note": "…"}], "technical": {kết quả verify-output}}`.
+
+`posted.json` (Đăng bài ghi): `{"tiktok": {"scheduledAt": ISO, "url": "…"}, "facebook": {"scheduledAt": ISO, "id": "…", "url": "…"}, "postedAt": ISO}`.
+
+## Google Sheet "Kế hoạch video" (mã bảng ở `config.sheetId`)
+
+Hàng 1 là tiêu đề cột, đúng thứ tự dưới đây.
+
+**Tab `Kế hoạch tháng`**
+
+`Mã` | `Ngày đăng` | `Giờ` | `Câu chuyện` | `Chủ đề` | `Tiêu đề vàng` | `Kịch bản` | `Cách thu giọng` | `Chế độ cắt` | `Cảnh cần quay` | `Caption` | `Hashtag` | `Duyệt` | `Ghi chú của anh`
+
+- `Duyệt`: trống, `Duyệt`, `Sửa`, `Bỏ`. Chỉ anh Tài điền cột này và cột `Ghi chú của anh`. Agent không bao giờ ghi vào hai cột đó.
+
+**Tab `Tiến độ`**
+
+`Mã` | `Trạng thái` | `Trạng thái trước` | `Cờ` | `Lý do` | `Bản nháp` | `File cuối` | `Hẹn TikTok` | `Link TikTok` | `Hẹn Facebook` | `Link Facebook` | `Cập nhật lúc`
+
+- `Trạng thái` lấy từ `STATUSES` (`scripts/lib/state.mjs`); chỉ đổi khi `canTransition` cho phép.
+- `Cờ`: các số cờ cách nhau dấu phẩy, ví dụ `2,4`.
+
+**Tab `Nhật ký`**
+
+`Thời điểm` | `Vai` | `Mã` | `Việc` | `Kết quả` | `Ghi chú`
+
+**Tab `Cấu hình`** (hai cột `Khoá` | `Giá trị`)
+
+`giai_doan` (`an_danh` hoặc `lo_dien`), `tu_dang` (`bật` hoặc `tắt`), `gio_dang`, `kenh_tiktok`, `page_facebook`, `khoa_ke_hoach_thang` (tháng đã khoá, dạng `YYYY-MM`).
+
+Sheet thắng `config.json` khi hai nơi khác nhau về `giai_doan`, `gio_dang`.
+
+## Tám cờ
+
+1. Lời, phụ đề hoặc caption nhắc tên công ty bảo hiểm, tên sản phẩm, con số thu nhập, lời hứa kết quả (`scanText`).
+2. Bản cuối còn thấy tài liệu đào tạo nội bộ, đề thi, màn hình hệ thống mà hình che không kín.
+3. Giai đoạn ẩn danh mà mặt chủ kênh còn thấy ở bất kỳ khung nào.
+4. Bản cuối còn đọc được số tài khoản, số thẻ, mã QR, biển số xe, hoặc thấy rõ mặt người lạ ở cận cảnh.
+5. Clip dùng giọng AI.
+6. Kịch bản khác kế hoạch đã duyệt (mọi clip luồng 2; clip nói tự nhiên có ý mới ngoài ý chính đã duyệt).
+7. Bản chép lời có đoạn nghe không rõ ở chỗ ảnh hưởng nghĩa.
+8. Kiểm duyệt không chắc về bất kỳ điều nào ở trên.
+
+Che vùng nhạy cảm bằng hình đặc (`cover` trong `template/`), không dùng làm mờ.
+
+## Quy tắc chung của mọi vai
+
+- Không sửa, xoá file gốc trong `Video thô`. Chỉ Phân cảnh được chuyển và đổi tên chúng.
+- Không ghi file tạm vào Drive.
+- Không nhập mật khẩu. Gặp trang đăng nhập hoặc xác minh thì dừng và báo.
+- Không tự thêm chi tiết đời chủ kênh. Chỉ dùng hồ sơ nhân vật và lời đã nói trong clip.
+- Mọi việc làm xong ghi một dòng vào tab `Nhật ký`.
+- Khi dừng chờ chủ kênh: đổi `Trạng thái` sang `Chờ anh`, ghi `Cờ` và `Lý do`, gửi Telegram kèm đường dẫn bản nháp.
