@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, appendFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, appendFileSync, renameSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { ingest, scanMedia } from "../scripts/ingest.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { run } from "../scripts/lib/media.mjs";
 import { makeEnv, makeVideo, makeAudio } from "./helpers.mjs";
 
 const quiet = { stabilityMs: 0 };
@@ -108,7 +110,11 @@ test("ingest: thư mục inbox có tên khác basename vẫn được nhận ra 
   assert.equal((await ingest({ config: cfg, ...quiet })).clips.length, 0);
 });
 
-test("ingest: file đã được chuyển thư mục (source cũ không còn, cùng tên và kích thước) không bị nhập lại", async () => {
+function readMeta(env, name) {
+  return JSON.parse(readFileSync(join(env.workDir, "_inbox", name, "meta.json"), "utf8"));
+}
+
+test("ingest: chuyển thư mục thật sự -> không nhập lại, meta.source cập nhật, báo moved", async () => {
   const env = makeEnv();
   const cfg = loadConfig(env.configPath);
   const f = join(env.raw, "IMG_7.mp4");
@@ -116,10 +122,124 @@ test("ingest: file đã được chuyển thư mục (source cũ không còn, c�
   await ingest({ config: cfg, ...quiet });
   mkdirSync(join(env.raw, "gom"));
   renameSync(f, join(env.raw, "gom", "IMG_7.mp4"));
-  assert.equal((await ingest({ config: cfg, ...quiet })).clips.length, 0);
+  const logs = [];
+  const r = await ingest({ config: cfg, ...quiet, log: (m) => logs.push(m) });
+  assert.equal(r.clips.length, 0);
+  assert.deepEqual(r.moved, [{ inbox: "IMG_7", from: f, to: join(env.raw, "gom", "IMG_7.mp4") }]);
+  assert.ok(logs.some((l) => /chuyển/.test(l)));
   assert.deepEqual(readdirSync(join(env.workDir, "_inbox")), ["IMG_7"]);
-  const meta = JSON.parse(readFileSync(join(env.workDir, "_inbox", "IMG_7", "meta.json"), "utf8"));
-  assert.equal(meta.source, join(env.raw, "gom", "IMG_7.mp4"));
+  assert.equal(readMeta(env, "IMG_7").source, join(env.raw, "gom", "IMG_7.mp4"));
+  assert.ok(!existsSync(join(env.workDir, "_inbox", "IMG_7", "meta.json.part")));
+});
+
+test("ingest: chuyển thư mục nhận ra cả thư mục inbox có hậu tố băm", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  mkdirSync(join(env.raw, "a"));
+  mkdirSync(join(env.raw, "b"));
+  makeVideo(join(env.raw, "a", "IMG.mp4"));
+  makeVideo(join(env.raw, "b", "IMG.mp4"), { seconds: 3 });
+  await ingest({ config: cfg, ...quiet });
+  assert.equal(readdirSync(join(env.workDir, "_inbox")).length, 2);
+  mkdirSync(join(env.raw, "c"));
+  renameSync(join(env.raw, "b", "IMG.mp4"), join(env.raw, "c", "IMG.mp4"));
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 0);
+  assert.equal(r.moved.length, 1);
+  assert.match(r.moved[0].inbox, /^IMG-[0-9a-f]{8}$/);
+  assert.equal(readMeta(env, r.moved[0].inbox).source, join(env.raw, "c", "IMG.mp4"));
+});
+
+test("ingest: cùng tên và cùng kích thước nhưng khác thời lượng -> clip mới, meta cũ nguyên vẹn", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const f = join(env.raw, "IMG_8.mp4");
+  makeVideo(f);
+  await ingest({ config: cfg, ...quiet });
+  rmSync(f);
+  makeVideo(f, { seconds: 4 });
+  const mp = join(env.workDir, "_inbox", "IMG_8", "meta.json");
+  const old = JSON.parse(readFileSync(mp, "utf8"));
+  delete old.mtimeMs; // meta cũ không có mtimeMs: chỉ còn tên, kích thước, thời lượng
+  old.sizeBytes = statSync(f).size;
+  old.source = join(env.raw, "da-bi-xoa", "IMG_8.mp4");
+  writeFileSync(mp, JSON.stringify(old));
+  const before = readFileSync(mp, "utf8");
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(r.moved, []);
+  assert.equal(readdirSync(join(env.workDir, "_inbox")).length, 2);
+  assert.equal(readFileSync(mp, "utf8"), before);
+});
+
+test("ingest: mtime khác nhau -> không coi là chuyển thư mục", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const f = join(env.raw, "IMG_9.mp4");
+  makeVideo(f);
+  await ingest({ config: cfg, ...quiet });
+  const g = join(env.raw, "moi", "IMG_9.mp4");
+  mkdirSync(join(env.raw, "moi"));
+  renameSync(f, g);
+  const t = new Date(Date.now() + 86400000);
+  utimesSync(g, t, t);
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(r.moved, []);
+});
+
+test("ingest: meta không có source -> không bị coi là chuyển thư mục", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const f = join(env.raw, "IMG_10.mp4");
+  makeVideo(f);
+  const d = join(env.workDir, "_inbox", "IMG_10");
+  mkdirSync(d, { recursive: true });
+  const mp = join(d, "meta.json");
+  writeFileSync(mp, JSON.stringify({ duration: 2, sizeBytes: statSync(f).size }));
+  const before = readFileSync(mp, "utf8");
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(r.moved, []);
+  assert.equal(readFileSync(mp, "utf8"), before);
+});
+
+test("ingest: nguồn lớn thêm sau khi mã hoá -> xoá thư mục dở, lần sau nhập lại", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const f = join(env.raw, "dang-lon.mp4");
+  makeVideo(f);
+  let grew = false;
+  const runner = async (cmd, args, opts) => {
+    const out = await run(cmd, args, opts);
+    if (!grew && args.includes("../proxy.mp4")) { grew = true; appendFileSync(f, "x"); }
+    return out;
+  };
+  const r1 = await ingest({ config: cfg, ...quiet, runner });
+  assert.equal(r1.clips.length, 0);
+  assert.equal(r1.skipped.length, 1);
+  assert.deepEqual(readdirSync(join(env.workDir, "_inbox")), []);
+  const r2 = await ingest({ config: cfg, ...quiet });
+  assert.equal(r2.clips.length, 1);
+  assert.ok(existsSync(join(env.workDir, "_inbox", "dang-lon", "meta.json")));
+});
+
+test("ingest: h264_videotoolbox lỗi -> ghi log và dùng libx264", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  makeVideo(join(env.raw, "v.mp4"));
+  const used = [];
+  const runner = async (cmd, args, opts) => {
+    if (args.includes("h264_videotoolbox")) { used.push("vt"); throw new Error("videotoolbox hỏng"); }
+    if (args.includes("libx264")) used.push("x264");
+    return run(cmd, args, opts);
+  };
+  const logs = [];
+  const r = await ingest({ config: cfg, ...quiet, runner, log: (m) => logs.push(m) });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(used, ["vt", "x264"]);
+  assert.ok(logs.some((l) => /h264_videotoolbox/.test(l) && /videotoolbox hỏng/.test(l)));
+  assert.ok(existsSync(join(env.workDir, "_inbox", "v", "proxy.mp4")));
 });
 
 test("ingest: source ghi dạng Unicode NFC vẫn khớp đường dẫn quét dạng NFD", async () => {
@@ -159,7 +279,8 @@ for (const [label, size] of [["ngang", "320x180"], ["dọc", "180x320"]]) {
     assert.equal(v.width, 1080);
     assert.equal(v.height, 1920);
     assert.equal(v.pix_fmt, "yuv420p");
-    assert.ok(Math.abs(eval(v.avg_frame_rate) - 30) < 0.01);
+    const [num, den = "1"] = v.avg_frame_rate.split("/");
+    assert.ok(Math.abs(Number(num) / Number(den) - 30) < 0.01);
     assert.equal(a.codec_name, "aac");
   });
 }

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, rmSync, writeFileSync, renameSync } from "node:fs";
 import { join, basename, extname, relative, resolve } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { run, probe, parseArgs, isMain } from "./lib/media.mjs";
@@ -38,35 +38,62 @@ export function indexInbox(inbox) {
     const mp = join(inbox, e.name, "meta.json");
     if (!existsSync(mp)) continue; // thư mục dang dở: sẽ được làm lại
     used.add(e.name.toLowerCase());
-    try { const m = JSON.parse(readFileSync(mp, "utf8")); metas.set(e.name.toLowerCase(), { mp, meta: m }); if (m.source) sources.add(key(m.source)); } catch { /* bỏ qua */ }
+    try { const m = JSON.parse(readFileSync(mp, "utf8")); metas.set(e.name.toLowerCase(), { name: e.name, mp, meta: m }); if (m.source) sources.add(key(m.source)); } catch { /* bỏ qua */ }
   }
   return { sources, used, metas };
 }
 
-async function encodeProxy(src, dst, hasAudio, log = () => {}) {
+async function encodeProxy(src, dst, hasAudio, log = () => {}, runner = run) {
   const vf = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p";
   const common = ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vf", vf];
   const audio = hasAudio ? ["-c:a", "aac", "-b:a", "128k"] : ["-an"];
   const tail = [...audio, "-movflags", "+faststart", dst];
   try {
-    await run("ffmpeg", [...common, "-c:v", "h264_videotoolbox", "-b:v", "6M", ...tail]);
+    await runner("ffmpeg", [...common, "-c:v", "h264_videotoolbox", "-b:v", "6M", ...tail]);
   } catch (e) {
     log(`h264_videotoolbox lỗi, chuyển sang libx264: ${String(e.message).split("\n")[0]}`);
-    await run("ffmpeg", [...common, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", ...tail]);
+    await runner("ffmpeg", [...common, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", ...tail]);
   }
 }
 
-export async function ingestOne(file, dir, info, log = () => {}) {
+export function writeMetaAtomic(mp, meta) {
+  const part = mp + ".part";
+  writeFileSync(part, JSON.stringify(meta, null, 2) + "\n");
+  renameSync(part, mp);
+}
+
+const nfcLower = (s) => String(s).normalize("NFC").toLowerCase();
+
+/** Tìm thư mục inbox mà file `f` (nguồn mới) thực sự là bản đã bị chuyển chỗ của nó. Chỉ khi có đúng một ứng viên khớp mọi điều kiện. */
+async function findMoved(f, st, metas, claimed, probeFn) {
+  const b = nfcLower(basename(f, extname(f)));
+  const cands = [];
+  for (const [lname, { name, mp, meta }] of metas) {
+    if (claimed.has(lname)) continue;
+    if (typeof meta.source !== "string" || !meta.source) continue;
+    if (nfcLower(basename(meta.source, extname(meta.source))) !== b) continue;
+    if (existsSync(meta.source)) continue;
+    if (meta.sizeBytes !== st.size) continue;
+    if (typeof meta.mtimeMs === "number" && Math.abs(meta.mtimeMs - st.mtimeMs) >= 1) continue;
+    cands.push({ name, mp, meta });
+  }
+  if (cands.length !== 1) return null;
+  const info = await probeFn(f);
+  if (typeof cands[0].meta.duration !== "number" || Math.abs(info.duration - cands[0].meta.duration) > 0.05) return null;
+  return cands[0];
+}
+
+export async function ingestOne(file, dir, info, log = () => {}, runner = run) {
   rmSync(dir, { recursive: true, force: true }); // làm lại từ đầu nếu lần trước dang dở (chưa có meta.json)
   mkdirSync(dir, { recursive: true });
   const st = statSync(file);
   const audioOnly = AUDIO_EXTS.has(extname(file).toLowerCase()) || !info.hasVideo;
   if (audioOnly) {
-    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vn", "-ac", "1", "-ar", "16000", join(dir, "audio.wav")]);
+    await runner("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vn", "-ac", "1", "-ar", "16000", join(dir, "audio.wav")]);
   } else {
-    await encodeProxy(file, join(dir, "proxy.mp4"), info.hasAudio, log);
+    await encodeProxy(file, join(dir, "proxy.mp4"), info.hasAudio, log, runner);
     mkdirSync(join(dir, "frames"));
-    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", "../proxy.mp4",
+    await runner("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", "../proxy.mp4",
       "-vf", "fps=1/3,scale=-2:640", "-q:v", "4", "%03d.jpg"], { cwd: join(dir, "frames") });
   }
   const meta = {
@@ -77,14 +104,15 @@ export async function ingestOne(file, dir, info, log = () => {}) {
     hasAudio: info.hasAudio,
     createdAt: new Date(info.creationTime && !Number.isNaN(Date.parse(info.creationTime)) ? info.creationTime : st.mtimeMs).toISOString(),
     sizeBytes: st.size,
+    mtimeMs: st.mtimeMs,
   };
-  writeFileSync(join(dir, "meta.json"), JSON.stringify(meta, null, 2) + "\n"); // ghi cuối cùng
+  writeMetaAtomic(join(dir, "meta.json"), meta); // ghi cuối cùng
   return meta;
 }
 
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs, log = () => {} } = {}) {
+export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs, log = () => {}, runner = run, probeFn = probe } = {}) {
   const root = join(config.driveMedia, "Video thô");
   const all = scanMedia(root);
   const target = file ? resolve(file) : null;
@@ -93,17 +121,22 @@ export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs
   const { sources, used, metas } = indexInbox(inbox);
   const candidates = [];
   const skipped = [];
+  const moved = [];
+  const claimed = new Set();
   for (const f of target ? [target] : all) {
     if (sources.has(key(f))) continue;
-    let size;
-    try { size = statSync(f).size; } catch { skipped.push({ file: f, reason: "không đọc được" }); continue; }
+    let st;
+    try { st = statSync(f); } catch { skipped.push({ file: f, reason: "không đọc được" }); continue; }
+    const size = st.size;
     if (size === 0) { skipped.push({ file: f, reason: "file 0 byte" }); continue; }
     const b = basename(f, extname(f));
-    // File đã bị chuyển thư mục: thư mục inbox cùng tên có source cũ không còn, cùng kích thước -> coi là đã nhập, cập nhật source.
-    const prev = metas.get(b.toLowerCase());
-    if (prev && key(prev.meta.source) !== key(f) && !existsSync(prev.meta.source ?? "") && prev.meta.sizeBytes === size) {
-      writeFileSync(prev.mp, JSON.stringify({ ...prev.meta, source: resolve(f) }, null, 2) + "\n");
-      skipped.push({ file: f, reason: "đã nhập trước đó (file được chuyển thư mục)" });
+    // File bị chuyển thư mục: chỉ khi MỌI điều kiện khớp (tên, kích thước, thời lượng, mtime nếu có, source cũ không còn).
+    const prev = await findMoved(f, st, metas, claimed, probeFn);
+    if (prev) {
+      claimed.add(prev.name.toLowerCase());
+      writeMetaAtomic(prev.mp, { ...prev.meta, source: resolve(f) });
+      moved.push({ inbox: prev.name, from: prev.meta.source, to: resolve(f) });
+      log(`file được chuyển thư mục: ${prev.meta.source} -> ${resolve(f)} (inbox ${prev.name})`);
       continue;
     }
     const name = used.has(b.toLowerCase()) ? `${b}-${shortHash(root, f)}` : b;
@@ -119,8 +152,8 @@ export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs
     if (size2 !== c.size) { skipped.push({ file: c.f, reason: "kích thước đang thay đổi" }); continue; }
     try {
       log(`nhập ${c.f}`);
-      const info = await probe(c.f);
-      const meta = await ingestOne(c.f, c.dir, info, log);
+      const info = await probeFn(c.f);
+      const meta = await ingestOne(c.f, c.dir, info, log, runner);
       let size3;
       try { size3 = statSync(c.f).size; } catch { size3 = -1; }
       if (size3 !== c.size) {
@@ -133,7 +166,7 @@ export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs
       errors.push({ file: c.f, error: e.message });
     }
   }
-  return { clips, skipped, errors };
+  return { clips, skipped, errors, moved };
 }
 
 if (isMain(import.meta.url)) {
