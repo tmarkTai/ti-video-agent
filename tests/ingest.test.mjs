@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, appendFileSync, renameSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, appendFileSync, renameSync, rmSync, utimesSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { ingest, scanMedia } from "../scripts/ingest.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
@@ -198,6 +198,59 @@ test("ingest: meta không có source -> không bị coi là chuyển thư mục"
   const mp = join(d, "meta.json");
   writeFileSync(mp, JSON.stringify({ duration: 2, sizeBytes: statSync(f).size }));
   const before = readFileSync(mp, "utf8");
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(r.moved, []);
+  assert.equal(readFileSync(mp, "utf8"), before);
+});
+
+test("ingest: file hỏng cùng tên gốc với thư mục inbox -> không làm dừng cả lượt, báo trong errors", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const d = join(env.workDir, "_inbox", "hong");
+  mkdirSync(d, { recursive: true });
+  const bad = join(env.raw, "hong.mp4");
+  writeFileSync(bad, "khong phai video");
+  writeFileSync(join(d, "meta.json"), JSON.stringify({ source: join(env.raw, "cu", "hong.mp4"), duration: 2, sizeBytes: statSync(bad).size }));
+  makeVideo(join(env.raw, "tot.mp4"));
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.equal(r.clips[0].name, "tot");
+  assert.equal(r.errors.length, 1);
+  assert.equal(r.errors[0].file, bad);
+  assert.deepEqual(r.moved, []);
+});
+
+test("ingest: hai thư mục inbox cùng tên gốc và kích thước, source cũ đều mất -> mơ hồ, nhập như clip mới", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  const f = join(env.raw, "IMG.mp4");
+  makeVideo(f);
+  const size = statSync(f).size;
+  for (const n of ["IMG", "IMG-aaaaaaaa"]) {
+    const d = join(env.workDir, "_inbox", n);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, "meta.json"), JSON.stringify({ source: join(env.raw, "mat-" + n, "IMG.mp4"), duration: 2, sizeBytes: size }));
+  }
+  const r = await ingest({ config: cfg, ...quiet });
+  assert.equal(r.clips.length, 1);
+  assert.deepEqual(r.moved, []);
+  assert.equal(readdirSync(join(env.workDir, "_inbox")).length, 3);
+});
+
+test("ingest: bản gốc vẫn còn, bản sao giống hệt xuất hiện nơi khác -> clip mới", async () => {
+  const env = makeEnv();
+  const cfg = loadConfig(env.configPath);
+  mkdirSync(join(env.raw, "a"));
+  mkdirSync(join(env.raw, "b"));
+  makeVideo(join(env.raw, "a", "IMG.mp4"));
+  await ingest({ config: cfg, ...quiet });
+  const mp = join(env.workDir, "_inbox", "IMG", "meta.json");
+  const m = JSON.parse(readFileSync(mp, "utf8"));
+  delete m.mtimeMs; // cô lập điều kiện "source cũ còn tồn tại"
+  writeFileSync(mp, JSON.stringify(m));
+  const before = readFileSync(mp, "utf8");
+  copyFileSync(join(env.raw, "a", "IMG.mp4"), join(env.raw, "b", "IMG.mp4"));
   const r = await ingest({ config: cfg, ...quiet });
   assert.equal(r.clips.length, 1);
   assert.deepEqual(r.moved, []);

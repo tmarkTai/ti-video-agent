@@ -183,3 +183,37 @@ test("không còn mã màu cứng cho các vai trò trong composition", () => {
     assert.ok(!/#(FFD23F|FFF8EA|15171C)\b/i.test(html), f);
   }
 });
+
+test("video phải phủ kín 0..duration (chỗ hở = màn hình đen)", () => {
+  const mid = base();
+  mid.video[1].at = 7; // hở 6–7, kết thúc ở 13 > 12 → sửa cho vừa
+  mid.video[1].out = 7;
+  assert.ok(ok(mid).some((m) => /hở từ 6s tới 7s/.test(m)), JSON.stringify(ok(mid)));
+  const tail = base();
+  tail.video[1].out = 6; // hết hình ở 10s
+  assert.ok(ok(tail).some((m) => /hở từ 10s tới 12s/.test(m)), JSON.stringify(ok(tail)));
+  const head = base();
+  head.video = [{ src: "media/a.mp4", in: 0, out: 11, at: 1 }];
+  assert.ok(ok(head).some((m) => /hở từ 0s tới 1s/.test(m)));
+});
+
+test("covers[].box = null nghĩa là che cả khung", () => {
+  const c = base();
+  c.covers[0].box = null;
+  assert.deepEqual(ok(c), []);
+  assert.match(build(c), /id="che-1"[\s\S]*?data-variable-values='\{"x":0,"y":0,"rong":1080,"cao":1920,/);
+});
+
+test("khối che nằm trong khung zoom, nên theo punch-in cùng cảnh quay", () => {
+  const c = base();
+  c.covers[0].start = 2; // trùng lần zoom 2–4
+  c.covers[0].end = 4;
+  assert.deepEqual(ok(c), []);
+  const html = build(c);
+  const wrap = html.match(/<div id="khung-quay">([\s\S]*?)\n      <\/div>/)[1];
+  assert.match(wrap, /id="che-1"/);
+  assert.match(wrap, /id="che-2"/);
+  assert.match(wrap, /<video/);
+  // zoom tác động lên #khung-quay (chứa cả khối che), không lên từng video
+  assert.match(html, /tl\.to\("#khung-quay"/);
+});

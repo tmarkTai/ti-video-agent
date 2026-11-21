@@ -75,7 +75,17 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (v.at < 0) err(`${w}: at phải ≥ 0.`);
       if (v.at + (v.out - v.in) > dur + EPS) err(`${w}: kết thúc ở ${num(v.at + v.out - v.in)}s, vượt quá độ dài clip ${dur}s.`);
     });
-    if (!errors.some((m) => m.startsWith("video"))) noOverlap("video", cut.video, (v) => v.at, (v) => v.at + v.out - v.in);
+    if (!errors.some((m) => m.startsWith("video"))) {
+      noOverlap("video", cut.video, (v) => v.at, (v) => v.at + v.out - v.in);
+      // phải phủ kín 0..duration: chỗ hở sẽ ra màn hình đen
+      const pieces = cut.video.map((v) => [v.at, v.at + v.out - v.in]).sort((a, b) => a[0] - b[0]);
+      let t = 0;
+      for (const [s, e] of pieces) {
+        if (s > t + EPS) err(`video: hở từ ${num(t)}s tới ${num(s)}s — chỗ hở sẽ ra màn hình đen. Các đoạn cảnh quay phải phủ kín 0..duration (cảnh chỉ có tiếng cũng cần một đoạn hình).`);
+        t = Math.max(t, e);
+      }
+      if (t < dur - EPS) err(`video: hở từ ${num(t)}s tới ${num(dur)}s (hết clip) — chỗ hở sẽ ra màn hình đen. Kéo dài đoạn cuối hoặc thêm đoạn hình.`);
+    }
   }
 
   // tiếng
@@ -110,7 +120,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   covers.forEach((c, i) => {
     const w = `covers #${i + 1}`;
     if (!range(w, c && c.start, c && c.end)) return;
-    const b = c.box;
+    const b = c.box == null ? [0, 0, W, H] : c.box; // null = che cả khung
     if (!Array.isArray(b) || b.length !== 4 || !b.every(isNum)) return err(`${w}: box phải là [x, y, rộng, cao].`);
     const [x, y, bw, bh] = b;
     if (bw <= 0 || bh <= 0) err(`${w}: rộng và cao phải > 0.`);
@@ -264,7 +274,10 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
           end: c.end,
           track: TRACK.cover,
           kind: "graphics",
-          vars: { x: c.box[0], y: c.box[1], rong: c.box[2], cao: c.box[3], kieu: c.kind || "hinh", chu: c.label || "" },
+          vars: (() => {
+            const b = c.box == null ? [0, 0, W, H] : c.box; // null = che cả khung
+            return { x: b[0], y: b[1], rong: b[2], cao: b[3], kieu: c.kind || "hinh", chu: c.label || "" };
+          })(),
         }),
         8,
       ),

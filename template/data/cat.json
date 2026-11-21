@@ -3,7 +3,7 @@
   "tap": 1,
   "video": [
     { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 },
-    { "src": "media/mau-2.mp4", "in": 1, "out": 7, "at": 11.5 }
+    { "src": "media/mau-2.mp4", "in": 1, "out": 10, "at": 11.5 }
   ],
   "voice": { "src": "media/loi.wav" },
   "music": { "src": "media/nhac.mp3" },

@@ -178,7 +178,8 @@ trái là (0, 0).
 {
   "duration": 20.5,
   "tap": 1,
-  "video":   [ { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 } ],
+  "video":   [ { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 },
+               { "src": "media/mau-2.mp4", "in": 1, "out": 10, "at": 11.5 } ],
   "voice":   { "src": "media/loi.wav" },
   "music":   { "src": "media/nhac.mp3", "level_db": -19 },
   "punchIn": [ { "start": 6, "end": 8.4, "scale": 1.25, "x": 540, "y": 900 } ],
@@ -202,16 +203,16 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `video[]` | có, ≥ 1 | `src` phải có file. `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** |
+| `video[]` | có, ≥ 1 | `src` phải có file. `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). Cảnh chỉ có tiếng vẫn cần bên gọi cấp một đoạn hình phủ thời gian đó |
 | `voice` | không | `{src}`, hoặc `null`. Phát từ 0 (hoặc `voice.start`) tới hết clip, âm lượng 1 |
-| `music` | không | `{src, level_db?}`, hoặc `null`. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip, không lặp |
+| `music` | không | `{src, level_db?}`, hoặc `null`. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào |
 | `punchIn[]` | không | `scale` 1–2, tâm zoom `x` 0–1080, `y` 0–1920. Các lần zoom không chồng nhau. Vào/ra 0.15 s |
 
 **Che và người que**
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
+| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920; `null` = che **cả khung** (0, 0, 1080, 1920). Toạ độ tính trên khung cảnh quay chưa zoom; khối che nằm trong khung zoom nên khi punch-in nó phóng to cùng cảnh quay và vẫn che đúng vùng đó. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
 | `stickman[]` | không | `pose` là `dung_ke`, `chi_tay`, `vay`, `gai_dau` hoặc `gio_tay`. `side` là `left`, `right` hoặc `center`. `height` 200–900, không bắt buộc (mặc định 300) |
 
 **Thẻ và phụ đề**
@@ -378,12 +379,15 @@ tràn ra.
 
 - **Không có tiếng máy quay.** Lời phải là một file riêng `media/loi.wav`, đã khớp thời gian với
   timeline clip (bắt đầu ở giây 0, hoặc đặt `voice.start`). Công cụ không tự căn lời với hình.
-- **Nhạc không tự hạ khi có lời** (không ducking). Nhạc được giữ cố định ~19 dB dưới lời. Nhạc
-  ngắn hơn clip thì phần cuối im, vì không lặp.
+- **Nhạc không tự hạ khi có lời** (không ducking). Nhạc được giữ cố định ~19 dB dưới lời.
+- **Khuôn không lặp nhạc.** Bên gọi phải tự nối hoặc lặp file nhạc cho đủ dài trước khi đưa vào.
+  Nhạc ngắn hơn clip thì phần cuối sẽ im.
+- **Cảnh quay phải phủ kín cả clip.** Mọi khoảng 0..duration đều cần một đoạn hình, kể cả cảnh chỉ
+  có tiếng. `nap-cat` báo lỗi khi có chỗ hở.
 - **Khối che không bám theo chuyển động.** Khối đứng yên theo toạ độ, nên nội dung chạy trong
   khung cần che rộng ra hoặc chia nhiều khối nối tiếp. Khối che zoom cùng cảnh quay khi punch-in.
-- **Toạ độ `box` tính trên khung trước khi zoom.** Lúc đang punch-in, vùng thấy trên màn hình
-  khác với toạ độ gốc.
+- **Toạ độ `box` tính trên khung trước khi zoom.** Khối che phóng to cùng cảnh quay, nên vùng nhạy
+  cảm vẫn bị che trong lúc punch-in. Khối và nhãn trên khối cũng to lên theo.
 - **Phụ đề luôn một dòng.** Nhóm dài sẽ tự thu nhỏ chữ, không dưới 48 px. Nhóm quá dài
   thì nên giảm `--ky-tu` hoặc `--toi-da`.
 - **Phụ đề đặt cao có thể đè thẻ hoặc nhãn che.** Đẩy `day_phu_de` lên cao (vd. 1400) có thể đè

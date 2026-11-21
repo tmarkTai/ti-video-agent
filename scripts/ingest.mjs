@@ -78,7 +78,8 @@ async function findMoved(f, st, metas, claimed, probeFn) {
     cands.push({ name, mp, meta });
   }
   if (cands.length !== 1) return null;
-  const info = await probeFn(f);
+  let info;
+  try { info = await probeFn(f); } catch { return null; } // không đọc được: coi như không phải bản chuyển, để đường nhập thường ghi lỗi
   if (typeof cands[0].meta.duration !== "number" || Math.abs(info.duration - cands[0].meta.duration) > 0.05) return null;
   return cands[0];
 }
