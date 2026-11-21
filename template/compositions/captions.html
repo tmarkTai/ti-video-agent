@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Phụ đề</title>
+  </head>
+  <body>
+    <template id="captions-template">
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          font-family: var(--font);
+        }
+        /* Dải phụ đề: giữa khung, đáy dải ở y=1248 (mép dưới vùng an toàn chữ);
+           bên dưới chừa cho người que và chữ/nút của TikTok. */
+        .cap-zone {
+          position: absolute;
+          left: var(--an-toan-trai);
+          right: var(--an-toan-phai-duoi);
+          bottom: 692px;
+          height: 260px;
+        }
+        .cg {
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          margin: 0;
+          text-align: center;
+          color: var(--kem);
+          font-weight: 800;
+          font-size: 76px;
+          line-height: 1.28;
+          letter-spacing: -0.01em;
+          paint-order: stroke fill;
+          -webkit-text-stroke: 13px var(--muc);
+          text-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+          opacity: 0;
+          visibility: hidden;
+        }
+        .cg span,
+        .cg b {
+          display: inline-block;
+          font-weight: 800;
+          padding-top: 0.06em;
+          margin: 0 0.2em;
+        }
+        /* từ khoá: đổi sang vàng */
+        .cg b {
+          color: var(--vang);
+        }
+      </style>
+
+      <div id="root" data-composition-id="captions" data-width="1080" data-height="1920">
+        <div class="cap-zone">
+          <!-- ======================================================================
+               SỬA PHỤ ĐỀ Ở ĐÂY. Mỗi dòng <p> là một nhóm hiện cùng lúc (2–4 từ).
+               data-s = giây bắt đầu, data-e = giây kết thúc (tính từ đầu clip).
+               Từ khoá tô vàng: bọc trong <b>…</b>. Từ thường: <span>…</span>.
+               Nạp lời chép mới:  node tools/nap-phu-de.mjs data/phu-de.json
+               ====================================================================== -->
+          <!-- PHU-DE:BAT-DAU -->
+          <p class="cg" data-s="4.05" data-e="4.70"><span data-s="4.05">Bốn</span> <span data-s="4.17">mươi</span> <span data-s="4.34">tuổi,</span></p>
+          <p class="cg" data-s="4.72" data-e="5.26"><span data-s="4.72">mình</span> <span data-s="4.90">quyết</span> <span data-s="5.10">định</span></p>
+          <p class="cg" data-s="5.28" data-e="6.03"><b data-s="5.28">học</b> <b data-s="5.40">lại</b> <span data-s="5.53">từ</span> <span data-s="5.61">đầu.</span></p>
+          <p class="cg" data-s="6.05" data-e="6.90"><span data-s="6.05">Nói</span> <span data-s="6.27">thật,</span></p>
+          <p class="cg" data-s="6.92" data-e="7.56"><span data-s="6.92">giờ</span> <b data-s="7.14">học</b> <b data-s="7.36">lại</b></p>
+          <p class="cg" data-s="7.58" data-e="8.60"><b data-s="7.58">đâu</b> <b data-s="7.80">có</b> <b data-s="7.94">dễ.</b></p>
+          <p class="cg" data-s="8.70" data-e="9.58"><span data-s="8.70">Mình</span> <span data-s="9.03">cho</span> <span data-s="9.27">mình</span></p>
+          <p class="cg" data-s="9.60" data-e="10.98"><b data-s="9.60">90</b> <b data-s="9.76">ngày</b> <span data-s="10.09">để</span> <span data-s="10.25">thử.</span></p>
+          <p class="cg" data-s="11.00" data-e="11.74"><span data-s="11.00">Học</span> <span data-s="11.19">giữa</span> <span data-s="11.45" data-p="0.52">những</span></p>
+          <p class="cg" data-s="11.76" data-e="12.55"><b data-s="11.76">ca</b> <b data-s="11.89">làm.</b></p>
+          <p class="cg" data-s="12.60" data-e="13.30"><span data-s="12.60">Hôm</span> <span data-s="12.80">nay</span> <span data-s="12.99">là</span> <span data-s="13.12">bài</span></p>
+          <p class="cg" data-s="13.32" data-e="14.62"><b data-s="13.32">thi</b> <b data-s="13.52">thử</b> <span data-s="13.71">đầu</span> <span data-s="13.91">tiên.</span></p>
+          <p class="cg" data-s="14.80" data-e="15.45"><span data-s="14.80">Và…</span></p>
+          <p class="cg" data-s="15.47" data-e="16.97"><span data-s="15.47">mình</span> <b data-s="15.85">đậu</b> <b data-s="16.14">rồi!</b></p>
+          <!-- PHU-DE:KET-THUC -->
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          var tl = gsap.timeline({ paused: true });
+          var groups = document.querySelectorAll(".cg");
+          Array.prototype.forEach.call(groups, function (g) {
+            // bỏ khoảng trắng giữa các từ: khoảng cách do CSS (margin) lo, đều nhau
+            Array.prototype.slice.call(g.childNodes).forEach(function (n) {
+              if (n.nodeType === 3 && !n.textContent.trim()) g.removeChild(n);
+            });
+            // nhóm dài hơn một dòng thì thu nhỏ chữ (tối thiểu 60px) để luôn nằm gọn một dòng
+            g.style.whiteSpace = "nowrap";
+            var fs = 76;
+            while (g.scrollWidth > g.clientWidth + 1 && fs > 60) {
+              fs -= 2;
+              g.style.fontSize = fs + "px";
+            }
+            if (g.scrollWidth > g.clientWidth + 1) g.style.whiteSpace = "normal";
+            var s = parseFloat(g.getAttribute("data-s"));
+            var e = parseFloat(g.getAttribute("data-e"));
+            if (!(e > s)) return;
+            tl.set(g, { visibility: "visible" }, s);
+            tl.fromTo(
+              g,
+              { opacity: 0, y: 22, scale: 0.94 },
+              { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: "back.out(2)" },
+              s,
+            );
+            // cả nhóm hiện cùng lúc; từ khoá nảy lên đúng lúc được nói
+            var ks = g.querySelectorAll("b[data-s]");
+            Array.prototype.forEach.call(ks, function (w) {
+              var at = parseFloat(w.getAttribute("data-s"));
+              if (!(at >= s)) at = s;
+              at = Math.min(at, e - 0.3);
+              tl.fromTo(w, { scale: 1 }, { scale: 1.1, duration: 0.12, ease: "power2.out" }, at);
+              tl.to(w, { scale: 1.03, duration: 0.18, ease: "power2.inOut" }, at + 0.12);
+            });
+            // ra: mờ nhanh rồi tắt hẳn (bảo đảm không bao giờ hai nhóm chồng nhau)
+            tl.to(g, { opacity: 0, duration: 0.08, ease: "power2.in" }, Math.max(s + 0.15, e - 0.08));
+            tl.set(g, { opacity: 0, visibility: "hidden" }, e);
+          });
+          window.__timelines["captions"] = tl;
+        })();
+      </script>
+    </template>
+  </body>
+</html>

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Ti — clip mẫu</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      @font-face {
+        font-family: "Be Vietnam Pro";
+        src: url("assets/fonts/BeVietnamPro-SemiBold.ttf") format("truetype");
+        font-weight: 600;
+      }
+      @font-face {
+        font-family: "Be Vietnam Pro";
+        src: url("assets/fonts/BeVietnamPro-ExtraBold.ttf") format("truetype");
+        font-weight: 800;
+      }
+      @font-face {
+        font-family: "Be Vietnam Pro";
+        src: url("assets/fonts/BeVietnamPro-Black.ttf") format("truetype");
+        font-weight: 900;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #15171c;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Be Vietnam Pro", sans-serif;
+      }
+      #root > video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      #root > div[data-composition-src] {
+        position: absolute;
+        inset: 0;
+      }
+      /* Thứ tự lớp (trên cùng = số lớn): cảnh quay < che < thẻ < người que < phụ đề */
+      #root > .lop-che {
+        z-index: 10;
+      }
+      #root > .lop-the {
+        z-index: 20;
+      }
+      #root > .lop-nguoi-que {
+        z-index: 30;
+      }
+      #root > .lop-phu-de {
+        z-index: 40;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      CLIP MẪU (~20 giây). Mỗi clip thật = chép cả thư mục này rồi sửa:
+        1. Cảnh quay (track 0): src, data-start, data-duration, data-media-start.
+        2. Che vùng nhạy cảm (track 1): toạ độ + thời gian trong data-variable-values.
+        3. Thẻ (track 2): tiêu đề mở, thẻ số liệu, thẻ kết.
+        4. Người que (track 3): tư thế + thời gian.
+        5. Phụ đề (track 4): node tools/nap-phu-de.mjs data/phu-de.json
+      Xem README.md để biết từng nút chỉnh.
+    -->
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20.5"
+      data-width="1080"
+      data-height="1920"
+    >
+      <!-- ===== Track 0 · Cảnh quay (A-roll) ===== -->
+      <video
+        id="canh-1"
+        src="media/canh-1.mp4"
+        data-start="0"
+        data-duration="11.5"
+        data-media-start="0"
+        data-track-index="0"
+        muted
+        playsinline
+      ></video>
+      <video
+        id="canh-2"
+        src="media/canh-2.mp4"
+        data-start="11.5"
+        data-duration="6"
+        data-media-start="2"
+        data-track-index="0"
+        muted
+        playsinline
+      ></video>
+
+      <!-- ===== Track 1 · Che vùng nhạy cảm (khối đặc, không làm mờ) ===== -->
+      <div
+        id="che-de-thi"
+        class="clip lop-che"
+        data-composition-id="che-de-thi"
+        data-composition-src="compositions/cover.html"
+        data-variable-values='{"x":0,"y":176,"rong":1080,"cao":1560,"kieu":"khoi","chu":"Đề thi — đã che"}'
+        data-start="11.5"
+        data-duration="6"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="che-dia-chi"
+        class="clip lop-che"
+        data-composition-id="che-dia-chi"
+        data-composition-src="compositions/cover.html"
+        data-variable-values='{"x":0,"y":0,"rong":1080,"cao":190,"kieu":"khoi","chu":""}'
+        data-start="11.5"
+        data-duration="6"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- ===== Track 2 · Thẻ: tiêu đề mở, số liệu, kết ===== -->
+      <div
+        id="tieu-de"
+        class="clip lop-the"
+        data-composition-id="title"
+        data-composition-src="compositions/title.html"
+        data-variable-values='{"tieu_de":"Ở tuổi 40, mình bắt đầu lại từ [số 0] — được không?","nhan":"Ti · Ngày 1"}'
+        data-start="0"
+        data-duration="4.05"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="so-lieu"
+        class="clip lop-the"
+        data-composition-id="stat-card"
+        data-composition-src="compositions/stat-card.html"
+        data-variable-values='{"so":90,"sau_so":"ngày","nhan":"Mình tự cho để thử lại","nguon":"Nguồn: kế hoạch của Ti (mẫu)"}'
+        data-start="8.5"
+        data-duration="3"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="the-ket"
+        class="clip lop-the"
+        data-composition-id="endcard"
+        data-composition-src="compositions/endcard.html"
+        data-start="17.3"
+        data-duration="3.2"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- ===== Track 3 · Người que Ti ===== -->
+      <div
+        id="nq-ke"
+        class="clip lop-nguoi-que"
+        data-composition-id="nq-ke"
+        data-composition-src="compositions/stickman.html"
+        data-variable-values='{"tu_the":"dung-ke","ben":"trai"}'
+        data-start="4"
+        data-duration="2"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="nq-gai-dau"
+        class="clip lop-nguoi-que"
+        data-composition-id="nq-gai-dau"
+        data-composition-src="compositions/stickman.html"
+        data-variable-values='{"tu_the":"gai-dau","ben":"trai"}'
+        data-start="6"
+        data-duration="2.6"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="nq-chi-tay"
+        class="clip lop-nguoi-que"
+        data-composition-id="nq-chi-tay"
+        data-composition-src="compositions/stickman.html"
+        data-variable-values='{"tu_the":"chi-tay","ben":"trai"}'
+        data-start="8.6"
+        data-duration="2.9"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="nq-mung"
+        class="clip lop-nguoi-que"
+        data-composition-id="nq-mung"
+        data-composition-src="compositions/stickman.html"
+        data-variable-values='{"tu_the":"mung","ben":"phai","cao":280}'
+        data-start="14.8"
+        data-duration="2.5"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+      <div
+        id="nq-vay"
+        class="clip lop-nguoi-que"
+        data-composition-id="nq-vay"
+        data-composition-src="compositions/stickman.html"
+        data-variable-values='{"tu_the":"vay","ben":"giua","cao":420}'
+        data-start="17.6"
+        data-duration="2.9"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- ===== Track 4 · Phụ đề (một track duy nhất) ===== -->
+      <div
+        id="phu-de"
+        class="clip lop-phu-de"
+        data-composition-id="captions"
+        data-composition-src="compositions/captions.html"
+        data-start="0"
+        data-duration="20.5"
+        data-track-index="4"
+        data-track-kind="captions"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- ===== Track 10 · Âm thanh (tiếng gốc của cảnh quay) ===== -->
+      <audio
+        id="canh-1-am"
+        src="media/canh-1.mp4"
+        data-start="0"
+        data-duration="11.5"
+        data-media-start="0"
+        data-track-index="10"
+        data-volume="0.6"
+      ></audio>
+      <audio
+        id="canh-2-am"
+        src="media/canh-2.mp4"
+        data-start="11.5"
+        data-duration="6"
+        data-media-start="2"
+        data-track-index="10"
+        data-volume="0.6"
+      ></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

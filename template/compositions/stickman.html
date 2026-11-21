@@ -1,0 +1,207 @@
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"tu_the","type":"enum","label":"Tư thế","default":"dung-ke","options":[
+      {"value":"dung-ke","label":"Đứng kể"},
+      {"value":"chi-tay","label":"Chỉ tay"},
+      {"value":"vay","label":"Vẫy tay"},
+      {"value":"gai-dau","label":"Gãi đầu"},
+      {"value":"mung","label":"Giơ tay mừng"}
+    ]},
+    {"id":"ben","type":"enum","label":"Đứng ở đâu","default":"trai","options":[
+      {"value":"trai","label":"Góc trái dưới"},
+      {"value":"phai","label":"Góc phải dưới (tự lật)"},
+      {"value":"giua","label":"Giữa"}
+    ]},
+    {"id":"cao","type":"number","label":"Chiều cao (px)","default":300,"min":200,"max":900,"step":10},
+    {"id":"cach_day","type":"number","label":"Cách mép dưới (px)","default":380,"min":380,"max":1400,"step":10}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Người que Ti</title>
+  </head>
+  <body>
+    <template id="stickman-template">
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+        .sm-place {
+          position: absolute;
+          bottom: 380px;
+          left: 120px;
+          width: 220px;
+          height: 330px;
+        }
+        .sm-flip {
+          width: 100%;
+          height: 100%;
+        }
+        .sm-inner {
+          width: 100%;
+          height: 100%;
+          transform-origin: 50% 100%;
+          /* viền kem + bóng mờ: đọc được trên cảnh sáng lẫn tối */
+          filter: drop-shadow(5px 0 0 var(--kem)) drop-shadow(-5px 0 0 var(--kem))
+            drop-shadow(0 5px 0 var(--kem)) drop-shadow(0 -5px 0 var(--kem))
+            drop-shadow(0 10px 16px rgba(0, 0, 0, 0.4));
+        }
+        .sm-pose {
+          display: block;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+        }
+      </style>
+
+      <div id="root" data-composition-id="stickman" data-width="1080" data-height="1920">
+        <div class="sm-place">
+          <div class="sm-flip">
+            <div class="sm-inner">
+        <!-- NGUOI-QUE:BAT-DAU -->
+        <svg class="sm-pose" data-pose="dung-ke" viewBox="0 0 400 600" aria-label="Ti — Đứng kể"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" fill="#15171C"/></g><g class="sm-arm-r"><path d="M200 252 L258 318" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="258" data-ey="318"><path d="M258 318 L300 262" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="262" r="11" fill="#15171C"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M184 172 Q200 180 216 172" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="chi-tay" viewBox="0 0 400 600" aria-label="Ti — Chỉ tay"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" fill="#15171C"/></g><g class="sm-arm-r"><path d="M200 252 L272 214" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="272" data-ey="214"><path d="M272 214 L338 166" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="166" r="10" fill="#15171C"/><path d="M338 166 L366 146" fill="none" stroke="#15171C" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M182 170 Q200 184 218 170" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="vay" viewBox="0 0 400 600" aria-label="Ti — Vẫy tay"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" fill="#15171C"/></g><g class="sm-arm-r"><path d="M200 252 L274 232" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="274" data-ey="232"><path d="M274 232 L300 150" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="146" r="14" fill="#15171C"/><path d="M330 120 Q342 136 334 156" fill="none" stroke="#15171C" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M330 120 Q342 136 334 156" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 106 Q368 134 354 166" fill="none" stroke="#15171C" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 106 Q368 134 354 166" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M178 166 Q200 200 222 166 Z" fill="#15171C" stroke="#15171C" stroke-width="5" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="gai-dau" viewBox="0 0 400 600" aria-label="Ti — Gãi đầu"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L150 304 L188 350" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="188" cy="350" r="10" fill="#15171C"/></g><g class="sm-arm-r"><path d="M200 252 L292 262" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="292" data-ey="262"><path d="M292 262 L262 84" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="262" cy="82" r="11" fill="#15171C"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M184 176 Q192 170 200 176 Q208 182 216 176" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-fx"><path d="M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80" fill="none" stroke="#15171C" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80" fill="none" stroke="#FFD23F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="324" cy="100" r="9" fill="#15171C"/><circle cx="324" cy="100" r="5" fill="#FFD23F"/></g></g></svg>
+        <svg class="sm-pose" data-pose="mung" viewBox="0 0 400 600" aria-label="Ti — Giơ tay mừng"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L130 200 L104 112" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="110" r="12" fill="#15171C"/></g><g class="sm-arm-r"><path d="M200 252 L270 200" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="270" data-ey="200"><path d="M270 200 L296 112" fill="none" stroke="#15171C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="296" cy="110" r="12" fill="#15171C"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M178 166 Q200 200 222 166 Z" fill="#15171C" stroke="#15171C" stroke-width="5" stroke-linejoin="round"/></g><g class="sm-fx"><path d="M80 74 L58 52" fill="none" stroke="#15171C" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 74 L58 52" fill="none" stroke="#FFD23F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 112 L42 112" fill="none" stroke="#15171C" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 112 L42 112" fill="none" stroke="#FFD23F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 74 L342 52" fill="none" stroke="#15171C" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 74 L342 52" fill="none" stroke="#FFD23F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M328 112 L358 112" fill="none" stroke="#15171C" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M328 112 L358 112" fill="none" stroke="#FFD23F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <!-- NGUOI-QUE:KET-THUC -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          var v = window.__hyperframes.getVariables();
+          var pose = v.tu_the || "dung-ke";
+          var ben = v.ben || "trai";
+          var cao = Number(v.cao) || 300;
+          var day = Number(v.cach_day) || 380;
+
+          // chỉ giữ tư thế được chọn
+          var svgs = document.querySelectorAll(".sm-pose");
+          var svg = null;
+          Array.prototype.forEach.call(svgs, function (s) {
+            if (s.getAttribute("data-pose") === pose) svg = s;
+          });
+          if (!svg) svg = svgs[0];
+          Array.prototype.forEach.call(svgs, function (s) {
+            if (s !== svg) s.parentNode.removeChild(s);
+          });
+
+          // vị trí trong khung 1080×1920, luôn trong vùng an toàn TikTok
+          var place = document.querySelector(".sm-place");
+          var w = Math.round((cao * 400) / 600);
+          place.style.width = w + "px";
+          place.style.height = cao + "px";
+          place.style.bottom = Math.max(380, day) + "px";
+          if (ben === "phai") {
+            place.style.left = 1080 - 192 - w + "px";
+            document.querySelector(".sm-flip").style.transform = "scaleX(-1)";
+          } else if (ben === "giua") {
+            place.style.left = Math.round((1080 - w) / 2) + "px";
+          } else {
+            place.style.left = "120px";
+          }
+
+          function q(sel) {
+            return svg.querySelector(sel);
+          }
+          var fore = q(".sm-fore-r");
+          var elbow = fore ? fore.getAttribute("data-ex") + " " + fore.getAttribute("data-ey") : "200 250";
+          var N = 40; // số lần lặp hữu hạn (đủ dài cho mọi đoạn; đoạn hết thì cắt)
+
+          var tl = gsap.timeline({ paused: true });
+          // vào cảnh: nảy nhẹ từ dưới lên
+          tl.fromTo(
+            ".sm-inner",
+            { opacity: 0, scale: 0.86, y: 30 },
+            { opacity: 1, scale: 1, y: 0, duration: 0.26, ease: "back.out(2.4)" },
+            0,
+          );
+          // thở: cả người nhún nhẹ, đầu nghiêng qua lại
+          tl.fromTo(
+            ".sm-place",
+            { y: 0 },
+            { y: -7, duration: 0.8, ease: "sine.inOut", yoyo: true, repeat: N },
+            0.26,
+          );
+          tl.fromTo(
+            q(".sm-head"),
+            { rotation: -3 },
+            { rotation: 3, duration: 1.1, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: "200 200" },
+            0,
+          );
+
+          // cử chỉ riêng từng tư thế
+          if (pose === "dung-ke") {
+            tl.fromTo(
+              fore,
+              { rotation: -12 },
+              { rotation: 14, duration: 0.42, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: elbow },
+              0.2,
+            );
+          } else if (pose === "chi-tay") {
+            tl.fromTo(
+              q(".sm-arm-r"),
+              { x: 0, y: 0 },
+              { x: 12, y: -8, duration: 0.2, ease: "power2.out", yoyo: true, repeat: 2 * N + 1, repeatDelay: 0.35 },
+              0.25,
+            );
+          } else if (pose === "vay") {
+            tl.fromTo(
+              fore,
+              { rotation: -24 },
+              { rotation: 20, duration: 0.3, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: elbow },
+              0.15,
+            );
+          } else if (pose === "gai-dau") {
+            tl.fromTo(
+              fore,
+              { rotation: -6 },
+              { rotation: 6, duration: 0.11, ease: "sine.inOut", yoyo: true, repeat: 2 * N, svgOrigin: elbow },
+              0.2,
+            );
+            tl.fromTo(
+              q(".sm-fx"),
+              { y: 0, opacity: 0 },
+              { y: -10, opacity: 1, duration: 0.5, ease: "power2.out" },
+              0.2,
+            );
+          } else if (pose === "mung") {
+            tl.fromTo(
+              ".sm-inner",
+              { y: 0 },
+              { y: -18, duration: 0.22, ease: "power2.out", yoyo: true, repeat: 5, repeatDelay: 0.08, immediateRender: false },
+              0.3,
+            );
+            tl.fromTo(
+              q(".sm-arm-l"),
+              { rotation: 0 },
+              { rotation: -9, duration: 0.22, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: "200 252" },
+              0.3,
+            );
+            tl.fromTo(
+              fore.parentNode,
+              { rotation: 0 },
+              { rotation: 9, duration: 0.22, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: "200 252" },
+              0.3,
+            );
+            tl.fromTo(
+              q(".sm-fx"),
+              { scale: 0.6, opacity: 0 },
+              { scale: 1.1, opacity: 1, duration: 0.3, ease: "back.out(3)", svgOrigin: "200 110" },
+              0.3,
+            );
+            tl.to(q(".sm-fx"), { scale: 0.95, duration: 0.45, ease: "sine.inOut", yoyo: true, repeat: N, svgOrigin: "200 110" }, 0.6);
+          }
+          window.__timelines["stickman"] = tl;
+        })();
+      </script>
+    </template>
+  </body>
+</html>

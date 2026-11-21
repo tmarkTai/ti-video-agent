@@ -5,3 +5,9 @@ config.json
 *.mov
 *.wav
 .DS_Store
+
+# Dự án mẫu HyperFrames: không đưa cảnh quay / ảnh / bản dựng vào repo
+template/media/*
+!template/media/.gitkeep
+template/.hyperframes/
+template/renders/

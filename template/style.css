@@ -1,0 +1,22 @@
+/* ==========================================================================
+   Phong cách kênh "Phải mua bảo hiểm kêu Ti" — dùng chung cho mọi clip.
+   Chỉ 1 phông (Be Vietnam Pro, đủ dấu tiếng Việt — khai báo @font-face trong index.html) và 3 màu.
+   ========================================================================== */
+
+
+:root {
+  /* 3 màu của kênh */
+  --vang: #ffd23f; /* Vàng Ti: tiêu đề, từ khoá, con số */
+  --muc: #15171c; /* Mực: viền chữ, nền thẻ, khối che */
+  --kem: #fff8ea; /* Kem: chữ thường, viền người que */
+
+  --font: "Be Vietnam Pro", sans-serif;
+
+  /* Vùng an toàn cho CHỮ trên khung 1080×1920 (px) — khớp với `hyperframes check`:
+     chữ nằm trong y 288–1246; x 120–880 ở nửa trên, x 120–780 khi xuống dưới y=840. Ngoài vùng này chỉ để hình/trang trí. */
+  --an-toan-tren: 288px;
+  --an-toan-duoi: 672px; /* chữ không xuống dưới y=1248 */
+  --an-toan-trai: 120px;
+  --an-toan-phai: 200px; /* phía trên y=840 */
+  --an-toan-phai-duoi: 300px; /* dưới y=840 cột nút TikTok rộng ra: chữ không quá x=780 */
+}

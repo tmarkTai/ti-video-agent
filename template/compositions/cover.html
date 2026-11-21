@@ -1,0 +1,132 @@
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"x","type":"number","label":"Mép trái (px, khung 1080×1920)","default":120,"min":0,"max":1080},
+    {"id":"y","type":"number","label":"Mép trên (px)","default":300,"min":0,"max":1920},
+    {"id":"rong","type":"number","label":"Rộng (px)","default":840,"min":10,"max":1080},
+    {"id":"cao","type":"number","label":"Cao (px)","default":900,"min":10,"max":1920},
+    {"id":"kieu","type":"enum","label":"Kiểu che","default":"khoi","options":[
+      {"value":"khoi","label":"Khối đặc (giấy tờ, màn hình, mã QR, số tài khoản)"},
+      {"value":"dau","label":"Đầu người que (che mặt)"}
+    ]},
+    {"id":"chu","type":"string","label":"Chữ nhỏ trên khối che (để trống nếu không cần)","default":"Đã che"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Che vùng nhạy cảm</title>
+  </head>
+  <body>
+    <template id="cover-template">
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          font-family: var(--font);
+        }
+        /* KHỐI ĐẶC: không trong suốt, không làm mờ — che là che hẳn */
+        .cv-block {
+          position: absolute;
+          box-sizing: border-box;
+          background: var(--muc);
+          border: 6px solid var(--vang);
+          border-radius: 28px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-start;
+          padding-top: 90px;
+          gap: 18px;
+          overflow: hidden;
+        }
+        .cv-icon {
+          width: 120px;
+          height: 132px;
+        }
+        .cv-label {
+          color: var(--kem);
+          font-weight: 800;
+          font-size: 38px;
+          line-height: 1.3;
+          padding: 0 24px;
+          text-align: center;
+        }
+        .cv-headwrap {
+          position: absolute;
+        }
+        .cv-head {
+          display: block;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+          filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.4));
+        }
+      </style>
+
+      <div id="root" data-composition-id="cover" data-width="1080" data-height="1920">
+        <div class="cv-block">
+          <svg class="cv-icon" viewBox="112 12 176 196" aria-hidden="true">
+            <circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#FFD23F" stroke-width="10" />
+            <circle cx="172" cy="128" r="20" fill="none" stroke="#15171C" stroke-width="7" />
+            <circle cx="228" cy="128" r="20" fill="none" stroke="#15171C" stroke-width="7" />
+            <path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" />
+            <path d="M184 172 Q200 166 216 172" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" />
+            <path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#FFD23F" stroke-width="10" stroke-linecap="round" />
+          </svg>
+          <div class="cv-label"></div>
+        </div>
+        <div class="cv-headwrap">
+        <!-- NGUOI-QUE:BAT-DAU -->
+        <svg class="cv-head" viewBox="112 12 176 196" preserveAspectRatio="xMidYMid meet" aria-label="Ti — che mặt"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M182 170 Q200 184 218 170" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <!-- NGUOI-QUE:KET-THUC -->
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          var v = window.__hyperframes.getVariables();
+          var x = Number(v.x) || 0;
+          var y = Number(v.y) || 0;
+          var w = Math.max(10, Number(v.rong) || 10);
+          var h = Math.max(10, Number(v.cao) || 10);
+          var block = document.querySelector(".cv-block");
+          var headWrap = document.querySelector(".cv-headwrap");
+
+          if (v.kieu === "dau") {
+            // Đầu tròn phủ trọn cả hình chữ nhật (đường kính = đường chéo).
+            block.parentNode.removeChild(block);
+            var d = Math.sqrt(w * w + h * h);
+            // trong viewBox 176×196, hình tròn đầu (kể cả viền) rộng 148 đơn vị
+            var unit = d / 148;
+            var bw = 176 * unit;
+            var bh = 196 * unit;
+            var cx = x + w / 2;
+            var cy = y + h / 2;
+            // tâm đầu nằm ở (200,130) trong viewBox gốc (112,12)
+            headWrap.style.width = bw + "px";
+            headWrap.style.height = bh + "px";
+            headWrap.style.left = cx - (200 - 112) * unit + "px";
+            headWrap.style.top = cy - (130 - 12) * unit + "px";
+          } else {
+            headWrap.parentNode.removeChild(headWrap);
+            block.style.left = x + "px";
+            block.style.top = y + "px";
+            block.style.width = w + "px";
+            block.style.height = h + "px";
+            var label = document.querySelector(".cv-label");
+            var icon = document.querySelector(".cv-icon");
+            label.textContent = v.chu || "";
+            if (!v.chu || h < 200) label.style.display = "none";
+            if (h < 200 || w < 200) icon.style.display = "none";
+          }
+          // Khối che hiện ngay từ khung hình đầu tiên của đoạn — KHÔNG có hiệu ứng mờ dần,
+          // để không lộ nội dung dù chỉ 1 khung.
+          var tl = gsap.timeline({ paused: true });
+          window.__timelines["cover"] = tl;
+        })();
+      </script>
+    </template>
+  </body>
+</html>

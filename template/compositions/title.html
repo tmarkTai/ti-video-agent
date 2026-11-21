@@ -1,0 +1,147 @@
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"tieu_de","type":"string","label":"Tiêu đề (đặt [ ] quanh cụm cần nhấn)","default":"Ở tuổi 40, mình bắt đầu lại từ [số 0] — được không?"},
+    {"id":"nhan","type":"string","label":"Nhãn nhỏ phía trên","default":"Ti · Ngày 1"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tiêu đề vàng mở clip</title>
+  </head>
+  <body>
+    <template id="title-template">
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+          font-family: var(--font);
+        }
+        .td-scrim {
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 0;
+          height: 1150px;
+          background: linear-gradient(
+            180deg,
+            rgba(21, 23, 28, 0.82) 0%,
+            rgba(21, 23, 28, 0.62) 45%,
+            rgba(21, 23, 28, 0) 100%
+          );
+        }
+        .td-box {
+          position: absolute;
+          left: calc(var(--an-toan-trai) + 8px);
+          right: var(--an-toan-phai-duoi);
+          top: 300px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 34px;
+        }
+        .td-tag {
+          display: inline-block;
+          padding: 10px 24px 12px;
+          border-radius: 999px;
+          background: var(--kem);
+          color: var(--muc);
+          font-weight: 800;
+          font-size: 38px;
+          line-height: 1.3;
+        }
+        .td-text {
+          margin: 0;
+          width: 100%;
+          color: var(--vang);
+          font-weight: 900;
+          font-size: 90px;
+          line-height: 1.22;
+          letter-spacing: -0.015em;
+          paint-order: stroke fill;
+          -webkit-text-stroke: 14px var(--muc);
+          text-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+        .td-w {
+          display: inline-block;
+          padding-top: 0.08em;
+        }
+        /* cụm nhấn: chữ mực trên nền vàng */
+        .td-hl {
+          display: inline-block;
+          padding: 0.08em 0.2em 0.04em;
+          margin: 0 0.04em;
+          border-radius: 18px;
+          background: var(--vang);
+          color: var(--muc);
+          -webkit-text-stroke: 0;
+          text-shadow: none;
+          box-shadow: 0 0 0 8px var(--muc);
+        }
+      </style>
+
+      <div id="root" data-composition-id="title" data-width="1080" data-height="1920">
+        <div class="td-scrim"></div>
+        <div class="td-box">
+          <div class="td-tag"></div>
+          <h1 class="td-text"></h1>
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          var v = window.__hyperframes.getVariables();
+          var tag = document.querySelector(".td-tag");
+          var h = document.querySelector(".td-text");
+          tag.textContent = v.nhan || "";
+          if (!v.nhan) tag.style.display = "none";
+
+          // Tách chữ thành từng từ; cụm trong [ ] thành một khối nhấn.
+          var text = (v.tieu_de || "").normalize("NFC");
+          var parts = text.split(/(\[[^\]]+\])/).filter(Boolean);
+          parts.forEach(function (part) {
+            if (part.charAt(0) === "[") {
+              var hl = document.createElement("span");
+              hl.className = "td-w td-hl";
+              hl.textContent = part.slice(1, -1);
+              h.appendChild(hl);
+              h.appendChild(document.createTextNode(" "));
+            } else {
+              part.split(/\s+/).filter(Boolean).forEach(function (w) {
+                var s = document.createElement("span");
+                s.className = "td-w";
+                s.textContent = w;
+                h.appendChild(s);
+                h.appendChild(document.createTextNode(" "));
+              });
+            }
+          });
+
+          var words = document.querySelectorAll(".td-w");
+          var tl = gsap.timeline({ paused: true });
+          tl.fromTo(".td-scrim", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power1.out" }, 0);
+          tl.fromTo(
+            ".td-tag",
+            { opacity: 0, y: -16 },
+            { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" },
+            0.05,
+          );
+          tl.fromTo(
+            words,
+            { opacity: 0, y: 46, scale: 0.92 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.32, ease: "back.out(2.2)", stagger: 0.04 },
+            0.12,
+          );
+          var hl = document.querySelector(".td-hl");
+          if (hl) {
+            var at = 0.12 + 0.04 * Array.prototype.indexOf.call(words, hl) + 0.3;
+            tl.fromTo(hl, { rotation: 0 }, { rotation: -3, duration: 0.14, ease: "power2.out" }, at);
+            tl.to(hl, { rotation: -2, duration: 0.2, ease: "power2.inOut" }, at + 0.14);
+          }
+          window.__timelines["title"] = tl;
+        })();
+      </script>
+    </template>
+  </body>
+</html>
