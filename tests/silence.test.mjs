@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { planCuts, remapTime, PRESETS } from "../scripts/lib/silence.mjs";
 
 const w = (start, end, text = "x") => ({ start, end, text });
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} != ${b}`);
 
 test("PRESETS có đúng giá trị", () => {
   assert.deepEqual(PRESETS, { gon: { maxGap: 0.45, keepGap: 0.18 }, tam_su: { maxGap: 1.2, keepGap: 0.7 } });
@@ -58,4 +58,54 @@ test("remapTime: sau chỗ cắt lùi đúng phần đã cắt; trong đoạn b�
   assert.equal(remapTime(3, keep), null);
   assert.equal(remapTime(0.1, keep), null);
   assert.equal(remapTime(99, keep), null);
+});
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, copyFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { detectSpeech, planCutsFromSpeech } from "../scripts/lib/silence.mjs";
+import { cutPlan } from "../scripts/cut-plan.mjs";
+
+function toneGapTone(out, gap) {
+  const f = `sine=frequency=440:duration=1[a];anullsrc=r=44100:cl=mono,atrim=duration=${gap}[s];sine=frequency=440:duration=1[b];[a][s][b]concat=n=3:v=0:a=1`;
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-filter_complex", f, "-ar", "48000", "-ac", "1", out]);
+}
+
+test("detectSpeech: tone - lặng 2s - tone -> hai đoạn có tiếng", async () => {
+  const d = mkdtempSync(join(tmpdir(), "sil-"));
+  toneGapTone(join(d, "voice.wav"), 2);
+  const sp = await detectSpeech(join(d, "voice.wav"));
+  assert.equal(sp.length, 2);
+  near(sp[0].start, 0, 0.02); near(sp[0].end, 1, 0.02); near(sp[1].start, 3, 0.02); near(sp[1].end, 4, 0.02);
+});
+
+test("detectSpeech: dùng runner được tiêm", async () => {
+  const fake = async () => ({ stderr: "Duration: 00:00:10.00, start\n[silencedetect] silence_start: 2\n[silencedetect] silence_end: 4 | silence_duration: 2\n[silencedetect] silence_start: 9" });
+  assert.deepEqual(await detectSpeech("x.wav", { runner: fake }), [{ start: 0, end: 2 }, { start: 4, end: 9 }]);
+});
+
+test("cutPlan từ audio thật: lặng 2s -> 0,18s ở gon, 0,7s ở tam_su; lặng 0,3s giữ nguyên", async () => {
+  const d = mkdtempSync(join(tmpdir(), "sil-"));
+  toneGapTone(join(d, "voice.wav"), 2);
+  const g = await cutPlan(d, "gon");
+  near(g.removedSeconds, 2 - 0.18, 0.02); near(g.duration, 4, 0.02);
+  const t = await cutPlan(d, "tam_su");
+  near(t.removedSeconds, 2 - 0.7, 0.02);
+  toneGapTone(join(d, "voice.wav"), 0.3);
+  assert.equal((await cutPlan(d, "gon")).removedSeconds, 0);
+  assert.equal((await cutPlan(d, "tam_su")).removedSeconds, 0);
+});
+
+test("planCutsFromSpeech giống planCuts trên cùng đoạn", () => {
+  assert.deepEqual(planCutsFromSpeech([w(1, 2), w(4, 5)], "gon"), planCuts([w(1, 2), w(4, 5)], "gon"));
+});
+
+test("remapTime snap: mốc rơi vào chỗ cắt dính vào chỗ nối, không mất từ", () => {
+  const { keep } = planCuts([w(1, 2), w(4, 5)], "gon");
+  const join_ = remapTime(keep[0].end, keep);
+  near(remapTime(3, keep, { snap: true }), join_);
+  assert.equal(remapTime(0.1, keep, { snap: true }), 0);
+  near(remapTime(99, keep, { snap: true }), keep.reduce((a, k) => a + k.end - k.start, 0));
+  assert.equal(remapTime(3, keep), null);
 });

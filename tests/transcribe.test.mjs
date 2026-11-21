@@ -84,20 +84,50 @@ test("transcribe: bỏ câu ảo giác quen thuộc của whisper", async () => 
   assert.ok(Array.isArray(WHISPER_HALLUCINATIONS) && WHISPER_HALLUCINATIONS.length >= 4);
 });
 
-test("transcribe: dùng voice16k.wav khi có và truyền prompt từ vựng cho whisper", async () => {
+test("transcribe: luôn chép từ audio.wav gốc (không dùng giọng đã tách) và truyền prompt từ vựng", async () => {
   const { dir, cfg } = await setup("sine");
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1:sample_rate=16000", join(dir, "voice16k.wav")]);
-  let seen;
-  const whisper = async (wav, opts) => { seen = { wav, opts }; return { transcription: [] }; };
-  await transcribe(dir, { config: cfg, whisper });
-  assert.equal(seen.wav, join(dir, "voice16k.wav"));
-  assert.match(seen.opts.prompt, /bảo hiểm/);
+  const calls = [];
+  const whisper = async (wav, opts) => { calls.push({ wav, prompt: opts.prompt }); return { transcription: [] }; };
+  await transcribe(dir, { config: { ...cfg, vocabulary: "bảo hiểm, Ti" }, whisper });
+  assert.ok(calls.every((c) => c.wav === join(dir, "audio.wav")));
+  assert.deepEqual(calls.map((c) => c.prompt), ["", "bảo hiểm, Ti"]);
 });
 
-test("config: vocabulary mặc định và ghi đè được", () => {
-  const env = makeEnv();
-  assert.match(loadConfig(env.configPath).vocabulary, /Ti, bảo hiểm/);
-  const p = join(env.root, "c2.json");
-  writeFileSync(p, JSON.stringify({ driveMedia: "/x", workDir: "/y", modelPath: "/z", vocabulary: "abc" }));
-  assert.equal(loadConfig(p).vocabulary, "abc");
+test("transcribe: prompt làm sụp lời (ít từ hơn hẳn) -> giữ bản không prompt; không có vocabulary thì chạy một lần", async () => {
+  const { dir, cfg } = await setup("sine");
+  const many = { transcription: [seg(0, 2000, " a b c d e f g h i j", Array.from("abcdefghij", (c, i) => tok(" " + c, i * 100, i * 100 + 90, 0.9)))] };
+  const few = { transcription: [seg(0, 2000, " a b", [tok(" a", 0, 90, 0.9), tok(" b", 100, 190, 0.9)])] };
+  const out = await transcribe(dir, { config: { ...cfg, vocabulary: "x" }, whisper: async (_w, o) => (o.prompt ? few : many) });
+  assert.equal(out.segments[0].words.length, 10);
+  const none = await transcribe(dir, { config: { ...cfg, vocabulary: "x" }, whisper: async (_w, o) => (o.prompt ? few : { transcription: [] }) });
+  assert.equal(none.segments.length, 0, "bản không prompt rỗng thì giữ rỗng");
+  let n = 0;
+  await transcribe(dir, { config: { ...cfg, vocabulary: "" }, whisper: async () => { n++; return many; } });
+  assert.equal(n, 1);
 });
+
+test("transcribe: đoạn dài thật có chứa câu ảo giác không bị bỏ; đoạn ngắn ảo giác vẫn bị bỏ", async () => {
+  const { dir, cfg } = await setup("sine");
+  const long = " Hôm nay mình đi thi chứng chỉ rồi mình quay clip và mình nói hãy subscribe cho kênh nhé mọi người ơi cảm ơn nhiều lắm";
+  const whisper = async () => ({
+    transcription: [
+      seg(0, 3000, long, [tok(" Hôm", 0, 500, 0.9), tok(" nay", 500, 1000, 0.9)]),
+      seg(3000, 4000, " Hãy subscribe cho kênh Ghiền Mì Gõ", [tok(" Hãy", 3000, 3500, 0.9)]),
+    ],
+  });
+  const out = await transcribe(dir, { config: cfg, whisper });
+  assert.equal(out.segments.length, 1);
+  assert.match(out.segments[0].text, /thi chứng chỉ/);
+});
+
+test("config: vocabulary mặc định rỗng, ghi đè được, docsDir mở rộng ~", () => {
+  const env = makeEnv();
+  assert.equal(loadConfig(env.configPath).vocabulary, "");
+  const p = join(env.root, "c2.json");
+  writeFileSync(p, JSON.stringify({ driveMedia: "/x", workDir: "/y", modelPath: "/z", vocabulary: "abc", docsDir: "~/Docs" }));
+  const c = loadConfig(p);
+  assert.equal(c.vocabulary, "abc");
+  assert.ok(!c.docsDir.startsWith("~") && c.docsDir.endsWith("Docs"));
+});
+

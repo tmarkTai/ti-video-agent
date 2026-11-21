@@ -1,4 +1,6 @@
-/** Cắt khoảng lặng dựa trên mốc thời gian từng từ. Hàm thuần, không đụng file. */
+import { run } from "./media.mjs";
+
+/** Lập kế hoạch cắt khoảng lặng. planCuts/planCutsFromSpeech/remapTime là hàm thuần; detectSpeech gọi ffmpeg. */
 
 export const PRESETS = {
   gon: { maxGap: 0.45, keepGap: 0.18 },
@@ -18,6 +20,15 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
  * Đoạn giữ < 0,3 giây thì gộp với đoạn kề (giữ nguyên khoảng lặng giữa chúng).
  */
 export function planCuts(words, opts = "gon") {
+  return planIntervals(words, opts);
+}
+
+/** Như planCuts nhưng đầu vào là các đoạn có tiếng đo từ âm thanh (detectSpeech) thay vì mốc từng từ. */
+export function planCutsFromSpeech(speech, opts = "gon") {
+  return planIntervals(speech, opts);
+}
+
+function planIntervals(words, opts) {
   const o = typeof opts === "string" ? PRESETS[opts] : opts;
   if (!o || !(o.maxGap >= 0) || !(o.keepGap >= 0)) throw new Error(`Chế độ cắt không hợp lệ: ${JSON.stringify(opts)}`);
   if (!words?.length) return { keep: [], removedSeconds: 0 };
@@ -49,11 +60,35 @@ export function planCuts(words, opts = "gon") {
 }
 
 /** Mốc thời gian gốc -> mốc sau khi cắt; null nếu rơi vào đoạn bị cắt. */
-export function remapTime(t, keep) {
+export function remapTime(t, keep, { snap = false } = {}) {
   let offset = 0;
   for (const s of keep) {
     if (t >= s.start && t <= s.end) return r6(offset + (t - s.start));
+    if (snap && t < s.start) return r6(offset); // nằm trong đoạn cắt trước s: dính vào chỗ nối
     offset += s.end - s.start;
   }
-  return null;
+  return snap && keep.length ? r6(offset) : null;
+}
+
+/** Đoạn có tiếng của một file wav: phần bù của các khoảng lặng ffmpeg silencedetect tìm thấy. */
+export async function detectSpeech(wav, { noiseDb = -38, minSilence = 0.25, runner = run } = {}) {
+  const { stderr } = await runner("ffmpeg", ["-hide_banner", "-nostats", "-i", wav,
+    "-af", `silencedetect=noise=${noiseDb}dB:d=${minSilence}`, "-f", "null", "-"]);
+  const d = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(stderr);
+  const duration = d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0;
+  const silences = [];
+  let open = null;
+  for (const m of stderr.matchAll(/silence_(start|end):\s*(-?[\d.]+)/g)) {
+    if (m[1] === "start") open = Math.max(0, Number(m[2]));
+    else { silences.push({ start: open ?? 0, end: Number(m[2]) }); open = null; }
+  }
+  if (open !== null) silences.push({ start: open, end: duration });
+  const speech = [];
+  let pos = 0;
+  for (const sl of silences) {
+    if (sl.start - pos > 1e-3) speech.push({ start: r6(pos), end: r6(sl.start) });
+    pos = Math.max(pos, sl.end);
+  }
+  if (duration - pos > 1e-3) speech.push({ start: r6(pos), end: r6(duration) });
+  return speech;
 }

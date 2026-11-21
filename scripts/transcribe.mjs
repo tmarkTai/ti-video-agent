@@ -6,6 +6,8 @@ import { run, parseArgs, isMain } from "./lib/media.mjs";
 
 /** Câu whisper hay "nghe thấy" khi không có lời (đã bỏ dấu, chữ thường). */
 export const WHISPER_HALLUCINATIONS = [
+  "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+  "cac ban hay dang ky kenh de ung ho kenh cua minh nhe",
   "subscribe cho kenh",
   "dang ky kenh",
   "dang ki kenh",
@@ -21,9 +23,12 @@ export function normalizeText(s) {
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+/** Chỉ coi là ảo giác khi đoạn ngắn (<= 16 từ) và các câu ảo giác chiếm >= 60% đoạn; đoạn dài chứa câu đó vẫn là lời thật. */
 export function isHallucination(text) {
   const n = normalizeText(text);
-  return WHISPER_HALLUCINATIONS.some((h) => n.includes(h));
+  if (!n || n.split(" ").length > 16) return false;
+  const covered = WHISPER_HALLUCINATIONS.filter((h) => n.includes(h)).reduce((a, h) => a + h.length, 0);
+  return covered >= n.length * 0.6;
 }
 
 const isSpecial = (t) => /^\s*\[_[^\]]*\]\s*$/.test(t);
@@ -82,6 +87,18 @@ export function buildTranscript(whisperJson) {
   return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi" };
 }
 
+const wordCount = (t) => t.segments.reduce((a, s) => a + s.words.length, 0);
+
+/** Chọn bản nhiều từ hơn; nếu chênh <= 10% thì chọn bản ít từ độ tin cậy thấp hơn. */
+export function pickBetter(plain, withPrompt) {
+  const a = wordCount(plain), b = wordCount(withPrompt);
+  if (a === 0) return plain; // không có lời thì gợi ý từ vựng chỉ có thể bịa ra lời
+  if (Math.abs(a - b) <= 0.1 * Math.max(a, b)) {
+    return withPrompt.lowConfidence.length <= plain.lowConfidence.length ? withPrompt : plain;
+  }
+  return b > a ? withPrompt : plain;
+}
+
 export async function transcribe(dir, { config, whisper } = {}) {
   dir = resolve(dir);
   const out = join(dir, "transcript.json");
@@ -89,16 +106,20 @@ export async function transcribe(dir, { config, whisper } = {}) {
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
   const save = (t) => { writeFileSync(out, JSON.stringify(t, null, 2) + "\n"); return t; };
   if (!meta.hasAudio) return save(empty);
-  const clean = join(dir, "voice16k.wav"); // giọng đã tách nền (clean-voice) nếu có
-  const wav = existsSync(clean) ? clean : join(dir, "audio.wav");
+  // Luôn chép lời từ âm thanh gốc 16 kHz. Giọng đã tách nền (voice.wav) chỉ dùng cho tiếng cuối: đo thật cho thấy
+  // whisper chạy trên giọng đã tách làm mất 80-100% lời ở nhiều clip (ảo giác "subscribe cho kênh...").
+  const wav = join(dir, "audio.wav");
   if (!existsSync(wav)) {
     const src = join(dir, "proxy.mp4");
     await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "16000", wav]);
   }
   if ((await meanVolumeDb(wav)) < SPEECH_MIN_MEAN_DB) return save(empty);
-  const prompt = config?.vocabulary;
+  const prompt = config?.vocabulary || "";
   const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt));
-  return save(buildTranscript(await call(wav, { prompt })));
+  const plain = buildTranscript(await call(wav, { prompt: "" }));
+  if (!prompt) return save(plain);
+  // Gợi ý từ vựng đôi khi làm whisper sụp (mất lời, hoặc ảo giác theo câu gợi ý): chạy cả hai, giữ bản tốt hơn.
+  return save(pickBetter(plain, buildTranscript(await call(wav, { prompt }))));
 }
 
 if (isMain(import.meta.url)) {

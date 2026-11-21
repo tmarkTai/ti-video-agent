@@ -36,10 +36,14 @@ export async function cleanVoice(dir, { config, demucs = runDemucs } = {}) {
   dir = resolve(dir);
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
   if (!meta.hasAudio) return { skipped: "no_speech" };
+  // Đã chép lời mà không có lời nào (nhạc/ồn to nhưng không có tiếng nói) -> không tách giọng.
+  const tr = join(dir, "transcript.json");
+  if (existsSync(tr)) {
+    try { if (JSON.parse(readFileSync(tr, "utf8")).segments?.length === 0) return { skipped: "no_speech" }; } catch { /* bỏ qua */ }
+  }
   const src = sourceOf(dir, meta);
   const voice = join(dir, "voice.wav");
-  const voice16 = join(dir, "voice16k.wav");
-  if (existsSync(voice) && existsSync(voice16) && statSync(voice).mtimeMs > statSync(src).mtimeMs) {
+  if (existsSync(voice) && statSync(voice).mtimeMs > statSync(src).mtimeMs) {
     return { skipped: "up_to_date", voice };
   }
   const tmp = mkdtempSync(join(tmpdir(), "cleanvoice-"));
@@ -51,10 +55,8 @@ export async function cleanVoice(dir, { config, demucs = runDemucs } = {}) {
     const vocals = await demucs(raw, outDir);
     const tmpVoice = join(tmp, "voice.wav");
     await ffmpeg(["-i", vocals, "-af", VOICE_FILTER, "-ac", "1", "-ar", "48000", tmpVoice]);
-    await ffmpeg(["-i", tmpVoice, "-ac", "1", "-ar", "16000", join(tmp, "voice16k.wav")]);
-    copyFileSync(join(tmp, "voice16k.wav"), voice16);
     copyFileSync(tmpVoice, voice);
-    return { voice, voice16k: voice16 };
+    return { voice };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

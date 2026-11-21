@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, copyFileSync, mkdirSync, utimesSync } from "node:fs";
+import { existsSync, copyFileSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
 import { ingest } from "../scripts/ingest.mjs";
-import { cleanVoice, demucsArgs } from "../scripts/clean-voice.mjs";
+import { cleanVoice, demucsArgs, VOICE_FILTER } from "../scripts/clean-voice.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { probe } from "../scripts/lib/media.mjs";
 import { makeEnv, makeVideo } from "./helpers.mjs";
@@ -35,12 +35,12 @@ test("demucsArgs: đúng lệnh uvx, dùng cpu, segment 7", () => {
   assert.equal(a.at(-1), "/a b/in.wav");
 });
 
-test("clean-voice: có tiếng -> voice.wav 48k + voice16k.wav, dọn file trung gian", async () => {
+test("clean-voice: có tiếng -> voice.wav 48k, dọn file trung gian", async () => {
   const { dir, cfg } = await setup("sine");
   const calls = [];
   const r = await cleanVoice(dir, { config: cfg, demucs: fakeDemucs(calls) });
   assert.equal(calls.length, 1);
-  assert.ok(existsSync(join(dir, "voice.wav")) && existsSync(join(dir, "voice16k.wav")));
+  assert.ok(existsSync(join(dir, "voice.wav")));
   assert.equal(r.voice, join(dir, "voice.wav"));
   assert.equal(Number((await probe(join(dir, "voice.wav"))).duration > 1.5), 1);
   assert.equal(r.skipped, undefined);
@@ -70,4 +70,17 @@ test("clean-voice: clip câm -> {skipped:'no_speech'}, không chạy demucs", as
     assert.equal(called, 0);
     assert.ok(!existsSync(join(dir, "voice.wav")));
   }
+});
+
+test("clean-voice: đã chép lời mà rỗng (ồn/nhạc, không có lời) -> no_speech dù đủ to", async () => {
+  const { dir, cfg } = await setup("sine");
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ segments: [], lowConfidence: [], text: "" }));
+  let called = 0;
+  const r = await cleanVoice(dir, { config: cfg, demucs: async () => { called++; } });
+  assert.deepEqual(r, { skipped: "no_speech" });
+  assert.equal(called, 0);
+});
+
+test("chuỗi lọc giọng đúng như thiết kế", () => {
+  assert.match(VOICE_FILTER, /^highpass=f=80,afftdn=nr=8:nf=-35,acompressor=.*loudnorm=I=-14:TP=-1.5:LRA=9$/);
 });

@@ -13,7 +13,7 @@ const DEFAULTS = {
   maxUploadsPerRun: 3,
   bannedTerms: [],
   holidays: [],
-  vocabulary: "Ti, bảo hiểm, chứng chỉ, Bộ Tài chính, đại lý, hợp đồng bảo hiểm, nhân thọ, phi nhân thọ, U40",
+  vocabulary: "",
 };
 
 function expandHome(p) {
@@ -38,6 +38,6 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
   if (!PHASES.includes(cfg.phase)) {
     throw new Error(`phase không hợp lệ: "${cfg.phase}" (chỉ nhận ${PHASES.join(" hoặc ")}).`);
   }
-  for (const k of ["driveMedia", "workDir", "modelPath"]) cfg[k] = expandHome(cfg[k]);
+  for (const k of ["driveMedia", "workDir", "modelPath", "docsDir"]) cfg[k] = expandHome(cfg[k]);
   return cfg;
 }
