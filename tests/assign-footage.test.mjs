@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { assignFootage, footageStatus, listInbox } from "../scripts/lib/assign-footage.mjs";
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "assign-footage.mjs");
+const roots = [];
+process.on("exit", () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+const NOW = () => Date.parse("2026-11-25T10:00:00Z");
+function inbox(name = "01_IMG_0001", { canh = { summary: "s", usable: [] }, meta = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "va-as-"));
+  roots.push(root);
+  const d = join(root, name);
+  mkdirSync(d);
+  if (meta) writeFileSync(join(d, "meta.json"), "{}");
+  if (canh) writeFileSync(join(d, "canh.json"), JSON.stringify(canh));
+  return { root, d };
+}
+const canh = (d) => JSON.parse(readFileSync(join(d, "canh.json"), "utf8"));
+
+test("gán lần đầu: ghi assigned {code, at}, giữ nguyên các trường khác, không để lại .part", () => {
+  const { d } = inbox();
+  const r = assignFootage(d, { code: "2612-01", now: NOW });
+  assert.equal(r.changed, true);
+  assert.deepEqual(canh(d).assigned, { code: "2612-01", at: "2026-11-25T10:00:00.000Z" });
+  assert.equal(canh(d).summary, "s");
+  assert.ok(!existsSync(join(d, "canh.json.part")));
+});
+
+test("gán lại cùng mã: không đổi gì (giữ `at` cũ)", () => {
+  const { d } = inbox();
+  assignFootage(d, { code: "2612-01", now: NOW });
+  const r = assignFootage(d, { code: "2612-01", now: () => NOW() + 99999 });
+  assert.equal(r.changed, false);
+  assert.equal(canh(d).assigned.at, "2026-11-25T10:00:00.000Z");
+});
+
+test("mã khác không có --reassign: từ chối; --reassign đúng mã cũ thì đổi; --reassign sai mã cũ thì từ chối", () => {
+  const { d } = inbox();
+  assignFootage(d, { code: "2612-01", now: NOW });
+  assert.throws(() => assignFootage(d, { code: "2612-02" }), (e) => e.exitCode === 3 && /2612-01/.test(e.message));
+  assert.equal(canh(d).assigned.code, "2612-01");
+  assert.throws(() => assignFootage(d, { code: "2612-02", reassign: "9999-99" }), (e) => e.exitCode === 3);
+  const r = assignFootage(d, { code: "2612-02", reassign: "2612-01", now: NOW });
+  assert.equal(r.changed, true);
+  assert.equal(r.previous.code, "2612-01");
+  assert.equal(canh(d).assigned.code, "2612-02");
+});
+
+test("thiếu canh.json hoặc mã sai dạng -> lỗi, không tạo file", () => {
+  const { d } = inbox("x", { canh: null });
+  assert.throws(() => assignFootage(d, { code: "2612-01" }), /canh\.json/);
+  assert.ok(!existsSync(join(d, "canh.json")));
+  const b = inbox();
+  for (const bad of ["", "abc", "2612-1", "../x", undefined]) assert.throws(() => assignFootage(b.d, { code: bad }), /mã/i);
+});
+
+test("footageStatus: mới = có meta.json và chưa có assigned; đã gán; chưa phân cảnh (không canh.json)", () => {
+  const a = inbox();
+  assert.deepEqual(footageStatus(a.d), { dir: a.d, name: "01_IMG_0001", hasMeta: true, hasCanh: true, assigned: null, isNew: true });
+  assignFootage(a.d, { code: "2612-01", now: NOW });
+  const s = footageStatus(a.d);
+  assert.equal(s.isNew, false);
+  assert.equal(s.assigned.code, "2612-01");
+  const b = inbox("02_x", { canh: null });
+  assert.equal(footageStatus(b.d).isNew, true);
+  assert.equal(footageStatus(b.d).hasCanh, false);
+  const c = inbox("03_y", { meta: false });
+  assert.equal(footageStatus(c.d).isNew, false, "chưa ingest xong (không meta.json) thì chưa tính");
+});
+
+test("listInbox: liệt kê các thư mục con có meta.json", () => {
+  const { root, d } = inbox();
+  mkdirSync(join(root, "_rac"));
+  mkdirSync(join(root, "02_khac")); writeFileSync(join(root, "02_khac/meta.json"), "{}");
+  const l = listInbox(root);
+  assert.deepEqual(l.map((x) => [x.name, x.isNew]), [["01_IMG_0001", true], ["02_khac", true]]);
+});
+
+test("CLI: --code, --status, --reassign, mã thoát 0/3/1", () => {
+  const { root, d } = inbox();
+  const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
+  const a = run(d, "--code", "2612-01");
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(JSON.parse(a.stdout).assigned.code, "2612-01");
+  const st = run(d, "--status");
+  assert.equal(st.status, 0);
+  assert.equal(JSON.parse(st.stdout).isNew, false);
+  const b = run(d, "--code", "2612-02");
+  assert.equal(b.status, 3);
+  assert.equal(JSON.parse(b.stdout).ok, false);
+  assert.equal(run(d, "--code", "2612-02", "--reassign", "2612-01").status, 0);
+  const all = run(root, "--status");
+  assert.equal(all.status, 0);
+  assert.equal(JSON.parse(all.stdout).dirs.length, 1);
+  assert.equal(run(d).status, 1);
+  assert.equal(run().status, 1);
+});

@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync, execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { extractRiskFrames, boundariesFromRanges, isDrivePath, MAX_PER_SHEET, MIN_TILE_WIDTH } from "../scripts/lib/risk-frames.mjs";
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "risk-frames.mjs");
+const roots = [];
+process.on("exit", () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+function tmp() { const d = mkdtempSync(join(tmpdir(), "va-rf-")); roots.push(d); return d; }
+let video;
+function vid() {
+  if (!video) {
+    video = join(tmp(), "p.mp4");
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=360x640:rate=10", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", video]);
+  }
+  return video;
+}
+const dims = (f) => execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", f], { encoding: "utf8" }).trim().split(",").map(Number);
+
+test("hằng số: tối đa 6 ô một tờ, ô rộng tối thiểu 540 px", () => {
+  assert.equal(MAX_PER_SHEET, 6);
+  assert.equal(MIN_TILE_WIDTH, 540);
+});
+
+test("boundariesFromRanges: lấy hai mép mỗi khoảng, nhận cả số trần, bỏ trùng, sắp xếp", () => {
+  assert.deepEqual(boundariesFromRanges([{ start: 2, end: 3.5 }, { start: 3.5, end: 5 }, 9]), [2, 3.5, 5, 9]);
+  assert.deepEqual(boundariesFromRanges(undefined), []);
+  assert.throws(() => boundariesFromRanges([{ start: "a" }]), /Mép/);
+});
+
+test("isDrivePath: chặn CloudStorage, Google Drive, My Drive, Drive của tôi", () => {
+  for (const p of ["/Users/x/Library/CloudStorage/GoogleDrive-a@b/Drive của tôi/z", "/Volumes/Google Drive/z", "/x/My Drive/y"]) assert.equal(isDrivePath(p), true, p);
+  assert.equal(isDrivePath("/Users/x/VideoAgent/work/_phan-canh/a"), false);
+});
+
+test("2 khung/giây: 12 khung -> 2 tờ (6 + 6), ô rộng 540, bảng chỉ mục ánh xạ ô -> giây", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out });
+  assert.equal(r.frames, 12);
+  assert.equal(r.sheets.length, 2);
+  const idx = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
+  assert.equal(idx.tile.width, 540);
+  assert.equal(idx.fps, 2);
+  const [w, h] = dims(join(out, idx.sheets[0].file));
+  assert.equal(w, 540 * 3);
+  assert.equal(h, idx.tile.height * 2);
+  assert.ok(idx.tile.height >= 960 - 2);
+  assert.equal(idx.sheets[0].tiles.length, 6);
+  assert.deepEqual(idx.sheets[0].tiles.map((t) => t.t), [0, 0.5, 1, 1.5, 2, 2.5]);
+  assert.equal(idx.sheets[1].tiles[0].t, 3);
+  assert.ok(idx.sheets.every((s) => s.kind === "tong"));
+  assert.ok(existsSync(join(out, idx.sheets[0].tiles[0].frame)));
+});
+
+test("--ranges: thêm khung 10/giây quanh mỗi mép (±0,5 s), tờ riêng kind mep, thời điểm đúng", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out, ranges: [{ start: 2, end: 3.5 }] });
+  const mep = r.sheets.filter((s) => s.kind === "mep");
+  assert.ok(mep.length >= 4, "mỗi mép 10 khung -> 2 tờ");
+  assert.deepEqual([...new Set(mep.map((s) => s.boundary))], [2, 3.5]);
+  const first = mep.find((s) => s.boundary === 2).tiles;
+  assert.ok(Math.abs(first[0].t - 1.5) < 1e-9);
+  assert.ok(Math.abs(first[1].t - 1.6) < 1e-9);
+  assert.ok(mep.every((s) => s.tiles.length <= 6));
+});
+
+test("mép sát đầu/cuối video: cửa sổ bị kẹp trong [0, độ dài]", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out, ranges: [{ start: 0, end: 6 }] });
+  const ts = r.sheets.filter((s) => s.kind === "mep").flatMap((s) => s.tiles.map((t) => t.t));
+  assert.ok(Math.min(...ts) >= 0 && Math.max(...ts) <= 6.0001);
+});
+
+test("không ghi ra ngoài --out; chạy lại dọn bản cũ trong --out nhưng không đụng file lạ", async () => {
+  const root = tmp();
+  const out = join(root, "ra");
+  mkdirSync(out);
+  writeFileSync(join(out, "cua-toi.txt"), "giữ");
+  writeFileSync(join(root, "ben-ngoai.txt"), "giữ");
+  await extractRiskFrames({ video: vid(), out });
+  await extractRiskFrames({ video: vid(), out, fps: 1 });
+  assert.deepEqual(readdirSync(root).sort(), ["ben-ngoai.txt", "ra"]);
+  assert.equal(readFileSync(join(out, "cua-toi.txt"), "utf8"), "giữ");
+  assert.equal(JSON.parse(readFileSync(join(out, "index.json"), "utf8")).fps, 1);
+});
+
+test("từ chối --out trong Drive/CloudStorage (kể cả qua symlink), --tile-width < 540, fps xấu, video không có", async () => {
+  const root = tmp();
+  const drive = join(root, "CloudStorage", "GoogleDrive-x");
+  mkdirSync(drive, { recursive: true });
+  await assert.rejects(extractRiskFrames({ video: vid(), out: join(drive, "ra") }), /Drive|CloudStorage/);
+  assert.ok(!existsSync(join(drive, "ra")));
+  symlinkSync(drive, join(root, "lien-ket"));
+  await assert.rejects(extractRiskFrames({ video: vid(), out: join(root, "lien-ket", "ra") }), /Drive|CloudStorage/);
+  await assert.rejects(extractRiskFrames({ video: vid(), out: join(root, "ra"), tileWidth: 360 }), /540/);
+  await assert.rejects(extractRiskFrames({ video: vid(), out: join(root, "ra"), fps: 0 }), /fps/);
+  await assert.rejects(extractRiskFrames({ video: join(root, "khong-co.mp4"), out: join(root, "ra") }), /Không thấy/);
+});
+
+test("CLI: in JSON, thoát 0; --out trong CloudStorage thoát 1; thiếu --out thoát 1", () => {
+  const root = tmp();
+  const out = join(root, "ra");
+  const r = spawnSync(process.execPath, [SCRIPT, vid(), "--out", out, "--fps", "1", "--ranges", JSON.stringify([{ start: 2, end: 3 }])], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.out, out);
+  assert.ok(existsSync(j.index));
+  const bad = spawnSync(process.execPath, [SCRIPT, vid(), "--out", join(root, "CloudStorage", "x")], { encoding: "utf8" });
+  assert.equal(bad.status, 1);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, vid()], { encoding: "utf8" }).status, 1);
+});

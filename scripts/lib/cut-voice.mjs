@@ -1,0 +1,146 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { probe } from "./media.mjs";
+
+export const SAMPLE_RATE = 48000;
+export const CROSSFADE_SECONDS = 0.01;
+export const EDGE_FADE_SECONDS = 0.005;
+export const MIN_PIECE_SECONDS = 0.1;
+const LOUDNORM = "loudnorm=I=-16:TP=-2:LRA=11";
+
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const fail = (m) => new Error(m);
+
+/** Trừ các khoảng `bo` khỏi từng đoạn của `ranges` ({start,end,…}); đoạn còn lại ≤ minLen giây bị bỏ. */
+export function subtractRanges(ranges, bo = [], { minLen = MIN_PIECE_SECONDS } = {}) {
+  const minus = (r) => bo.reduce((acc, b) => acc.flatMap((x) => (b.end <= x.start || b.start >= x.end ? [x] : [{ ...x, start: x.start, end: Math.min(x.end, b.start) }, { ...x, start: Math.max(x.start, b.end), end: x.end }])), [r]);
+  return ranges.flatMap(minus).filter((x) => x.end - x.start > minLen);
+}
+
+/** Danh sách đoạn giữ: kẹp vào `clamp` ({start,end}, ví dụ ranh giới cảnh) rồi trừ `bo`. */
+export function buildKeep(keep, { bo = [], clamp, minLen = MIN_PIECE_SECONDS } = {}) {
+  const clamped = clamp ? keep.map((k) => ({ ...k, start: Math.max(k.start, clamp.start), end: Math.min(k.end, clamp.end) })) : keep;
+  return subtractRanges(clamped, bo, { minLen });
+}
+
+/**
+ * Ghép các đoạn thành MỘT dòng mẫu 48 kHz, chính xác từng mẫu: mỗi đoạn {src: Float32Array, start, end} (giây của nguồn).
+ * Chỗ nối giữa hai đoạn không liền nhau được chéo mờ `crossfade` giây theo công suất đều (cos/sin), đặt đối xứng quanh điểm nối
+ * (đọc thêm nửa đoạn chéo mờ từ phần nguồn nằm ngoài đoạn), nên độ dài tổng đúng bằng tổng độ dài các đoạn và mốc `at`
+ * không lệch. Hai đoạn liền nhau trong cùng nguồn thì chép thẳng. Đầu đoạn đầu và cuối đoạn cuối mờ `edgeFade` giây.
+ * Trả {samples, pieces:[{in, out, at, …phần còn lại của đoạn trừ src}]} (at tính theo giây trên timeline đã cắt).
+ */
+export function mixPieces(input, { crossfade = CROSSFADE_SECONDS, edgeFade = EDGE_FADE_SECONDS } = {}) {
+  const sr = SAMPLE_RATE;
+  const items = input.map((p) => {
+    const lim = p.src.length;
+    const s = Math.max(0, Math.round(p.start * sr));
+    const e = Math.min(lim, Math.round(p.end * sr));
+    return { ...p, s, e, len: e - s };
+  });
+  const total = items.reduce((a, p) => a + p.len, 0);
+  const out = new Float32Array(total);
+  const pieces = [];
+  let at = 0;
+  for (const p of items) {
+    out.set(p.src.subarray(p.s, p.e), at);
+    const { src, start, end, s, e, len, ...rest } = p;
+    pieces.push({ in: start, out: end, at: r3(at / sr), ...rest });
+    p.at = at;
+    at += len;
+  }
+  const X = Math.round(crossfade * sr);
+  for (let i = 0; i + 1 < items.length; i++) {
+    const A = items[i];
+    const B = items[i + 1];
+    if (A.src === B.src && A.e === B.s) continue; // liền nhau: không cần chéo mờ
+    const x = Math.min(X, 2 * Math.floor(Math.min(A.len, B.len) / 2));
+    if (x < 2) continue;
+    const half = x / 2;
+    const J = B.at;
+    for (let k = 0; k < x; k++) {
+      const ia = A.e - half + k;
+      const ib = B.s - half + k;
+      const a = ia >= 0 && ia < A.src.length ? A.src[ia] : 0;
+      const b = ib >= 0 && ib < B.src.length ? B.src[ib] : 0;
+      const th = ((k + 0.5) / x) * (Math.PI / 2);
+      out[J - half + k] = a * Math.cos(th) + b * Math.sin(th);
+    }
+  }
+  const F = Math.min(Math.round(edgeFade * sr), Math.floor(total / 2));
+  for (let k = 0; k < F; k++) {
+    out[k] *= (k + 0.5) / F;
+    out[total - 1 - k] *= (k + 0.5) / F;
+  }
+  return { samples: out, pieces };
+}
+
+function decode(file) {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", String(SAMPLE_RATE), "pipe:1"], { maxBuffer: Infinity });
+  if (r.status !== 0) throw fail(`Không đọc được ${file}: ${String(r.stderr).split("\n").slice(-3).join(" ")}`);
+  return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length));
+}
+
+function encode(samples, out, { loudnorm }) {
+  const tmp = `${out}.part`;
+  const filters = loudnorm ? [LOUDNORM, `aresample=${SAMPLE_RATE}`] : [];
+  const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", String(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",
+    ...(filters.length ? ["-af", filters.join(",")] : []), "-ac", "1", "-ar", String(SAMPLE_RATE), "-c:a", "pcm_s16le", "-f", "wav", tmp];
+  const r = spawnSync("ffmpeg", args, { input: Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength), maxBuffer: 1 << 26 });
+  if (r.status !== 0) { rmSync(tmp, { force: true }); throw fail(`ffmpeg ghi ${out} lỗi: ${String(r.stderr).split("\n").slice(-3).join(" ")}`); }
+  renameSync(tmp, out);
+}
+
+/**
+ * Dựng MỘT file lời đã cắt từ voice.wav của thư mục inbox và danh sách đoạn giữ `keep` ([{start,end,inbox?,bo?}] giây của nguồn;
+ * `inbox` riêng cho đoạn lấy từ thư mục khác: đường dẫn, hoặc tên thư mục cùng cấp với `inbox`). `bo` (toàn cục hoặc theo đoạn) =
+ * các câu bỏ khỏi lời; đoạn còn lại ≤ 0,1 s bị bỏ; `clamp` kẹp đoạn vào ranh giới cảnh. Kết quả 48 kHz mono PCM16, chuẩn hoá
+ * loudnorm (I=-16, TP=-2, LRA=11) trừ khi `loudnorm: false`. Trả {out, duration, pieces:[{in,out,at,inbox?}]}.
+ */
+export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = true, crossfade, edgeFade } = {}) {
+  if (!inbox) throw fail("Thiếu thư mục inbox");
+  if (!out) throw fail("Thiếu --out");
+  if (!Array.isArray(keep) || !keep.length) throw fail("keep phải là mảng [{start,end}] không rỗng");
+  keep.forEach((k, i) => {
+    if (!k || !Number.isFinite(k.start) || !Number.isFinite(k.end) || k.start < 0 || k.end <= k.start) throw fail(`keep[${i}] không hợp lệ (cần 0 ≤ start < end): ${JSON.stringify(k)}`);
+  });
+  const dirOf = (name) => (name === undefined ? inbox : isAbsolute(name) || existsSync(name) ? name : join(dirname(inbox), name));
+  const voiceOf = (name) => join(dirOf(name), "voice.wav");
+  const outAbs = resolve(out);
+  const cache = new Map();
+  const source = (name) => {
+    const f = voiceOf(name);
+    if (!existsSync(f)) throw fail(`Không thấy voice.wav: ${f} (chạy clean-voice.mjs trước)`);
+    if (!cache.has(f)) cache.set(f, decode(f));
+    return cache.get(f);
+  };
+  for (const k of keep) if (resolve(voiceOf(k.inbox)) === outAbs) throw fail("--out không được trùng voice.wav nguồn");
+
+  const input = [];
+  for (const k of keep) {
+    const src = source(k.inbox);
+    const dur = src.length / SAMPLE_RATE;
+    if (k.start >= dur) throw fail(`Đoạn ${k.start}–${k.end} nằm ngoài file ${voiceOf(k.inbox)} (dài ${r3(dur)} s)`);
+    const { bo: own = [], ...rest } = k;
+    for (const piece of buildKeep([{ ...rest, end: Math.min(k.end, dur) }], { bo: [...bo, ...own], clamp })) input.push({ ...piece, src });
+  }
+  if (!input.length) throw fail("Sau khi trừ các khoảng bo không còn đoạn nào để giữ");
+  const { samples, pieces } = mixPieces(input, { ...(crossfade !== undefined ? { crossfade } : {}), ...(edgeFade !== undefined ? { edgeFade } : {}) });
+  mkdirSync(dirname(outAbs), { recursive: true });
+  encode(samples, outAbs, { loudnorm });
+  return { out, duration: r3(samples.length / SAMPLE_RATE), pieces };
+}
+
+/** Chuẩn bị nhạc nền: lặp nếu ngắn hơn `length`, cắt đúng `length` giây, KHÔNG đổi mức (khuôn đặt level_db). Ghi mp3. */
+export async function prepareMusic({ music, length, out } = {}) {
+  if (!music || !existsSync(music) || !statSync(music).isFile()) throw fail(`Không thấy file nhạc: ${music}`);
+  if (!(Number.isFinite(length) && length > 0)) throw fail(`length phải là số giây > 0 (nhận ${length})`);
+  if (!out) throw fail("Thiếu --out-music");
+  const tmp = `${resolve(out)}.part`;
+  mkdirSync(dirname(resolve(out)), { recursive: true });
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1", "-i", music, "-t", String(length), "-vn", "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3", tmp]);
+  if (r.status !== 0) { rmSync(tmp, { force: true }); throw fail(`ffmpeg chuẩn bị nhạc lỗi: ${String(r.stderr).split("\n").slice(-3).join(" ")}`); }
+  renameSync(tmp, resolve(out));
+  return { out, duration: r3((await probe(out)).duration) };
+}
