@@ -12,5 +12,9 @@
   "maxUploadsPerRun": 3,
   "bannedTerms": [],
   "holidays": [],
-  "vocabulary": ""
+  "vocabulary": "",
+  "telegram": {
+    "chatId": "PLACEHOLDER_CHAT_ID",
+    "tokenFile": "~/PLACEHOLDER/telegram.env"
+  }
 }

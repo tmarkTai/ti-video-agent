@@ -40,5 +40,6 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
     throw new Error(`phase không hợp lệ: "${cfg.phase}" (chỉ nhận ${PHASES.join(" hoặc ")}).`);
   }
   for (const k of ["driveMedia", "workDir", "modelPath", "docsDir", "profileDir"]) cfg[k] = expandHome(cfg[k]);
+  if (cfg.telegram && typeof cfg.telegram === "object") cfg.telegram = { ...cfg.telegram, tokenFile: expandHome(cfg.telegram.tokenFile) };
   return cfg;
 }

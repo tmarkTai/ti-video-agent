@@ -70,3 +70,14 @@ test("config: profileDir mặc định ~/VideoAgent/browser-profile và mở r�
   writeFileSync(p, JSON.stringify({ driveMedia: "/x", workDir: "/y", modelPath: "/z", profileDir: "~/prof" }));
   assert.equal(loadConfig(p).profileDir, join(homedir(), "prof"));
 });
+
+test("loadConfig: telegram.tokenFile mở rộng ~; thiếu telegram thì không có khoá", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, JSON.stringify({ telegram: { chatId: "123", tokenFile: "~/x/telegram.env" } }));
+  const c = loadConfig(p);
+  assert.equal(c.telegram.chatId, "123");
+  assert.equal(c.telegram.tokenFile, join(homedir(), "x", "telegram.env"));
+  writeFileSync(p, "{}");
+  assert.equal(loadConfig(p).telegram, undefined);
+});
