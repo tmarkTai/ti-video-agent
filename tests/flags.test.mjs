@@ -2,21 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { scanText } from "../scripts/lib/flags.mjs";
 
-const cfg = { phase: "an_danh", bannedTerms: ["FWD"] };
+const cfg = { phase: "an_danh", bannedTerms: ["CongTyMau"] };
 
 test("scanText: từ cấm + số tiền", () => {
-  const r = scanText("làm F.W.D 50tr/tháng", cfg);
+  const r = scanText("làm C.o.n.g T.y M.a.u 50tr/tháng", cfg);
   assert.equal(r.length, 2);
   assert.ok(r.every((x) => x.flag === 1));
 });
 
 test("scanText: biến thể của bannedTerms", () => {
-  for (const t of ["fwd", "FWD", "F.W.D", "F W D", "f. w. d"]) {
+  for (const t of ["congtymau", "CongTyMau", "C.o.n.g T.y M.a.u", "Cong Ty Mau", "cong-ty_mau"]) {
     const r = scanText(`ở ${t} nè`, cfg);
     assert.equal(r.length, 1, t);
     assert.equal(r[0].index, 2, t);
   }
-  assert.equal(scanText("swdfwdx", cfg).length, 0);
+  assert.equal(scanText("xcongtymaux", cfg).length, 0);
 });
 
 test("scanText: số tiền và từ khoá nhạy cảm", () => {
@@ -37,7 +37,7 @@ test("scanText: văn bản sạch và không bắt nhầm", () => {
 });
 
 test("scanText: giai đoạn lo_dien vẫn báo để duyệt", () => {
-  const r = scanText("làm F.W.D 50tr", { ...cfg, phase: "lo_dien" });
+  const r = scanText("làm C.o.n.g T.y M.a.u 50tr", { ...cfg, phase: "lo_dien" });
   assert.equal(r.length, 2);
   assert.ok(r.every((x) => x.flag === 1));
 });

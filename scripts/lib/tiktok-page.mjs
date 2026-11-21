@@ -1,6 +1,6 @@
 /**
  * Mọi hiểu biết về trang TikTok Studio thật nằm trong file này (và chỉ file này).
- * Lần đăng thử có anh Tài theo dõi (Task 10) chỉ cần sửa file này.
+ * Lần đăng thử có chủ kênh theo dõi (Task 10) chỉ cần sửa file này.
  *
  * Hiện tại mọi thứ dưới đây được viết theo trang GIẢ tests/fixtures/tiktok-studio-fake.html,
  * CHƯA đối chiếu với trang thật. Cần kiểm trên trang thật, từng mục:

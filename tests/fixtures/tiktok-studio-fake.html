@@ -11,7 +11,7 @@
 
   Tham số trên URL:
     state   = ok | login | other_account | no_upload   (mặc định ok)
-    account = tên tài khoản hiển thị                      (mặc định ti_u40)
+    account = tên tài khoản hiển thị                      (mặc định kenh_mau)
     lang    = vi | en                                     (mặc định vi)
     dialog  = after_upload   → hiện một hộp thoại lạ sau khi tải xong
             | after_toggle   → hiện một hộp thoại lạ ngay sau khi bật "Lên lịch"
@@ -51,7 +51,7 @@
   const state = q.get("state") || "ok";
   const quirk = q.get("quirk") || "";
   const lang = q.get("lang") === "en" ? "en" : "vi";
-  const account = state === "other_account" ? "tai_khoan_khac" : (q.get("account") || "ti_u40");
+  const account = state === "other_account" ? "tai_khoan_khac" : (q.get("account") || "kenh_mau");
   const T = {
     vi: {
       loginHeading: "Đăng nhập vào TikTok", loginBtn: "Sử dụng mã QR", account: "Tài khoản",

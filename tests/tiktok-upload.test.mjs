@@ -74,8 +74,8 @@ test("checkSchedule: 5 phút nữa, quá 10 ngày, quá khứ, thiếu múi gi�
 });
 
 test("parseUploadArgs: đủ đối số", () => {
-  const a = parseUploadArgs(["--file", "a.mp4", "--caption-file", "c.txt", "--schedule", SCHEDULE, "--account", "@ti_u40", "--dry-run", "--url", "file:///x.html", "--config", "cfg.json"]);
-  assert.deepEqual(a, { file: "a.mp4", captionFile: "c.txt", schedule: SCHEDULE, account: "@ti_u40", dryRun: true, url: "file:///x.html", config: "cfg.json" });
+  const a = parseUploadArgs(["--file", "a.mp4", "--caption-file", "c.txt", "--schedule", SCHEDULE, "--account", "@kenh_mau", "--dry-run", "--url", "file:///x.html", "--config", "cfg.json"]);
+  assert.deepEqual(a, { file: "a.mp4", captionFile: "c.txt", schedule: SCHEDULE, account: "@kenh_mau", dryRun: true, url: "file:///x.html", config: "cfg.json" });
   const b = parseUploadArgs(["--file", "a.mp4", "--caption-file", "c.txt", "--schedule", SCHEDULE, "--account", "ti"]);
   assert.equal(b.dryRun, false);
   assert.equal(b.url, undefined);
@@ -126,14 +126,14 @@ test("labelRegex: khớp cả tiếng Việt lẫn tiếng Anh, không phân bi�
 });
 
 test("sameAccount: bỏ @, khoảng trắng, hoa thường; không khớp một phần", () => {
-  assert.ok(sameAccount("@ti_u40", "ti_u40"));
-  assert.ok(sameAccount("  @TI_U40\n", "@ti_u40"));
-  assert.ok(!sameAccount("TikTok Studio @ti_u40", "ti_u40"), "phải đúng nguyên tên, không 'có chứa'");
-  assert.ok(!sameAccount("@ti_u40 @khac", "ti_u40"));
-  assert.ok(!sameAccount("@ti_u40x", "ti_u40"));
-  assert.ok(!sameAccount("@tai_khoan_khac", "ti_u40"));
-  assert.ok(!sameAccount("", "ti_u40"));
-  assert.ok(!sameAccount(null, "ti_u40"));
+  assert.ok(sameAccount("@kenh_mau", "kenh_mau"));
+  assert.ok(sameAccount("  @KENH_MAU\n", "@kenh_mau"));
+  assert.ok(!sameAccount("TikTok Studio @kenh_mau", "kenh_mau"), "phải đúng nguyên tên, không 'có chứa'");
+  assert.ok(!sameAccount("@kenh_mau @khac", "kenh_mau"));
+  assert.ok(!sameAccount("@kenh_maux", "kenh_mau"));
+  assert.ok(!sameAccount("@tai_khoan_khac", "kenh_mau"));
+  assert.ok(!sameAccount("", "kenh_mau"));
+  assert.ok(!sameAccount(null, "kenh_mau"));
 });
 
 test("wallClock: đổi giờ hẹn sang ngày/giờ theo múi giờ của trình duyệt", () => {
@@ -215,7 +215,7 @@ function baseCfg() {
   return { root, config: { workDir: join(root, "work"), profileDir: join(root, "profile") } };
 }
 
-function writeInputs(root, { mb = 1, name = "2612-01.mp4", caption = "Ai mà nghe một thằng U40 khóc? #U40 #bảohiểm" } = {}) {
+function writeInputs(root, { mb = 1, name = "2612-01.mp4", caption = "Nồi canh chua này nấu sao cho ngon? #nauan #congthuc" } = {}) {
   const file = join(root, name);
   writeFileSync(file, "");
   truncateSync(file, mb * 1024 * 1024);
@@ -229,7 +229,7 @@ test("upload: giờ hẹn 5 phút nữa -> mã 5, KHÔNG mở trình duyệt", a
   const { file, captionFile } = writeInputs(root);
   let launched = 0;
   await assert.rejects(
-    upload({ config, file, captionFile, account: "ti_u40", schedule: new Date(NOW + 5 * 60000).toISOString(), url: FAKE, now: NOW, launch: async () => { launched++; throw new Error("không được mở"); } }),
+    upload({ config, file, captionFile, account: "kenh_mau", schedule: new Date(NOW + 5 * 60000).toISOString(), url: FAKE, now: NOW, launch: async () => { launched++; throw new Error("không được mở"); } }),
     (e) => e instanceof TikTokError && e.exitCode === 5,
   );
   assert.equal(launched, 0);
@@ -264,7 +264,7 @@ test("CLI: giờ hẹn 5 phút nữa thoát mã 5, in JSON ok:false", () => {
   const { file, captionFile } = writeInputs(root);
   const cfgPath = join(root, "config.json");
   writeFileSync(cfgPath, JSON.stringify({ ...config, driveMedia: root, modelPath: join(root, "m.bin") }));
-  const r = spawnSync(process.execPath, [UPLOAD_SCRIPT, "--file", file, "--caption-file", captionFile, "--schedule", new Date(Date.now() + 5 * 60000).toISOString(), "--account", "ti_u40", "--url", FAKE, "--config", cfgPath], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [UPLOAD_SCRIPT, "--file", file, "--caption-file", captionFile, "--schedule", new Date(Date.now() + 5 * 60000).toISOString(), "--account", "kenh_mau", "--url", FAKE, "--config", cfgPath], { encoding: "utf8" });
   assert.equal(r.status, 5, r.stderr);
   const out = JSON.parse(r.stdout.trim());
   assert.equal(out.ok, false);
@@ -355,7 +355,7 @@ async function runFake(query, extra = {}) {
     : testLaunch;
   try {
     res = await upload({
-      config, file: inputs.file, captionFile: inputs.captionFile, account: extra.account ?? "ti_u40",
+      config, file: inputs.file, captionFile: inputs.captionFile, account: extra.account ?? "kenh_mau",
       schedule: extra.schedule ?? SCHEDULE, now: NOW, clock: extra.clock, url: `${FAKE}?${query}`, dryRun: extra.dryRun ?? false,
       launch, pause: async () => {}, timeouts: { ...FAST, ...extra.timeouts },
       // rawOnBeforeClose: hook truyền thẳng (có thể ném lỗi đồng bộ); khi đó __log được đọc ở patchPage.
@@ -376,7 +376,7 @@ function debugFiles(config) {
 }
 
 test("trình duyệt: tải file 30 MB giả lập, caption có dấu và hashtag, đặt giờ hẹn, bấm xác nhận đúng 1 lần", { skip: skipBrowser }, async () => {
-  const { log, err, res, inputs, config } = await runFake("state=ok&account=ti_u40", { inputs: { mb: 30, name: "2612-01_ban-cuoi.mp4" } });
+  const { log, err, res, inputs, config } = await runFake("state=ok&account=kenh_mau", { inputs: { mb: 30, name: "2612-01_ban-cuoi.mp4" } });
   assert.equal(err, undefined, err?.stack);
   assert.equal(log.fileName, "2612-01_ban-cuoi.mp4");
   assert.equal(log.fileSize, 30 * 1024 * 1024);
@@ -398,15 +398,15 @@ test("trình duyệt: tải file 30 MB giả lập, caption có dấu và hashta
 });
 
 test("trình duyệt: giao diện tiếng Anh cũng nhận ra", { skip: skipBrowser }, async () => {
-  const { log, err, res } = await runFake("state=ok&lang=en&account=ti_u40");
+  const { log, err, res } = await runFake("state=ok&lang=en&account=kenh_mau");
   assert.equal(err, undefined, err?.stack);
   assert.equal(log.confirmClicks, 1);
   assert.equal(res.reference, "Your video has been scheduled", "không lấy nhầm chữ 'Scheduled' ở thanh bên");
 });
 
 for (const caption of [
-  "Dòng một có dấu: ướt át, ở đâu?\nDòng hai #U40 #tâmsự",
-  "Mở đầu #U40\n\n@ban_be ơi xem nè\n#bảohiểm #tâmsự",
+  "Dòng một có dấu: ướt át, ở đâu?\nDòng hai #nauan #tâmsự",
+  "Mở đầu #nauan\n\n@ban_be ơi xem nè\n#congthuc #tâmsự",
 ]) {
   test(`trình duyệt: caption nhiều dòng, hashtag cuối dòng, danh sách gợi ý đang mở -> đến nguyên văn (${JSON.stringify(caption).slice(0, 30)}…)`, { skip: skipBrowser }, async () => {
     const { log, err } = await runFake("state=ok", { inputs: { caption } });
@@ -579,11 +579,11 @@ test("trình duyệt: --dry-run làm mọi bước nhưng không bấm xác nh�
 });
 
 for (const [name, query, account, code] of [
-  ["trạng thái đăng nhập -> mã 2", "state=login", "ti_u40", 2],
-  ["tài khoản khác -> mã 3", "state=other_account", "ti_u40", 3],
-  ["đúng trang nhưng tên khác tham số --account -> mã 3", "state=ok&account=ti_u40", "kenh_khac", 3],
-  ["thiếu nút tải lên -> mã 4", "state=no_upload", "ti_u40", 4],
-  ["hộp thoại lạ sau khi tải -> mã 4, không bấm xác nhận", "state=ok&dialog=after_upload", "ti_u40", 4],
+  ["trạng thái đăng nhập -> mã 2", "state=login", "kenh_mau", 2],
+  ["tài khoản khác -> mã 3", "state=other_account", "kenh_mau", 3],
+  ["đúng trang nhưng tên khác tham số --account -> mã 3", "state=ok&account=kenh_mau", "kenh_khac", 3],
+  ["thiếu nút tải lên -> mã 4", "state=no_upload", "kenh_mau", 4],
+  ["hộp thoại lạ sau khi tải -> mã 4, không bấm xác nhận", "state=ok&dialog=after_upload", "kenh_mau", 4],
 ]) {
   test(`trình duyệt: ${name}, có ảnh chụp và HTML`, { skip: skipBrowser }, async () => {
     const { err, log, config } = await runFake(query, { account });
