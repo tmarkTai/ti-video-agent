@@ -17,7 +17,7 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 | Clip cuối | `<driveMedia>/Xuất ra/<YYYY-MM-DD>_<mã>_<tên-ngắn>/` chứa `clip.mp4`, `caption.txt`, `cover.jpg` |
 | Hộp nhập | `<workDir>/_inbox/<tên file không đuôi>/` chứa `proxy.mp4` hoặc `audio.wav`, `voice.wav`, `voice16k.wav`, `frames/`, `meta.json`, `transcript.json` |
 | Dự án clip | `<workDir>/<mã>/` là bản sao của `template/`, thêm `clip.json`, `review.json`, `posted.json` |
-| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo) |
+| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo), `nhac/tam_su.mp3` và `nhac/gon.mp3` (nhạc nền không lời theo chế độ cắt; thiếu thì dựng không nhạc) |
 | Mô tả nguồn | `<workDir>/_inbox/<tên>/canh.json` do Phân cảnh ghi: `{summary, said, usable:[{start,end,note}], risks:[{flag,start,end,box,note}]}` |
 | Bản nháp | `<workDir>/<mã>/renders/nhap.mp4` |
 | Hồ sơ trình duyệt TikTok | `<profileDir>` (mặc định `~/VideoAgent/browser-profile`), chỉ chủ kênh đăng nhập |
@@ -110,5 +110,5 @@ Che vùng nhạy cảm bằng hình đặc (`cover` trong `template/`), không d
 ## Đăng bài
 
 - **Facebook:** Composio `FACEBOOK_PUBLISH_PAGE_REEL`, luôn truyền `video_state: "SCHEDULED"` (mặc định của công cụ là đăng ngay).
-- **TikTok:** `node scripts/tiktok-upload.mjs` điều khiển một trình duyệt riêng dùng hồ sơ `<profileDir>`. Chủ kênh đăng nhập một lần bằng `node scripts/tiktok-login.mjs`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải). Không có nhạc trend; nhạc nền, nếu có, được chèn lúc dựng.
+- **TikTok:** `node scripts/tiktok-upload.mjs` điều khiển một trình duyệt riêng dùng hồ sơ `<profileDir>`. Chủ kênh đăng nhập một lần bằng `node scripts/tiktok-login.mjs`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải). Không có nhạc trend; nhạc nền của kênh được chèn lúc dựng, nhỏ hơn giọng khoảng 18–20 dB.
 - Mã thoát của `tiktok-upload.mjs`: 0 xong, 2 cần đăng nhập, 3 sai tài khoản, 4 không nhận ra giao diện, 5 giờ hẹn ngoài khoảng cho phép. Mã khác 0 thì dừng, báo chủ kênh, không thử lại trong cùng lần chạy.
