@@ -13,6 +13,7 @@ const DEFAULTS = {
   maxUploadsPerRun: 3,
   bannedTerms: [],
   holidays: [],
+  vocabulary: "Ti, bảo hiểm, chứng chỉ, Bộ Tài chính, đại lý, hợp đồng bảo hiểm, nhân thọ, phi nhân thọ, U40",
 };
 
 function expandHome(p) {

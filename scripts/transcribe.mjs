@@ -57,11 +57,12 @@ export async function meanVolumeDb(wav) {
   return m[1] === "-inf" ? -Infinity : Number(m[1]);
 }
 
-export async function runWhisper(wav, modelPath) {
+export async function runWhisper(wav, modelPath, prompt) {
   const tmp = mkdtempSync(join(tmpdir(), "whisper-"));
   try {
     const prefix = join(tmp, "out");
-    await run("whisper-cli", ["-l", "vi", "-m", modelPath, "-ojf", "-of", prefix, wav]);
+    const promptArgs = prompt ? ["--prompt", prompt] : [];
+    await run("whisper-cli", ["-l", "vi", "-m", modelPath, ...promptArgs, "-ojf", "-of", prefix, wav]);
     return JSON.parse(readFileSync(prefix + ".json", "utf8"));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -88,14 +89,16 @@ export async function transcribe(dir, { config, whisper } = {}) {
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
   const save = (t) => { writeFileSync(out, JSON.stringify(t, null, 2) + "\n"); return t; };
   if (!meta.hasAudio) return save(empty);
-  const wav = join(dir, "audio.wav");
+  const clean = join(dir, "voice16k.wav"); // giọng đã tách nền (clean-voice) nếu có
+  const wav = existsSync(clean) ? clean : join(dir, "audio.wav");
   if (!existsSync(wav)) {
     const src = join(dir, "proxy.mp4");
     await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "16000", wav]);
   }
   if ((await meanVolumeDb(wav)) < SPEECH_MIN_MEAN_DB) return save(empty);
-  const call = whisper ?? ((w) => runWhisper(w, config.modelPath));
-  return save(buildTranscript(await call(wav)));
+  const prompt = config?.vocabulary;
+  const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt));
+  return save(buildTranscript(await call(wav, { prompt })));
 }
 
 if (isMain(import.meta.url)) {

@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { planCuts, remapTime, PRESETS } from "../scripts/lib/silence.mjs";
+
+const w = (start, end, text = "x") => ({ start, end, text });
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+
+test("PRESETS có đúng giá trị", () => {
+  assert.deepEqual(PRESETS, { gon: { maxGap: 0.45, keepGap: 0.18 }, tam_su: { maxGap: 1.2, keepGap: 0.7 } });
+});
+
+test("danh sách từ rỗng -> keep rỗng", () => {
+  assert.deepEqual(planCuts([], "gon"), { keep: [], removedSeconds: 0 });
+});
+
+test("khoảng lặng 2 giây: gon còn 0,18; tam_su còn 0,7", () => {
+  const words = [w(1, 2), w(4, 5)];
+  const g = planCuts(words, "gon");
+  assert.equal(g.keep.length, 2);
+  near(2 - (g.keep[1].start - g.keep[0].end), 0.18); // phần còn lại của khoảng lặng
+  near(g.removedSeconds, 2 - 0.18);
+  const t = planCuts(words, PRESETS.tam_su);
+  near(2 - (t.keep[1].start - t.keep[0].end), 0.7);
+  near(t.removedSeconds, 2 - 0.7);
+});
+
+test("chừa 0,08 giây trước từ đầu và 0,15 giây sau từ cuối", () => {
+  const { keep } = planCuts([w(1, 2), w(2.1, 3)], "gon");
+  assert.equal(keep.length, 1);
+  near(keep[0].start, 1 - 0.08);
+  near(keep[0].end, 3 + 0.15);
+});
+
+test("khoảng lặng 0,3 giây giữ nguyên ở cả hai chế độ", () => {
+  for (const mode of ["gon", "tam_su"]) {
+    const r = planCuts([w(1, 2), w(2.3, 3)], mode);
+    assert.equal(r.keep.length, 1);
+    assert.equal(r.removedSeconds, 0);
+  }
+});
+
+test("đoạn giữ ngắn hơn 0,3 giây thì gộp với đoạn kề", () => {
+  // từ lẻ 0.05s đứng một mình giữa hai khoảng lặng dài
+  const r = planCuts([w(0.5, 2), w(4, 4.05), w(6, 8)], "gon");
+  assert.ok(r.keep.every((k) => k.end - k.start >= 0.3));
+  assert.equal(r.keep.length, 2);
+});
+
+test("keep đã sắp xếp, không chồng nhau", () => {
+  const r = planCuts([w(0, 1), w(3, 4), w(7, 8), w(8.2, 9)], "gon");
+  for (let i = 1; i < r.keep.length; i++) assert.ok(r.keep[i].start >= r.keep[i - 1].end);
+});
+
+test("remapTime: sau chỗ cắt lùi đúng phần đã cắt; trong đoạn bị cắt -> null", () => {
+  const { keep, removedSeconds } = planCuts([w(1, 2), w(4, 5)], "gon");
+  near(remapTime(4, keep), 4 - keep[0].start - removedSeconds);
+  near(remapTime(1.5, keep), 1.5 - keep[0].start);
+  assert.equal(remapTime(3, keep), null);
+  assert.equal(remapTime(0.1, keep), null);
+  assert.equal(remapTime(99, keep), null);
+});

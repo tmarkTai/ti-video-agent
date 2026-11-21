@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { ingest } from "../scripts/ingest.mjs";
 import { transcribe, mergeTokens, WHISPER_HALLUCINATIONS } from "../scripts/transcribe.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
@@ -81,4 +82,22 @@ test("transcribe: bỏ câu ảo giác quen thuộc của whisper", async () => 
   assert.equal(out.segments.length, 1);
   assert.equal(out.segments[0].text, "Hôm nay trời đẹp");
   assert.ok(Array.isArray(WHISPER_HALLUCINATIONS) && WHISPER_HALLUCINATIONS.length >= 4);
+});
+
+test("transcribe: dùng voice16k.wav khi có và truyền prompt từ vựng cho whisper", async () => {
+  const { dir, cfg } = await setup("sine");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1:sample_rate=16000", join(dir, "voice16k.wav")]);
+  let seen;
+  const whisper = async (wav, opts) => { seen = { wav, opts }; return { transcription: [] }; };
+  await transcribe(dir, { config: cfg, whisper });
+  assert.equal(seen.wav, join(dir, "voice16k.wav"));
+  assert.match(seen.opts.prompt, /bảo hiểm/);
+});
+
+test("config: vocabulary mặc định và ghi đè được", () => {
+  const env = makeEnv();
+  assert.match(loadConfig(env.configPath).vocabulary, /Ti, bảo hiểm/);
+  const p = join(env.root, "c2.json");
+  writeFileSync(p, JSON.stringify({ driveMedia: "/x", workDir: "/y", modelPath: "/z", vocabulary: "abc" }));
+  assert.equal(loadConfig(p).vocabulary, "abc");
 });

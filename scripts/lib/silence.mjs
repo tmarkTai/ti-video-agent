@@ -1,0 +1,59 @@
+/** Cắt khoảng lặng dựa trên mốc thời gian từng từ. Hàm thuần, không đụng file. */
+
+export const PRESETS = {
+  gon: { maxGap: 0.45, keepGap: 0.18 },
+  tam_su: { maxGap: 1.2, keepGap: 0.7 },
+};
+
+export const PAD_BEFORE = 0.08;
+export const PAD_AFTER = 0.15;
+export const MIN_SEGMENT = 0.3;
+
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+
+/**
+ * words: [{start,end}] giây, đã sắp xếp. opts: tên chế độ ("gon" | "tam_su") hoặc {maxGap, keepGap}.
+ * Khoảng lặng giữa hai từ > maxGap được rút còn keepGap (chia đều hai đầu). Đầu đoạn đầu chừa 0,08 giây,
+ * cuối đoạn cuối chừa 0,15 giây (phần lặng ngoài hai mốc này bị bỏ nhưng không tính vào removedSeconds).
+ * Đoạn giữ < 0,3 giây thì gộp với đoạn kề (giữ nguyên khoảng lặng giữa chúng).
+ */
+export function planCuts(words, opts = "gon") {
+  const o = typeof opts === "string" ? PRESETS[opts] : opts;
+  if (!o || !(o.maxGap >= 0) || !(o.keepGap >= 0)) throw new Error(`Chế độ cắt không hợp lệ: ${JSON.stringify(opts)}`);
+  if (!words?.length) return { keep: [], removedSeconds: 0 };
+  let segs = [];
+  let cur = { start: words[0].start, end: words[0].end };
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i];
+    const gap = w.start - cur.end;
+    if (gap > o.maxGap) {
+      const half = Math.min(o.keepGap, gap) / 2;
+      cur.end += half;
+      segs.push(cur);
+      cur = { start: w.start - half, end: w.end };
+    } else cur.end = Math.max(cur.end, w.end);
+  }
+  segs.push(cur);
+  segs[0].start = Math.max(0, segs[0].start - PAD_BEFORE);
+  segs[segs.length - 1].end += PAD_AFTER;
+  // gộp đoạn quá ngắn với đoạn kề (ưu tiên đoạn trước)
+  for (let i = 0; i < segs.length && segs.length > 1;) {
+    if (segs[i].end - segs[i].start >= MIN_SEGMENT) { i++; continue; }
+    if (i > 0) { segs[i - 1].end = segs[i].end; segs.splice(i, 1); i = Math.max(0, i - 1); }
+    else { segs[1].start = segs[0].start; segs.splice(0, 1); }
+  }
+  const keep = segs.map((s) => ({ start: r6(s.start), end: r6(s.end) }));
+  const span = keep.at(-1).end - keep[0].start;
+  const kept = keep.reduce((a, s) => a + (s.end - s.start), 0);
+  return { keep, removedSeconds: r6(Math.max(0, span - kept)) };
+}
+
+/** Mốc thời gian gốc -> mốc sau khi cắt; null nếu rơi vào đoạn bị cắt. */
+export function remapTime(t, keep) {
+  let offset = 0;
+  for (const s of keep) {
+    if (t >= s.start && t <= s.end) return r6(offset + (t - s.start));
+    offset += s.end - s.start;
+  }
+  return null;
+}
