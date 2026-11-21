@@ -153,7 +153,7 @@ Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-ken
 
 1. Hỏi 3–5 link clip mẫu họ thích (không bắt buộc). Có thì tải vào `<driveMedia>/Video mẫu/`: `yt-dlp -o "<driveMedia>/Video mẫu/%(title).80s.%(ext)s" "<link>"`.
 2. Nạp skill `hyperframes` và `hyperframes-creative`; rút điểm chung (phông, màu, phụ đề, nhịp cắt, đồ hoạ) thành phong cách riêng, không sao chép.
-3. **Nhận diện kênh `<docsDir>/kenh.json`.** Hỏi lần lượt, mỗi câu một tin, đưa giá trị mặc định của khuôn làm gợi ý: tên kênh (`ten_kenh`), tên nhân vật người que (`ten_nhan_vat`, có thể bỏ), nhãn tập (`nhan_tap`, ví dụ `Ngày {n}`), lời kêu gọi ở thẻ kết (`loi_keu_goi`, ví dụ `Theo dõi kênh`), dòng phụ thẻ kết (`dong_phu_endcard`, ≤ 6 chữ), và ba màu: nhấn `mau_nhan` (mặc định `#ffd23f`), chữ `mau_chu` (`#fff8ea`), nền `mau_nen` (`#15171c`). Ghi file:
+3. **Nhận diện kênh `<docsDir>/kenh.json`.** Hỏi lần lượt, mỗi câu một tin, đưa giá trị mặc định của khuôn làm gợi ý: tên kênh (`ten_kenh`), tên nhân vật người que (`ten_nhan_vat`, có thể bỏ), nhãn tập (`nhan_tap`, ví dụ `Ngày {n}`), lời kêu gọi ở thẻ kết (`loi_keu_goi`, ví dụ `Theo dõi kênh`), dòng phụ thẻ kết (`dong_phu_endcard`, ≤ 6 chữ), và ba màu: nhấn `mau_nhan` (mặc định `#FFD23F`), chữ `mau_chu` (`#FFF8EA`), nền `mau_nen` (`#15171C`); tuỳ chọn màu chữ tiêu đề `mau_tieu_de` (mặc định = `mau_nhan`). Ý nghĩa từng màu: mục màu trong `REPO/template/README.md`. Ghi file:
    ```bash
    node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(JSON.parse(process.argv[2]), null, 2)+"\n")' "<docsDir>/kenh.json" '{"ten_kenh":"…","nhan_tap":"Ngày {n}","loi_keu_goi":"…","dong_phu_endcard":"…","ten_nhan_vat":"…","mau_nhan":"#ffd23f","mau_chu":"#fff8ea","mau_nen":"#15171c"}'
    ```
