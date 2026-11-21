@@ -1,0 +1,151 @@
+<!doctype html>
+<!--
+  Trang GIẢ của TikTok Studio (trang tải lên), chỉ dùng cho test của scripts/tiktok-upload.mjs.
+  Không phải bản sao trang thật: nó mô phỏng các điều kiện mà tiktok-page.mjs dựa vào
+  (vai trò + chữ hiển thị, ô file ẩn sau nút, ô mô tả là contenteditable có sẵn tên file,
+  công tắc hẹn giờ mở ra ô ngày/giờ, nút xác nhận cuối).
+
+  Tham số trên URL:
+    state   = ok | login | other_account | no_upload   (mặc định ok)
+    account = tên tài khoản hiển thị                      (mặc định ti_u40)
+    lang    = vi | en                                     (mặc định vi)
+    dialog  = after_upload   → hiện một hộp thoại lạ sau khi tải xong
+  Trang ghi lại mọi thứ vào window.__log để test kiểm tra.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>TikTok Studio (giả)</title>
+<style>
+  body { font-family: sans-serif; margin: 0; }
+  header { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #ccc; }
+  main { padding: 16px; }
+  .hidden { display: none !important; }
+  #caption { min-height: 60px; border: 1px solid #999; padding: 6px; white-space: pre-wrap; }
+  .modal { position: fixed; inset: 20%; background: #fff; border: 2px solid #000; padding: 20px; }
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="app"></main>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const state = q.get("state") || "ok";
+  const lang = q.get("lang") === "en" ? "en" : "vi";
+  const account = state === "other_account" ? "tai_khoan_khac" : (q.get("account") || "ti_u40");
+  const T = {
+    vi: {
+      loginHeading: "Đăng nhập vào TikTok", loginBtn: "Sử dụng mã QR", account: "Tài khoản",
+      select: "Chọn video", uploaded: "Đã tải lên", caption: "Mô tả", when: "Thời gian đăng",
+      now: "Bây giờ", schedule: "Lên lịch", date: "Ngày", time: "Giờ", post: "Lên lịch",
+      postNow: "Đăng", done: "Video của bạn đã được lên lịch", dlgTitle: "Tiếp tục đăng?",
+      dlgBody: "Nội dung của bạn đang được kiểm tra.", dlgOk: "Đăng ngay", empty: "Không có quyền truy cập trang này",
+    },
+    en: {
+      loginHeading: "Log in to TikTok", loginBtn: "Use QR code", account: "Account",
+      select: "Select video", uploaded: "Uploaded", caption: "Description", when: "When to post",
+      now: "Now", schedule: "Schedule", date: "Date", time: "Time", post: "Schedule",
+      postNow: "Post", done: "Your video has been scheduled", dlgTitle: "Continue to post?",
+      dlgBody: "Your content is being checked.", dlgOk: "Post now", empty: "You do not have access to this page",
+    },
+  }[lang];
+  document.documentElement.lang = lang;
+
+  const log = window.__log = {
+    state, lang, account, fileName: null, fileSize: null, fileType: null,
+    caption: null, scheduleEnabled: false, schedule: null, confirmClicks: 0, events: [],
+  };
+  const ev = (e) => log.events.push(e);
+  const top = document.getElementById("top");
+  const app = document.getElementById("app");
+
+  if (state === "login") {
+    app.innerHTML = `<h1>${T.loginHeading}</h1><button type="button">${T.loginBtn}</button>`;
+    return;
+  }
+
+  top.innerHTML = `<span>TikTok Studio</span>
+    <div role="group" aria-label="${T.account}"><span>@${account}</span></div>`;
+
+  if (state === "no_upload") {
+    app.innerHTML = `<p>${T.empty}</p>`;
+    return;
+  }
+
+  app.innerHTML = `
+    <section id="pick">
+      <input id="file" type="file" accept="video/*" class="hidden">
+      <button type="button" id="pickBtn">${T.select}</button>
+    </section>
+    <section id="form" class="hidden">
+      <p id="status"></p>
+      <label id="capLabel">${T.caption}</label>
+      <div id="caption" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="capLabel"></div>
+      <fieldset>
+        <legend>${T.when}</legend>
+        <label><input type="radio" name="when" value="now" checked> ${T.now}</label>
+        <label><input type="radio" name="when" value="schedule"> ${T.schedule}</label>
+      </fieldset>
+      <div id="sched" class="hidden">
+        <label>${T.date} <input id="date" type="text" placeholder="YYYY-MM-DD"></label>
+        <label>${T.time} <input id="time" type="text" placeholder="HH:MM"></label>
+      </div>
+      <button type="button" id="postBtn">${T.postNow}</button>
+      <div id="result" role="status"></div>
+    </section>`;
+
+  const file = document.getElementById("file");
+  document.getElementById("pickBtn").addEventListener("click", () => { ev("pick"); file.click(); });
+  file.addEventListener("change", () => {
+    const f = file.files[0];
+    if (!f) return;
+    log.fileName = f.name; log.fileSize = f.size; log.fileType = f.type;
+    ev("file");
+    // Giống trang thật: ô mô tả có sẵn tên file (không đuôi) sau khi chọn.
+    const cap = document.getElementById("caption");
+    cap.textContent = f.name.replace(/\.[^.]+$/, "");
+    log.caption = cap.innerText;
+    document.getElementById("form").classList.remove("hidden");
+    const st = document.getElementById("status");
+    st.textContent = "0%";
+    setTimeout(() => {
+      st.textContent = `${T.uploaded} · ${f.name} (${(f.size / 1048576).toFixed(1)} MB)`;
+      ev("uploaded");
+      if (q.get("dialog") === "after_upload") {
+        const m = document.createElement("div");
+        m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", T.dlgTitle);
+        m.innerHTML = `<h2>${T.dlgTitle}</h2><p>${T.dlgBody}</p><button type="button">${T.dlgOk}</button>`;
+        document.body.appendChild(m);
+        ev("dialog");
+      }
+    }, 300);
+  });
+
+  const cap = document.getElementById("caption");
+  cap.addEventListener("input", () => { log.caption = cap.innerText; });
+
+  const sched = document.getElementById("sched");
+  const postBtn = document.getElementById("postBtn");
+  for (const r of document.querySelectorAll('input[name="when"]')) {
+    r.addEventListener("change", () => {
+      log.scheduleEnabled = r.value === "schedule" && r.checked;
+      sched.classList.toggle("hidden", !log.scheduleEnabled);
+      postBtn.textContent = log.scheduleEnabled ? T.post : T.postNow;
+      ev("when:" + r.value);
+    });
+  }
+  const date = document.getElementById("date");
+  const time = document.getElementById("time");
+  const upd = () => { log.schedule = date.value && time.value ? `${date.value} ${time.value}` : null; };
+  date.addEventListener("input", upd); time.addEventListener("input", upd);
+
+  postBtn.addEventListener("click", () => {
+    log.confirmClicks++;
+    ev("confirm");
+    document.getElementById("result").textContent = log.scheduleEnabled ? T.done : "Posted";
+  });
+})();
+</script>
+</body>
+</html>

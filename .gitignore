@@ -11,3 +11,8 @@ template/media/*
 !template/media/.gitkeep
 template/.hyperframes/
 template/renders/
+
+# Hồ sơ trình duyệt TikTok và ảnh gỡ lỗi: không bao giờ vào repo (chứa phiên đăng nhập)
+browser-profile/
+_tiktok_debug/
+_tiktok_shots/
