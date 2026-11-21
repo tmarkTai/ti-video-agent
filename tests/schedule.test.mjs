@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { postingSlots } from "../scripts/lib/schedule.mjs";
+
+const cfg = { postTime: "19:30", postDays: [1, 2, 3, 4, 5], fbDelayDays: 1, holidays: [] };
+
+test("tháng 12/2026 có 23 slot", () => {
+  const s = postingSlots(2026, 12, cfg);
+  assert.equal(s.length, 23);
+  assert.equal(s[0].date, "2026-12-01");
+  assert.equal(s[0].tiktokAt, "2026-12-01T19:30:00+07:00");
+  assert.equal(s[0].facebookAt, "2026-12-02T19:30:00+07:00");
+});
+
+test("bỏ ngày lễ", () => {
+  const s = postingSlots(2026, 12, { ...cfg, holidays: ["2026-12-01", "2026-12-25"] });
+  assert.equal(s.length, 21);
+  assert.equal(s[0].date, "2026-12-02");
+});
+
+test("facebookAt vượt tháng/năm", () => {
+  const s = postingSlots(2026, 12, cfg);
+  assert.equal(s.at(-1).date, "2026-12-31");
+  assert.equal(s.at(-1).facebookAt, "2027-01-01T19:30:00+07:00");
+});
+
+test("postDays chỉ định và fbDelayDays", () => {
+  const s = postingSlots(2026, 2, { ...cfg, postDays: [0, 6], fbDelayDays: 2, postTime: "08:05" });
+  assert.deepEqual(s.map((x) => x.date), ["2026-02-01","2026-02-07","2026-02-08","2026-02-14","2026-02-15","2026-02-21","2026-02-22","2026-02-28"]);
+  assert.equal(s[0].tiktokAt, "2026-02-01T08:05:00+07:00");
+  assert.equal(s[0].facebookAt, "2026-02-03T08:05:00+07:00");
+});

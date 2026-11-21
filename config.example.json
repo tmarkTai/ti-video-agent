@@ -1,0 +1,13 @@
+{
+  "driveMedia": "~/PLACEHOLDER/media",
+  "workDir": "~/VideoAgent/work",
+  "modelPath": "~/VideoAgent/models/PLACEHOLDER.bin",
+  "sheetId": "PLACEHOLDER_SHEET_ID",
+  "phase": "an_danh",
+  "postTime": "19:30",
+  "postDays": [1, 2, 3, 4, 5],
+  "fbDelayDays": 1,
+  "maxUploadsPerRun": 3,
+  "bannedTerms": [],
+  "holidays": []
+}

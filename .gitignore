@@ -1,0 +1,6 @@
+.superpowers/
+node_modules/
+config.json
+*.mp4
+*.mov
+*.wav

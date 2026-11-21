@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { scanText } from "../scripts/lib/flags.mjs";
+
+const cfg = { phase: "an_danh", bannedTerms: ["FWD"] };
+
+test("scanText: từ cấm + số tiền", () => {
+  const r = scanText("làm F.W.D 50tr/tháng", cfg);
+  assert.equal(r.length, 2);
+  assert.ok(r.every((x) => x.flag === 1));
+});
+
+test("scanText: biến thể của bannedTerms", () => {
+  for (const t of ["fwd", "FWD", "F.W.D", "F W D", "f. w. d"]) {
+    const r = scanText(`ở ${t} nè`, cfg);
+    assert.equal(r.length, 1, t);
+    assert.equal(r[0].index, 2, t);
+  }
+  assert.equal(scanText("swdfwdx", cfg).length, 0);
+});
+
+test("scanText: số tiền và từ khoá nhạy cảm", () => {
+  assert.equal(scanText("được 20 triệu", cfg).length, 1);
+  assert.equal(scanText("5 tỷ", cfg).length, 1);
+  assert.equal(scanText("10k", cfg).length, 1);
+  assert.equal(scanText("100 nghìn", cfg).length, 1);
+  assert.equal(scanText("2 củ", cfg).length, 1);
+  assert.equal(scanText("Cam kết thu nhập", cfg).length, 1);
+  assert.equal(scanText("chắc chắn", cfg).length, 1);
+  assert.equal(scanText("bao đậu", cfg).length, 1);
+  assert.equal(scanText("lương cao", cfg).length, 1);
+});
+
+test("scanText: văn bản sạch và không bắt nhầm", () => {
+  assert.deepEqual(scanText("hôm nay đi 5 km", cfg), []);
+  assert.deepEqual(scanText("", cfg), []);
+});
+
+test("scanText: giai đoạn lo_dien vẫn báo để duyệt", () => {
+  const r = scanText("làm F.W.D 50tr", { ...cfg, phase: "lo_dien" });
+  assert.equal(r.length, 2);
+  assert.ok(r.every((x) => x.flag === 1));
+});
+
+test("scanText: trả match và index", () => {
+  const r = scanText("abc 50tr", cfg);
+  assert.deepEqual(r, [{ flag: 1, match: "50tr", index: 4 }]);
+});
