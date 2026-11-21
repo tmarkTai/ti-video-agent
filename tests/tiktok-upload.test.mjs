@@ -637,7 +637,8 @@ test("rerunGuard: clicking/maybe_scheduled -> mã 6; scheduled -> trả bản gh
   assert.equal(rerunGuard(rec("maybe_scheduled"), "S").action, "maybe");
   assert.equal(rerunGuard(rec("scheduled"), "S").action, "scheduled");
   for (const st of ["started", "failed", "dry_run"]) assert.equal(rerunGuard(rec(st), "S").action, "allow", st);
-  for (const st of ["clicking", "scheduled", "maybe_scheduled"]) assert.equal(rerunGuard(rec(st, "KHAC"), "S").action, "allow", st);
+  for (const st of ["clicking", "scheduled", "maybe_scheduled"]) assert.equal(rerunGuard(rec(st, "KHAC"), "S").action, "other_video", st);
+  for (const st of ["started", "failed", "dry_run"]) assert.equal(rerunGuard(rec(st, "KHAC"), "S").action, "allow", st);
   assert.equal(rerunGuard(null, "S").action, "allow");
   assert.equal(rerunGuard(rec("clicking"), "S", { forceRerun: true }).action, "allow");
 });
@@ -676,7 +677,7 @@ test("upload: result-file đã có state scheduled cho cùng video -> thoát 0 k
   assert.deepEqual(readJson(resultFile), old);
 });
 
-test("upload: --force-rerun vượt qua bản ghi cũ (đi tới bước mở trình duyệt); video khác sha256 thì cho chạy", async () => {
+test("upload: --force-rerun vượt qua bản ghi cũ (đi tới bước mở trình duyệt)", async () => {
   const { root, config } = baseCfg();
   const { file, captionFile } = writeInputs(root);
   const resultFile = join(root, "ketqua.json");
@@ -684,11 +685,7 @@ test("upload: --force-rerun vượt qua bản ghi cũ (đi tới bước mở tr
   const n = { count: 0 };
   await assert.rejects(upload({ config, file, captionFile, account: "kenh_mau", schedule: SCHEDULE, url: FAKE, now: NOW, resultFile, forceRerun: true, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
   assert.equal(n.count, 1);
-  writeFileSync(resultFile, JSON.stringify({ state: "scheduled", sha256: "khac" }));
-  n.count = 0;
-  await assert.rejects(upload({ config, file, captionFile, account: "kenh_mau", schedule: SCHEDULE, url: FAKE, now: NOW, resultFile, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
-  assert.equal(n.count, 1);
-  assert.equal(readJson(resultFile).state, "failed", "bản ghi mới thay bản ghi của video khác");
+  assert.equal(readJson(resultFile).state, "failed");
 });
 
 test("upload: ghi được state started TRƯỚC khi mở trình duyệt; thất bại giữa chừng ghi failed kèm exitCode", async () => {
@@ -819,4 +816,123 @@ test("CLI: --result-file có bản ghi clicking -> thoát 6 maybeScheduled; sche
   const b = run();
   assert.equal(b.status, 0, b.stderr);
   assert.equal(JSON.parse(b.stdout).alreadyScheduled, true);
+});
+
+// ---------- vòng sửa 1: an toàn hơn cho bản ghi ----------
+
+function run(inputs, extra = {}) {
+  return upload({ config: inputs.config, file: inputs.file, captionFile: inputs.captionFile, account: "kenh_mau", schedule: SCHEDULE, url: FAKE, now: NOW, ...extra });
+}
+function ctx() {
+  const { root, config } = baseCfg();
+  const { file, captionFile } = writeInputs(root);
+  return { root, config, file, captionFile, resultFile: join(root, "ketqua.json"), sha: sha256File(file) };
+}
+
+test("bản ghi hỏng (không đọc được JSON) -> thoát 1, chưa mở trình duyệt, dặn kiểm tay + --force-rerun", async () => {
+  const c = ctx();
+  writeFileSync(c.resultFile, "{hỏng");
+  const n = { count: 0 };
+  await assert.rejects(run(c, { resultFile: c.resultFile, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1 && /TikTok/.test(e.message) && /--force-rerun/.test(e.message));
+  assert.equal(n.count, 0);
+  assert.equal(readFileSync(c.resultFile, "utf8"), "{hỏng");
+  // có --force-rerun thì đi tiếp và ghi đè
+  await assert.rejects(run(c, { resultFile: c.resultFile, forceRerun: true, launch: noLaunch(n) }));
+  assert.equal(n.count, 1);
+  assert.equal(readJson(c.resultFile).state, "failed");
+});
+
+for (const st of ["clicking", "maybe_scheduled", "scheduled"]) {
+  test(`bản ghi ${st} của video KHÁC (sha256 khác) -> từ chối mã 1 nêu 8 ký tự đầu hai mã băm; --force-rerun cho đi tiếp`, async () => {
+    const c = ctx();
+    const old = { state: st, sha256: "abcdef0123456789".repeat(4), scheduledAt: "2026-12-01T12:30:00.000Z" };
+    writeFileSync(c.resultFile, JSON.stringify(old));
+    const n = { count: 0 };
+    await assert.rejects(run(c, { resultFile: c.resultFile, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1 && e.message.includes("abcdef01") && e.message.includes(c.sha.slice(0, 8)));
+    assert.equal(n.count, 0);
+    assert.deepEqual(readJson(c.resultFile), old);
+    await assert.rejects(run(c, { resultFile: c.resultFile, forceRerun: true, launch: noLaunch(n) }));
+    assert.equal(n.count, 1);
+  });
+}
+
+test("bản ghi không bảo vệ (failed/started/dry_run) của video khác thì được ghi đè", async () => {
+  for (const st of ["failed", "started", "dry_run"]) {
+    const c = ctx();
+    writeFileSync(c.resultFile, JSON.stringify({ state: st, sha256: "khac" }));
+    const n = { count: 0 };
+    await assert.rejects(run(c, { resultFile: c.resultFile, launch: noLaunch(n) }));
+    assert.equal(n.count, 1, st);
+    assert.equal(readJson(c.resultFile).sha256, c.sha);
+  }
+});
+
+test("scheduled lệch giờ hẹn quá 60 s -> mã 5 scheduleMismatch, không ghi đè; lệch trong 60 s thì trả kết quả đã ghi", async () => {
+  const c = ctx();
+  const old = { state: "scheduled", sha256: c.sha, scheduledAt: "2026-12-01T13:30:00.000Z", scheduledLocal: "x", timeZone: "UTC", reference: "r" };
+  writeFileSync(c.resultFile, JSON.stringify(old));
+  const n = { count: 0 };
+  let err;
+  await assert.rejects(run(c, { resultFile: c.resultFile, launch: noLaunch(n) }), (e) => { err = e; return e.exitCode === 5 && e.scheduleMismatch === true; });
+  assert.equal(n.count, 0);
+  const j = failureJson(err);
+  assert.equal(j.ok, false);
+  assert.equal(j.exitCode, 5);
+  assert.equal(j.scheduleMismatch, true);
+  assert.equal(j.recorded, "2026-12-01T13:30:00.000Z");
+  assert.equal(j.requested, "2026-12-01T12:30:00.000Z");
+  assert.ok(j.message);
+  assert.deepEqual(readJson(c.resultFile), old);
+  writeFileSync(c.resultFile, JSON.stringify({ ...old, scheduledAt: "2026-12-01T12:30:50.000Z" }));
+  const r = await run(c, { resultFile: c.resultFile, launch: noLaunch(n) });
+  assert.equal(r.alreadyScheduled, true);
+});
+
+test("đã hẹn xong thì kiểm trước khoảng 20 phút: giờ hẹn sát giờ lên sóng vẫn trả kết quả đã ghi; clicking sát giờ vẫn mã 6", async () => {
+  const c = ctx();
+  const soon = new Date(NOW + 5 * 60000).toISOString();
+  writeFileSync(c.resultFile, JSON.stringify({ state: "scheduled", sha256: c.sha, scheduledAt: soon }));
+  const r = await run(c, { schedule: soon, resultFile: c.resultFile, launch: noLaunch({ count: 0 }) });
+  assert.equal(r.alreadyScheduled, true);
+  writeFileSync(c.resultFile, JSON.stringify({ state: "clicking", sha256: c.sha, scheduledAt: soon }));
+  await assert.rejects(run(c, { schedule: soon, resultFile: c.resultFile, launch: noLaunch({ count: 0 }) }), (e) => e.exitCode === 6);
+  rmSync(c.resultFile);
+  await assert.rejects(run(c, { schedule: soon, resultFile: c.resultFile, launch: noLaunch({ count: 0 }) }), (e) => e.exitCode === 5);
+});
+
+test("--result-file trùng file video/caption, hoặc file có sẵn không phải bản ghi -> mã 1, không đụng tới", async () => {
+  const c = ctx();
+  const n = { count: 0 };
+  await assert.rejects(run(c, { resultFile: c.file, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
+  await assert.rejects(run(c, { resultFile: c.captionFile, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
+  assert.equal(readFileSync(c.captionFile, "utf8").includes("canh chua"), true);
+  const other = join(c.root, "khac.json");
+  writeFileSync(other, JSON.stringify({ ten: "không phải bản ghi" }));
+  await assert.rejects(run(c, { resultFile: other, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
+  await assert.rejects(run(c, { resultFile: other, forceRerun: true, launch: noLaunch(n) }), (e) => exitCodeFor(e) === 1);
+  assert.deepEqual(readJson(other), { ten: "không phải bản ghi" });
+  assert.equal(n.count, 0);
+});
+
+test("--dry-run trên bản ghi clicking / maybe_scheduled: vẫn chạy, không ghi đè", async () => {
+  for (const st of ["clicking", "maybe_scheduled"]) {
+    const c = ctx();
+    const old = { state: st, sha256: c.sha, scheduledAt: "2026-12-01T12:30:00.000Z" };
+    writeFileSync(c.resultFile, JSON.stringify(old));
+    const n = { count: 0 };
+    await assert.rejects(run(c, { resultFile: c.resultFile, dryRun: true, launch: noLaunch(n) }));
+    assert.equal(n.count, 1, st);
+    assert.deepEqual(readJson(c.resultFile), old);
+  }
+});
+
+test("writeResultAtomic: fsync file .part trước khi đổi tên và fsync thư mục sau đó (lỗi EINVAL bị bỏ qua)", () => {
+  const root = tmp();
+  const calls = [];
+  const io = { fsyncSync: (fd) => { calls.push("fsync"); } };
+  writeResultAtomic(join(root, "r.json"), { state: "clicking" }, io);
+  assert.equal(calls.length, 2);
+  const bad = { fsyncSync: (fd) => { const e = new Error("x"); e.code = "EINVAL"; throw e; } };
+  writeResultAtomic(join(root, "r2.json"), { state: "clicking" }, bad);
+  assert.equal(readJson(join(root, "r2.json")).state, "clicking");
 });

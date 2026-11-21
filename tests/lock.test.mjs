@@ -31,7 +31,7 @@ test("acquire rồi acquire lần hai -> lần hai bị từ chối, trả holde
   const a = acquireLock("dieu-phoi", cfg, { pid: 100, now: () => T0, pidAlive: alive });
   assert.equal(a.acquired, true);
   const owner = JSON.parse(readFileSync(join(lockDir(workDir, "dieu-phoi"), "owner.json"), "utf8"));
-  assert.deepEqual(Object.keys(owner).sort(), ["heartbeatAt", "host", "pid", "startedAt"]);
+  assert.deepEqual(Object.keys(owner).sort(), ["heartbeatAt", "host", "nonce", "pid", "startedAt"]);
   assert.equal(owner.pid, 100);
   assert.equal(owner.host, hostname());
   const b = acquireLock("dieu-phoi", cfg, { pid: 200, now: () => T0 + 1000, pidAlive: alive });
@@ -157,4 +157,102 @@ test("CLI: acquire 0, acquire lần hai 3, status, heartbeat, release (không ph
   assert.equal(cli(["acquire", "../x"], configPath).status, 1);
   assert.equal(cli(["bay", "dieu-phoi"], configPath).status, 1);
   assert.equal(cli(["acquire"], configPath).status, 1);
+});
+
+// ---------- vòng sửa 1 ----------
+import { spawn } from "node:child_process";
+import { utimesSync } from "node:fs";
+
+function writeOwner(workDir, name, owner) {
+  const d = lockDir(workDir, name);
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, "owner.json"), JSON.stringify(owner));
+}
+const DEAD_PID = 2 ** 31 - 2;
+const ownerOf = (o = {}) => ({ pid: DEAD_PID, startedAt: new Date(T0).toISOString(), heartbeatAt: new Date(T0).toISOString(), host: hostname(), nonce: "cu", ...o });
+
+test("tiếp quản an toàn: B kiểm cũ, A kịp tiếp quản trong khoảng hở -> B KHÔNG được khoá (đúng một người giữ)", () => {
+  const { cfg, workDir } = setup();
+  writeOwner(workDir, "dieu-phoi", ownerOf());
+  const res = {};
+  res.B = acquireLock("dieu-phoi", cfg, {
+    pid: 222, now: () => T0 + 1000, pidAlive: (p) => p !== DEAD_PID, log: () => {},
+    hooks: { afterStaleCheck: () => { res.A = acquireLock("dieu-phoi", cfg, { pid: 111, now: () => T0 + 1000, pidAlive: (p) => p !== DEAD_PID, log: () => {} }); } },
+  });
+  assert.equal(res.A.acquired, true);
+  assert.equal(res.B.acquired, false);
+  assert.equal(lockStatus("dieu-phoi", cfg, { pidAlive: (p) => p !== DEAD_PID, now: () => T0 + 2000 }).holder.pid, 111);
+  assert.ok(!existsSync(`${lockDir(workDir, "dieu-phoi")}.takeover`), "mutex đã dọn");
+});
+
+test("tiếp quản: mutex .takeover còn mới (<30 s) -> coi là đang giữ; quá 30 s -> dọn và tiếp quản", () => {
+  const { cfg, workDir } = setup();
+  writeOwner(workDir, "dieu-phoi", ownerOf());
+  const mutex = `${lockDir(workDir, "dieu-phoi")}.takeover`;
+  mkdirSync(mutex);
+  const alive = (p) => p !== DEAD_PID;
+  const young = acquireLock("dieu-phoi", cfg, { pid: 5, now: () => Date.now(), pidAlive: alive, log: () => {} });
+  assert.equal(young.acquired, false);
+  const old = new Date(Date.now() - 60000);
+  utimesSync(mutex, old, old);
+  const r = acquireLock("dieu-phoi", cfg, { pid: 5, now: () => Date.now(), pidAlive: alive, log: () => {} });
+  assert.equal(r.acquired, true);
+  assert.ok(!existsSync(mutex));
+});
+
+test("20 tiến trình cùng tiếp quản một khoá cũ -> đúng một acquired:true", async () => {
+  const { configPath, workDir } = setup();
+  writeOwner(workDir, "dieu-phoi", ownerOf());
+  const run = (i) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [SCRIPT, "acquire", "dieu-phoi", "--pid", String(process.pid), "--config", configPath]);
+    let out = "";
+    c.stdout.on("data", (d) => { out += d; });
+    c.on("close", (code) => resolve({ code, out }));
+  });
+  const results = await Promise.all(Array.from({ length: 20 }, (_, i) => run(i)));
+  const winners = results.filter((r) => { try { return JSON.parse(r.out).acquired === true; } catch { return false; } });
+  assert.equal(winners.length, 1, JSON.stringify(results.map((r) => r.code)));
+  assert.equal(results.filter((r) => r.code === 0).length, 1);
+  assert.equal(results.filter((r) => r.code === 3).length, 19);
+  assert.ok(!existsSync(`${lockDir(workDir, "dieu-phoi")}.takeover`));
+});
+
+test("CLI: acquire/heartbeat/release thiếu --pid -> thoát 1 kèm hướng dẫn tiếng Việt", () => {
+  const { configPath } = setup();
+  for (const a of ["acquire", "heartbeat", "release"]) {
+    const r = cli([a, "dieu-phoi"], configPath);
+    assert.equal(r.status, 1, a);
+    assert.match(r.stderr, /--pid/);
+  }
+  assert.equal(cli(["status", "dieu-phoi"], configPath).status, 0, "status không cần --pid");
+});
+
+test("CLI: khoá của pid đã chết (cùng máy) bị tiếp quản qua CLI", () => {
+  const { configPath, workDir } = setup();
+  writeOwner(workDir, "dieu-phoi", ownerOf({ heartbeatAt: new Date().toISOString() }));
+  const r = cli(["acquire", "dieu-phoi", "--pid", String(process.pid)], configPath);
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.acquired, true);
+  assert.equal(j.tookOver, true);
+});
+
+test("khác máy (host khác): bỏ qua kiểm pid chết, chỉ xét heartbeat", () => {
+  const { cfg, workDir } = setup();
+  writeOwner(workDir, "dieu-phoi", ownerOf({ host: "may-khac.local", heartbeatAt: new Date(T0).toISOString() }));
+  const fresh = acquireLock("dieu-phoi", cfg, { pid: 7, now: () => T0 + 60 * 60000, pidAlive: dead, log: () => {} });
+  assert.equal(fresh.acquired, false, "pid 'chết' nhưng khác máy, heartbeat còn mới");
+  const stale = acquireLock("dieu-phoi", cfg, { pid: 7, now: () => T0 + 200 * 60000, pidAlive: dead, log: () => {} });
+  assert.equal(stale.acquired, true);
+});
+
+test("thư mục khoá không có owner.json: dưới 60 s coi là đang giữ, trên 60 s tiếp quản", () => {
+  const { cfg, workDir } = setup();
+  const d = lockDir(workDir, "dieu-phoi");
+  mkdirSync(d, { recursive: true });
+  const base = Date.now();
+  utimesSync(d, new Date(base - 30000), new Date(base - 30000));
+  assert.equal(acquireLock("dieu-phoi", cfg, { pid: 7, now: () => base, pidAlive: alive, log: () => {} }).acquired, false);
+  utimesSync(d, new Date(base - 90000), new Date(base - 90000));
+  assert.equal(acquireLock("dieu-phoi", cfg, { pid: 7, now: () => base, pidAlive: alive, log: () => {} }).acquired, true);
 });

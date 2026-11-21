@@ -25,6 +25,10 @@
  *   --dry-run ghi state "dry_run" (không bao giờ chặn lần chạy thật, và không ghi đè bản ghi đang bảo vệ).
  *   Nếu file đã có sẵn, cùng sha256 với video này và state là clicking/maybe_scheduled → từ chối chạy, thoát 6
  *   (maybeScheduled:true); state scheduled → thoát 0 kèm kết quả đã ghi (alreadyScheduled:true); trừ khi có --force-rerun.
+ *   Kiểm bản ghi chạy TRƯỚC khoảng giờ 20 phút – 10 ngày. state scheduled mà scheduledAt lệch giờ yêu cầu quá 60 giây →
+ *   thoát 5 {ok:false, scheduleMismatch:true, recorded, requested, message} (không hẹn lại). Bản ghi không đọc được, bản ghi
+ *   đang bảo vệ (clicking/maybe_scheduled/scheduled) của video KHÁC, file có sẵn không phải bản ghi, hoặc đường dẫn trùng
+ *   file video/caption → thoát 1, chưa mở trình duyệt (--force-rerun vượt qua hai trường hợp đầu, không vượt qua hai trường hợp sau).
  *   Không ghi được bản ghi TRƯỚC lần bấm → thoát 1, chưa bấm gì. Không ghi được SAU lần bấm → vẫn trả kết quả thật.
  *
  * Luật an toàn:
@@ -40,10 +44,10 @@
  * Mọi hiểu biết về giao diện TikTok nằm ở scripts/lib/tiktok-page.mjs.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { parseArgs, isMain } from "./lib/media.mjs";
-import { sha256File, writeResultAtomic, readResult, rerunGuard, isGuarding } from "./lib/result-file.mjs";
+import { sha256File, writeResultAtomic, inspectResult, rerunGuard, isGuarding } from "./lib/result-file.mjs";
 import {
   TikTokError, UPLOAD_URL, SCHEDULE_MIN_MINUTES, SCHEDULE_MAX_DAYS, SCHEDULE_MINUTE_STEP, PAUSE_MIN_MS, PAUSE_MAX_MS,
   detectState, readAccount, attachVideo, fillCaption, setSchedule, verifySchedule, findConfirm, snapshotDone, waitDone,
@@ -91,7 +95,7 @@ const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)
  * Giờ hẹn phải là ISO có múi giờ, ngày/giờ có thật, giây bằng 0, và cách `now`
  * từ SCHEDULE_MIN_MINUTES phút tới SCHEDULE_MAX_DAYS ngày.
  */
-export function checkSchedule(iso, now = Date.now()) {
+export function checkSchedule(iso, now = Date.now(), { skipWindow = false } = {}) {
   const m = typeof iso === "string" ? ISO_RE.exec(iso) : null;
   if (!m) return { ok: false, reason: `"${iso}" không phải giờ ISO có múi giờ (ví dụ 2026-12-01T19:30:00+07:00)` };
   const [, y, mo, d, h, mi, s = "00", frac = "0", sign, oh = "00", om = "00"] = m;
@@ -105,6 +109,7 @@ export function checkSchedule(iso, now = Date.now()) {
   if (n(oh) > 14 || n(om) > 59) return { ok: false, reason: `"${iso}" có múi giờ không hợp lệ` };
   const offset = sign ? (sign === "-" ? -1 : 1) * (n(oh) * 60 + n(om)) * 60000 : 0;
   const t = local - offset;
+  if (skipWindow) return { ok: true, date: new Date(t) };
   const diff = t - now;
   if (diff < SCHEDULE_MIN_MINUTES * 60000) return { ok: false, reason: `phải cách hiện tại ít nhất ${SCHEDULE_MIN_MINUTES} phút` };
   if (diff > SCHEDULE_MAX_DAYS * 86400000) return { ok: false, reason: `không được xa quá ${SCHEDULE_MAX_DAYS} ngày` };
@@ -123,6 +128,11 @@ export function failureJson(err) {
   if (j.maybeScheduled) {
     j.scheduledAt = err.scheduledAt ?? null;
     j.screenshot = err.screenshot ?? null;
+  }
+  if (err?.scheduleMismatch === true) {
+    j.scheduleMismatch = true;
+    j.recorded = err.recorded ?? null;
+    j.requested = err.requested ?? null;
   }
   j.message = err?.message ?? String(err);
   j.debugDir = err?.debugDir ?? null;
@@ -196,7 +206,8 @@ function preflight({ file, captionFile, account, schedule, now, config }) {
   if (!caption.trim()) throw new TikTokError(1, `File caption trống: ${captionFile}`);
   const len = [...caption].length;
   if (len > MAX_CAPTION_CHARS) throw new TikTokError(1, `Caption dài ${len} ký tự, TikTok cho tối đa ${MAX_CAPTION_CHARS}`);
-  const sc = checkSchedule(schedule, now);
+  // Định dạng giờ hẹn kiểm ở đây; khoảng 20 phút – 10 ngày kiểm SAU bước bản ghi kết quả (upload()).
+  const sc = checkSchedule(schedule, now, { skipWindow: true });
   if (!sc.ok) throw new TikTokError(5, `Giờ hẹn ngoài khoảng cho phép: ${sc.reason}`);
   return { caption, sc };
 }
@@ -218,15 +229,26 @@ export async function upload({
   let base = null;
   let canWrite = false;
   if (resultFile) {
+    const rf = resolve(resultFile);
+    if (rf === resolve(file) || rf === resolve(captionFile)) throw new TikTokError(1, `--result-file không được trùng file video hay file caption: ${resultFile}`);
     let sha256;
     try { sha256 = sha256File(file); } catch (e) { throw new TikTokError(1, `Không tính được sha256 của ${file}: ${e.message}`); }
     base = { file, sha256, scheduledAt: sc.date.toISOString(), startedAt: new Date().toISOString() };
-    const existing = readResult(resultFile);
+    const found = inspectResult(resultFile);
+    const existing = found.record ?? null;
     canWrite = true;
     if (dryRun) {
-      if (isGuarding(existing, sha256)) { canWrite = false; log(`Bản ghi ${resultFile} đang bảo vệ video này (${existing.state}); --dry-run không ghi đè.`); }
+      if (found.kind === "foreign" || found.kind === "corrupt" || found.kind === "unreadable") { canWrite = false; log(`Bản ghi ${resultFile} không phải bản ghi hợp lệ; --dry-run không ghi đè.`); }
+      else if (isGuarding(existing)) { canWrite = false; log(`Bản ghi ${resultFile} đang bảo vệ một video (${existing.state}); --dry-run không ghi đè.`); }
+    } else if (found.kind === "foreign") {
+      throw new TikTokError(1, `File ${resultFile} đã có nhưng không phải bản ghi kết quả của tiktok-upload; từ chối ghi đè. Chọn đường dẫn khác.`);
+    } else if ((found.kind === "corrupt" || found.kind === "unreadable") && !forceRerun) {
+      throw new TikTokError(1, `Bản ghi ${resultFile} không đọc được (có thể ghi dở khi sập). Không biết bài đã được hẹn chưa: chủ kênh kiểm tay trên TikTok Studio; chỉ chạy lại với --force-rerun sau khi đã kiểm.`);
     } else {
       const g = rerunGuard(existing, sha256, { forceRerun });
+      if (g.action === "other_video") {
+        throw new TikTokError(1, `Bản ghi ${resultFile} đang ở "${g.record.state}" cho video khác (sha256 ${String(g.record.sha256).slice(0, 8)}…), còn video này là ${sha256.slice(0, 8)}…. Không ghi đè: dùng file bản ghi riêng cho mỗi clip, hoặc --force-rerun sau khi chủ kênh kiểm tay trên TikTok.`);
+      }
       if (g.action === "maybe") {
         const err = new TikTokError(6, `Bản ghi ${resultFile} cho video này đang ở trạng thái "${g.record.state}": bài CÓ THỂ đã được hẹn. KHÔNG chạy lại; chủ kênh kiểm tay trên TikTok Studio (chỉ chạy lại khi chủ kênh đã kiểm: --force-rerun).`);
         Object.assign(err, { maybeScheduled: true, scheduledAt: g.record.scheduledAt ?? null, screenshot: null });
@@ -234,11 +256,20 @@ export async function upload({
       }
       if (g.action === "scheduled") {
         const r = g.record;
+        const requested = sc.date.toISOString();
+        const recMs = Date.parse(r.scheduledAt);
+        if (!Number.isFinite(recMs) || Math.abs(recMs - sc.date.getTime()) > 60000) {
+          const err = new TikTokError(5, `Video này đã được hẹn lúc ${r.scheduledAt ?? "(không rõ)"}, khác giờ yêu cầu ${requested}. Đổi giờ là việc tay của chủ kênh trên TikTok Studio; script không hẹn lại.`);
+          Object.assign(err, { scheduleMismatch: true, recorded: r.scheduledAt ?? null, requested });
+          throw err;
+        }
         log(`Bản ghi ${resultFile}: video này đã được hẹn rồi; không làm gì thêm.`);
         return { ok: true, dryRun: false, alreadyScheduled: true, scheduledAt: r.scheduledAt ?? null, scheduledLocal: r.scheduledLocal ?? null, timeZone: r.timeZone ?? null, reference: r.reference ?? null, screenshot: null };
       }
     }
   }
+  const win = checkSchedule(schedule, now);
+  if (!win.ok) throw new TikTokError(5, `Giờ hẹn ngoài khoảng cho phép: ${win.reason}`);
   const saveResult = (fields) => writeResult(resultFile, { ...base, ...fields, state: dryRun ? "dry_run" : fields.state });
   const mustSave = (fields) => {
     if (!canWrite) return;

@@ -110,16 +110,32 @@ test("notify: token không xuất hiện trong kết quả hay log (kể cả kh
   assert.ok(!all.includes("AAFakeToken"));
 });
 
-test("notify: text dài hơn 4096 ký tự bị cắt, kết thúc bằng …", async () => {
+test("notify: text dài bị cắt (đếm đơn vị UTF-16) nhưng đường dẫn luôn còn nguyên ở cuối", async () => {
   const { cfg } = setup();
+  const link = "https://example.com/duong-dan-dai";
   let sent;
-  await notify({ text: "a".repeat(5000), link: "https://example.com" }, cfg, { fetchImpl: async (u, init) => { sent = JSON.parse(init.body).text; return ok(); } });
-  assert.equal([...sent].length, MAX_TEXT);
+  await notify({ text: "a".repeat(5000), link }, cfg, { fetchImpl: async (u, init) => { sent = JSON.parse(init.body).text; return ok(); } });
+  assert.equal(sent.length, MAX_TEXT);
   assert.equal(MAX_TEXT, 4096);
-  assert.ok(sent.endsWith("…"));
+  assert.ok(sent.endsWith(`…\n${link}`));
+  // emoji (2 đơn vị UTF-16) không bị cắt đôi, tổng không quá 4096
+  await notify({ text: "😀".repeat(3000), link }, cfg, { fetchImpl: async (u, init) => { sent = JSON.parse(init.body).text; return ok(); } });
+  assert.ok(sent.length <= MAX_TEXT);
+  assert.ok(sent.endsWith(link));
+  assert.ok(!/[\ud800-\udbff]…/.test(sent), "không để lại nửa cặp surrogate");
   let short;
   await notify({ text: "ngắn" }, cfg, { fetchImpl: async (u, init) => { short = JSON.parse(init.body).text; return ok(); } });
   assert.equal(short, "ngắn");
+});
+
+test("notify: HTTP 429 và 500 không thử lại", async () => {
+  for (const status of [429, 500]) {
+    const { cfg } = setup();
+    let n = 0;
+    const r = await notify({ text: "x" }, cfg, { fetchImpl: async () => { n++; return { ok: false, status, json: async () => ({}) }; } });
+    assert.deepEqual(r, { sent: false, reason: `http_${status}` });
+    assert.equal(n, 1);
+  }
 });
 
 test("notify: --dry-run (dryRun) không gọi mạng", async () => {

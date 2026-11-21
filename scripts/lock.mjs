@@ -1,12 +1,13 @@
 /**
  * Khoá "mỗi lần chỉ một lượt chạy" cho Điều phối.
  *
- *   node scripts/lock.mjs acquire|release|status|heartbeat <tên> [--pid <n>] [--stale-minutes <n>] [--config p]
+ *   node scripts/lock.mjs acquire|release|heartbeat <tên> --pid <n> [--stale-minutes <n>] [--config p]
+ *   node scripts/lock.mjs status <tên> [--stale-minutes <n>] [--config p]
  *
- * Khoá là thư mục <workDir>/_locks/<tên>.lock chứa owner.json {pid, startedAt, heartbeatAt, host}.
- * <tên> chỉ gồm a-z, 0-9, gạch ngang (tối đa 40 ký tự). --pid là tiến trình GIỮ khoá (mặc định: tiến trình cha của lệnh này;
- * hãy truyền pid của tiến trình sống suốt lượt chạy). Khoá cũ (pid không còn chạy trên máy này, hoặc heartbeat quá
- * --stale-minutes, mặc định 180) bị tiếp quản khi acquire.
+ * Khoá là thư mục <workDir>/_locks/<tên>.lock chứa owner.json {pid, startedAt, heartbeatAt, host, nonce}.
+ * <tên> chỉ gồm a-z, 0-9, gạch ngang (tối đa 40 ký tự). --pid BẮT BUỘC với acquire, heartbeat, release: pid của
+ * tiến trình sống suốt lượt chạy (không phải shell tạm chạy lệnh này). Khoá cũ (pid không còn chạy trên máy này,
+ * hoặc heartbeat quá --stale-minutes, mặc định 180) bị tiếp quản khi acquire, qua mutex <tên>.takeover.
  * In một dòng JSON. Mã thoát: 0 thành công (acquire/release/heartbeat/status); 3 khoá đang do tiến trình khác giữ;
  * 1 sai cách dùng hoặc lỗi.
  *   acquire  -> {acquired:true,tookOver?} | {acquired:false,holder}
@@ -28,6 +29,9 @@ if (isMain(import.meta.url)) {
   const usage = (m) => { console.error(m ? `${m}\n${USAGE}` : USAGE); process.exit(1); };
   if (!["acquire", "release", "status", "heartbeat"].includes(action) || !name) usage();
   const num = (v, dflt) => (v === undefined ? dflt : /^\d+$/.test(String(v)) ? Number(v) : NaN);
+  if (["acquire", "release", "heartbeat"].includes(action) && flags.pid === undefined) {
+    usage("Thiếu --pid <số>: pid của tiến trình sống suốt lượt chạy (không dùng shell tạm của lệnh này)");
+  }
   const pid = num(flags.pid, process.ppid);
   const staleMinutes = num(flags["stale-minutes"], DEFAULT_STALE_MINUTES);
   if (!Number.isInteger(pid) || pid <= 0) usage("--pid phải là số nguyên dương");

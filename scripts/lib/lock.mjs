@@ -1,4 +1,5 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -52,37 +53,74 @@ function staleReason(p, owner, { staleMinutes, nowMs, pidAlive }) {
   return null;
 }
 
-/** Tạo khoá bằng mkdir nguyên tử. Trả {acquired:true, tookOver?} hoặc {acquired:false, holder}. */
-export function acquireLock(name, cfg, { staleMinutes = DEFAULT_STALE_MINUTES, now = Date.now, pidAlive = defaultPidAlive, pid = process.pid, log = (m) => console.error(m) } = {}) {
+const TAKEOVER_MUTEX_MS = 30000; // mutex tiếp quản sống tối đa 30 giây
+
+const sameOwner = (a, b) => (a === null && b === null) || (a && b && a.pid === b.pid && a.startedAt === b.startedAt && a.nonce === b.nonce);
+
+function makeOwner(pid, nowMs) {
+  const t = new Date(nowMs).toISOString();
+  return { pid, startedAt: t, heartbeatAt: t, host: hostname(), nonce: randomBytes(8).toString("hex") };
+}
+
+/** Tạo khoá mới (mkdir nguyên tử + owner.json); EEXIST → null. Ghi xong đọc lại để chắc là của mình. */
+function createLock(p, owner) {
+  try { mkdirSync(p.dir); } catch (e) { if (e.code === "EEXIST") return null; throw e; }
+  try {
+    writeOwner(p.owner, owner);
+    return sameOwner(readOwner(p.owner), owner) ? owner : null;
+  } catch (e) {
+    rmSync(p.dir, { recursive: true, force: true });
+    throw e;
+  }
+}
+
+/**
+ * Tạo khoá bằng mkdir nguyên tử. Trả {acquired:true, tookOver?} hoặc {acquired:false, holder}.
+ * Tiếp quản khoá cũ đi qua mutex `<tên>.takeover` (mkdir nguyên tử): trong mutex đọc lại owner.json và chỉ xoá khi
+ * vẫn đúng chủ cũ đó (pid + startedAt + nonce); tạo khoá mới xong đọc lại để xác nhận là của mình.
+ * `hooks.afterStaleCheck` chỉ dùng cho test (chạy giữa lúc kiểm cũ và lúc tiếp quản).
+ */
+export function acquireLock(name, cfg, { staleMinutes = DEFAULT_STALE_MINUTES, now = Date.now, pidAlive = defaultPidAlive, pid = process.pid, log = (m) => console.error(m), hooks = {} } = {}) {
   const p = paths(name, cfg);
   ensureBase(p.base);
-  let tookOver = false;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      mkdirSync(p.dir);
-    } catch (e) {
+  const mine = makeOwner(pid, now());
+  const fresh = createLock(p, mine);
+  if (fresh) return { acquired: true };
+
+  const owner = readOwner(p.owner);
+  const why = existsSync(p.dir) ? staleReason(p, owner, { staleMinutes, nowMs: now(), pidAlive }) : "thư mục khoá biến mất";
+  if (!why) return { acquired: false, holder: owner };
+  hooks.afterStaleCheck?.();
+
+  const mutex = `${p.dir}.takeover`;
+  let have = false;
+  for (let i = 0; i < 2 && !have; i++) {
+    try { mkdirSync(mutex); have = true; } catch (e) {
       if (e.code !== "EEXIST") throw e;
-      const owner = readOwner(p.owner);
-      const why = staleReason(p, owner, { staleMinutes, nowMs: now(), pidAlive });
-      if (!why) return { acquired: false, holder: owner };
-      // Dời đi bằng rename (nguyên tử) trước khi xoá, để hai bên cùng tiếp quản không giẫm nhau.
-      const trash = `${p.dir}.stale-${process.pid}-${Date.now()}`;
-      try { renameSync(p.dir, trash); } catch { continue; }
-      rmSync(trash, { recursive: true, force: true });
-      log(`Khoá "${name}" đã cũ (${why}); tiếp quản.`);
-      tookOver = true;
-      continue;
+      let age = 0;
+      try { age = Date.now() - statSync(mutex).mtimeMs; } catch { continue; }
+      if (age < TAKEOVER_MUTEX_MS) return { acquired: false, holder: readOwner(p.owner) ?? owner };
+      rmSync(mutex, { recursive: true, force: true });
     }
-    const t = new Date(now()).toISOString();
-    try {
-      writeOwner(p.owner, { pid, startedAt: t, heartbeatAt: t, host: hostname() });
-    } catch (e) {
-      rmSync(p.dir, { recursive: true, force: true });
-      throw e;
-    }
-    return tookOver ? { acquired: true, tookOver: true } : { acquired: true };
   }
-  return { acquired: false, holder: readOwner(p.owner) };
+  if (!have) return { acquired: false, holder: readOwner(p.owner) ?? owner };
+  try {
+    let tookOver = false;
+    if (existsSync(p.dir)) {
+      const again = readOwner(p.owner);
+      const stillWhy = staleReason(p, again, { staleMinutes, nowMs: now(), pidAlive });
+      if (!stillWhy || !sameOwner(again, owner)) return { acquired: false, holder: again };
+      const trash = `${p.dir}.stale-${process.pid}-${Date.now()}`;
+      renameSync(p.dir, trash);
+      rmSync(trash, { recursive: true, force: true });
+      log(`Khoá "${name}" đã cũ (${stillWhy}); tiếp quản.`);
+      tookOver = true;
+    }
+    if (!createLock(p, mine)) return { acquired: false, holder: readOwner(p.owner) };
+    return tookOver ? { acquired: true, tookOver: true } : { acquired: true };
+  } finally {
+    rmSync(mutex, { recursive: true, force: true });
+  }
 }
 
 /** Làm mới heartbeatAt, chỉ khi khoá do `pid` này giữ. */

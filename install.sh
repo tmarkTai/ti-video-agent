@@ -9,7 +9,7 @@ INSTALL=0
 for a in "$@"; do
   case "$a" in
     --install) INSTALL=1 ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) echo "Không hiểu tham số: $a" >&2; exit 2 ;;
   esac
 done
@@ -60,12 +60,17 @@ else
 fi
 
 # 1b. Thư viện Node của repo (playwright-core, dùng để điều khiển trình duyệt đăng TikTok)
-if [[ -d "$REPO/node_modules/playwright-core" ]]; then
+if [[ -f "$REPO/node_modules/playwright-core/package.json" ]]; then
   SUMMARY+=("Thư viện Node: có sẵn (node_modules/playwright-core)")
 elif (( INSTALL )); then
   command -v npm >/dev/null 2>&1 || { echo "Thiếu npm (đi kèm node). Cài node rồi chạy lại." >&2; exit 1; }
-  (cd "$REPO" && npm ci)
-  SUMMARY+=("Thư viện Node: đã chạy npm ci")
+  if (cd "$REPO" && npm ci); then
+    SUMMARY+=("Thư viện Node: đã chạy npm ci")
+  else
+    echo "npm ci thất bại. Kiểm tra mạng rồi chạy lại: cd \"$REPO\" && npm ci" >&2
+    SUMMARY+=("Thư viện Node: npm ci THẤT BẠI (chạy lại: cd \"$REPO\" && npm ci)")
+    PROBLEMS=$((PROBLEMS + 1))
+  fi
 else
   echo "Thiếu: node_modules/playwright-core. Chạy: cd \"$REPO\" && npm ci   (hoặc chạy lại: bash \"$REPO/install.sh\" --install)"
   SUMMARY+=("Thư viện Node: THIẾU node_modules/playwright-core")

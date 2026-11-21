@@ -19,9 +19,21 @@ export function readToken(file) {
   return null;
 }
 
-function truncate(text) {
-  const chars = [...text];
-  return chars.length <= MAX_TEXT ? text : `${chars.slice(0, MAX_TEXT - 1).join("")}…`;
+/** Cắt `text` còn tối đa `max` đơn vị UTF-16 (kể cả dấu …), không cắt đôi cặp surrogate. */
+function truncate(text, max) {
+  if (text.length <= max) return text;
+  let end = Math.max(0, max - 1);
+  const c = text.charCodeAt(end - 1);
+  if (end > 0 && c >= 0xd800 && c <= 0xdbff) end--;
+  return `${text.slice(0, end)}…`;
+}
+
+/** Cắt text trước rồi mới nối đường dẫn, để đường dẫn không bao giờ bị cắt. */
+function compose(text, link) {
+  if (!link) return truncate(text, MAX_TEXT);
+  const tail = `\n${link}`;
+  if (tail.length >= MAX_TEXT) return truncate(tail.slice(1), MAX_TEXT);
+  return truncate(text, MAX_TEXT - tail.length) + tail;
 }
 
 const isPlaceholder = (v) => v === undefined || v === null || String(v).trim() === "" || String(v).includes("PLACEHOLDER");
@@ -41,7 +53,7 @@ export async function notify({ text, link } = {}, cfg = {}, { fetchImpl = global
     if (dryRun) return { sent: false, reason: "dry_run", dryRun: true };
     const body = JSON.stringify({
       chat_id: tg.chatId,
-      text: truncate(link ? `${text}\n${link}` : text),
+      text: compose(text, link),
       disable_web_page_preview: true,
     });
     const url = `${API}/bot${token}/sendMessage`;
