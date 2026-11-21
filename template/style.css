@@ -1,14 +1,16 @@
 /* ==========================================================================
    Phong cách chung cho mọi clip của kênh.
-   Chỉ 1 phông (Be Vietnam Pro, đủ dấu tiếng Việt — khai báo @font-face trong index.html) và 3 màu.
+   Chỉ 1 phông (Be Vietnam Pro, đủ dấu tiếng Việt — khai báo @font-face trong index.html) và 3 màu (+ màu chữ tiêu đề).
    ========================================================================== */
 
 
 :root {
-  /* 3 màu của kênh */
-  --vang: #ffd23f; /* Vàng: tiêu đề, từ khoá, con số */
-  --muc: #15171c; /* Mực: viền chữ, nền thẻ, khối che */
-  --kem: #fff8ea; /* Kem: chữ thường, viền người que */
+  /* Màu của kênh — MẶC ĐỊNH. Đổi màu cho kênh bằng data/kenh.json (mau_nhan, mau_chu, mau_nen,
+     mau_tieu_de) rồi chạy tools/nap-cat.mjs: công cụ ghi khối <style id="mau-kenh"> đè lên các biến này. */
+  --mau-nhan: #ffd23f; /* nhấn: từ khoá, con số, nền cụm nhấn tiêu đề, viền khối che, dải nhấn */
+  --mau-chu: #fff8ea; /* chữ chính: phụ đề, chữ thường, quầng sáng người que */
+  --mau-nen: #15171c; /* nền: thẻ, khối che, thẻ kết, viền chữ, nét người que */
+  --mau-tieu-de: var(--mau-nhan); /* chữ tiêu đề mở clip (mặc định = màu nhấn) */
 
   --font: "Be Vietnam Pro", sans-serif;
 

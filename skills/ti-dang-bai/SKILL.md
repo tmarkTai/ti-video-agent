@@ -70,16 +70,19 @@ Một lần gọi thật cho mỗi clip, **không bao giờ thử lại trong c�
 node "$REPO/scripts/tiktok-upload.mjs" --file "$F" --caption-file "$CAP" --schedule "2026-12-02T19:30:00+07:00" --account "<kenh_tiktok>"
 ```
 
-In một dòng JSON: thành công `{ok, dryRun, scheduledAt (giờ UTC), reference, screenshot}` (ảnh ở `<workDir>/_tiktok_shots/`), lỗi `{ok:false, exitCode, error, debugDir}` (ảnh và HTML ở `<workDir>/_tiktok_debug/`). Script không ghi `posted.json`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Theo mã thoát:
+In một dòng JSON. Thành công: `{ok:true, dryRun, scheduledAt (UTC), scheduledLocal, timeZone, reference, screenshot}`; ảnh ở `<workDir>/_tiktok_shots/`. Thất bại: `{ok:false, exitCode, maybeScheduled, message, debugDir, screenshot}`; ảnh và HTML ở `<workDir>/_tiktok_debug/`. Script không ghi `posted.json`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Theo mã thoát:
 
 | Mã | Nghĩa | `next` | Việc |
 |---|---|---|---|
-| 0 | Đã hẹn giờ | `Đã hẹn giờ TikTok` | Ghi `posted.json` (mục 5) |
+| 0 | Đã hẹn giờ | `Đã hẹn giờ TikTok` | Ghi `posted.json` (mục 5). `timeZone` phải là `Asia/Ho_Chi_Minh` và `scheduledLocal` khớp Sheet; khác thì ghi `needs_owner` |
+| 1 | Đối số, file hoặc caption không hợp lệ (caption > 2200 ký tự, file không phải video) | `Sẵn sàng` | Sửa đầu vào (đường dẫn, `caption.txt`); quá dài thì `needs_owner` xin Biên kịch rút caption. Không chạy lại trong lần này |
 | 2 | Cần đăng nhập | `Sẵn sàng` | `needs_owner`: "Anh chạy `node scripts/tiktok-login.mjs` trong thư mục repo, đăng nhập TikTok, đóng cửa sổ" |
 | 3 | Sai tài khoản | `Sẵn sàng` | `needs_owner`: tài khoản đang đăng nhập khác `kenh_tiktok`; anh đăng nhập lại bằng `tiktok-login.mjs` hoặc sửa `kenh_tiktok` |
-| 4 | Không nhận ra giao diện | `Lỗi` | Cần chỉnh `scripts/lib/tiktok-page.mjs` theo trang thật (người bảo trì repo), kèm `debugDir`. `error` nói "Đã bấm xác nhận…": bài **có thể đã hẹn giờ**; `needs_owner` "anh kiểm tay trên TikTok Studio", tuyệt đối không chạy lại |
-| 5 | Giờ hẹn ngoài khoảng cho phép | `Sẵn sàng` | Giờ còn xa: không báo, lần chạy sau thử lại. Giờ đã qua hoặc quá gần: `needs_owner` "cần ngày đăng mới" |
-| 1, khác | Sai đối số hoặc lỗi khác, không rõ đã hẹn chưa | `Lỗi` | `needs_owner`: "anh xem TikTok Studio: nếu đã có bài hẹn giờ của clip này thì xoá bài đó, rồi ghi `Duyệt` ở `Anh quyết` để đăng lại" |
+| 4 | Không nhận ra giao diện (chưa bấm xác nhận, chưa đăng gì) | `Lỗi` | Cần chỉnh `scripts/lib/tiktok-page.mjs` theo trang thật (người bảo trì repo), kèm `debugDir` |
+| 5 | Giờ hẹn sai hoặc ngoài khoảng (kiểm trước khi mở trình duyệt) | `Sẵn sàng` | Tính lại giờ theo mục 2 (`+07:00`, giây `00`). Giờ còn xa: không báo, lần chạy sau thử. Giờ đã qua hoặc quá gần: `needs_owner` "cần ngày đăng mới" |
+| 6 | **Đã bấm xác nhận nhưng không chắc kết quả** (`maybeScheduled: true`) | `Chờ anh`, `flags: [8]` | Bài có thể đã hẹn giờ. **Không bao giờ chạy lại.** `needs_owner`: "anh kiểm tay trên TikTok Studio: đã có bài hẹn giờ thì ghi `Sửa` kèm giờ hẹn thấy được; chưa có thì ghi `Duyệt` để đăng lại", kèm `screenshot` |
+
+Ghi chú của anh báo bài đã hẹn tay lúc X (sau mã 6): không chạy script; ghi `posted.json` với giờ X (`+07:00`), `next` = `Đã hẹn giờ TikTok`.
 
 `clip.json.voice === "ai"`: script không bật nhãn nội dung AI; ghi vào `needs_owner` "anh bật nhãn AI cho bài trong app TikTok".
 
@@ -107,13 +110,13 @@ Công cụ qua meta-tool Composio: `COMPOSIO_SEARCH_TOOLS` (toolkit `facebook`) 
 node -e 'const fs=require("fs"),[f,k,v]=process.argv.slice(1);const o=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};if(o[k])throw new Error("posted.json đã có "+k);o[k]=JSON.parse(v);if(k==="facebook")o.postedAt=o.facebook.scheduledAt;fs.writeFileSync(f,JSON.stringify(o,null,2))' "$P/posted.json" tiktok '{"scheduledAt":"2026-12-02T19:30:00+07:00","url":""}'
 ```
 
-TikTok: `scheduledAt` = giờ đã truyền vào `--schedule` (cùng thời điểm với `scheduledAt` UTC script in ra; lệch thì ghi `log`); `reference` ghi vào `log`. Facebook: khoá `facebook`, giá trị `{"scheduledAt":"…+07:00","id":"<video_id>","url":"https://www.facebook.com/reel/<video_id>"}`. Lệnh tự ghi `postedAt` = giờ lên sóng Facebook.
+TikTok: `scheduledAt` = `scheduledLocal` đổi sang dạng ISO `+07:00` (giờ script đọc lại từ trang); `reference` ghi vào `log`. Facebook: khoá `facebook`, giá trị `{"scheduledAt":"…+07:00","id":"<video_id>","url":"https://www.facebook.com/reel/<video_id>"}`. Lệnh tự ghi `postedAt` = giờ lên sóng Facebook.
 
 ## 6. Trả cho Điều phối
 
 ```json
 {"role":"dang-bai","code":"2612-01","ok":true,"next":"Đã hẹn giờ TikTok","flags":[],
- "outputs":{"Hẹn TikTok":"2026-12-02 19:30","Link TikTok":""},
+ "outputs":{"Hẹn TikTok":"<scheduledLocal>","Link TikTok":""},
  "needs_owner":null,"log":"tiktok-upload mã 0, reference …"}
 ```
 
@@ -134,7 +137,7 @@ Chạy một lần khi chủ kênh đang ở trong cuộc trò chuyện. `tu_dan
 | Ý nghĩ | Thực tế |
 |---|---|
 | "Vừa kiểm lúc đầu lần chạy rồi" | Sheet có thể đổi. Đọc lại ngay trước khi tải |
-| "Mã 1, chạy lại script cho nhanh" | Có thể đã hẹn giờ. Không thử lại trong lần này; để chủ kênh xem |
+| "Mã 6, chạy lại script cho chắc" | Có thể đã hẹn giờ. Không bao giờ chạy lại; chủ kênh kiểm tay |
 | "Chỉ còn bước đăng nhập, gõ hộ cho xong" | Không bao giờ nhập mật khẩu. Chủ kênh tự chạy `tiktok-login.mjs` |
 | "Mã băm khác một chút, chắc vẫn là file đó" | File đã đổi sau khi duyệt. Dừng |
 | "Giờ đó không được, chọn giờ gần nhất" | Không tự đổi giờ. Dừng, báo |

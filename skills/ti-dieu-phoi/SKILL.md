@@ -75,7 +75,7 @@ Sheet: công cụ Google Sheets của phiên (ToolSearch `sheets get_values`), m
 node "REPO/scripts/ingest.mjs"
 ```
 
-In JSON các clip mới; dòng `bỏ qua …`/`LỖI …` ra stderr; mã thoát 1 nếu có lỗi (clip khác vẫn được nhập). File đang đồng bộ được thử lại lần sau.
+Stdout là mảng JSON các clip **mới** nhập; mọi dòng khác (file được chuyển thư mục, `bỏ qua …`, `LỖI …`) chỉ ra stderr; mã thoát 1 nếu có lỗi (clip khác vẫn được nhập). File đang đồng bộ được thử lại lần sau.
 
 ### 2. Tách giọng, chép lời
 
@@ -113,7 +113,7 @@ Lúc một dòng vừa vào `Chờ anh`/`Lỗi`, ghi cặp ô hiện có vào `N
 | `Đã hẹn giờ TikTok` | `ti-dang-bai` `schedule_facebook` |
 | `Đã hẹn giờ Facebook` | Đã qua `Hẹn Facebook` → `Đã đăng` |
 | `Đã đăng` | `node "REPO/scripts/cleanup.mjs" --posted <mã> --days 14` (tự từ chối khi chưa đủ 14 ngày sau `postedAt`) |
-| `Lỗi` | `Lý do` là lỗi tạm (mạng, file đang đồng bộ, hết thời gian) và `Nhật ký` chưa có lần thử lại hôm nay → về `Trạng thái trước`, xử lý như dòng thường. Lỗi khác chờ anh |
+| `Lỗi` | `Lý do` là lỗi tạm (mạng, file đang đồng bộ, hết thời gian) và `Nhật ký` chưa có lần thử lại hôm nay → về `Trạng thái trước`, xử lý như dòng thường. Lỗi khác, và mọi dòng có cờ 8 từ TikTok mã 6, chờ anh |
 
 **Phân cảnh.** Thư mục inbox không nằm trong `scenes[].inbox` của bất kỳ `<workDir>/*/clip.json` nào là clip thô chưa gán. Có ít nhất một thì giao **một** agent `ti-phan-canh` việc `collect_footage` cho cả lượt, kèm danh sách thư mục đó và các dòng `Đã duyệt` của tháng đã khoá. Phần tử trả về có `outputs.luong_2` → giao `ti-bien-kich` việc `luong_2` kèm phần tử đó.
 
@@ -147,6 +147,7 @@ Với từng khối:
    node --input-type=module -e "import {canTransition} from 'REPO/scripts/lib/state.mjs'; const [f,t,p]=process.argv.slice(1); console.log(canTransition(f,t,p||undefined))" "<từ>" "<sang>" "<Trạng thái trước>"
    ```
    Mã chưa có dòng `Tiến độ` (luồng 2, kế hoạch mới): nối dòng mới thẳng ở `next`, không cần kiểm.
+   Đăng bài báo TikTok mã 6 (đã bấm xác nhận, không chắc kết quả) đề xuất `Chờ anh` với cờ 8, nhưng máy trạng thái không cho `Sẵn sàng → Chờ anh`: ghi `Lỗi` (`Trạng thái trước` = `Sẵn sàng`), `Cờ` = 8, `Lý do` = `needs_owner`. **Không bao giờ giao lại Đăng bài cho dòng đó** tới khi anh trả lời: `Duyệt` → về `Sẵn sàng`, đăng lại; `Sửa` kèm giờ đã thấy trên TikTok → về `Sẵn sàng`, giao `ti-dang-bai` kèm ghi chú (chỉ ghi `posted.json`, không tải).
 3. Ghi `Trạng thái`, `Cờ` (số cách dấu phẩy), `Lý do` = `needs_owner` (hoặc `log` khi lỗi), mỗi khoá của `outputs` trùng tên cột `Tiến độ` vào cột đó, `Cập nhật lúc` (ISO, giờ máy).
 4. Nối `Nhật ký`: `Thời điểm` | `Vai` (= `role`) | `Mã` | `Việc` | `Kết quả` (`ok`, `lỗi`, `chờ anh`) | `Ghi chú` (= `log`, chuyển A → B).
 

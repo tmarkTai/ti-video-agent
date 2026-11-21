@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyBlocks, buildBlocks, episodeLabel, validateCut } from "./nap-cat.mjs";
+import { applyBlocks, buildBlocks, contrast, DEFAULT_COLORS, episodeLabel, validateCut } from "./nap-cat.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKELETON = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -137,4 +137,49 @@ test("biến phụ đề được truyền xuống", () => {
   const c = base();
   c.captions = { day_phu_de: 900, co_chu: 64 };
   assert.match(build(c), /id="captions"[\s\S]*?data-variable-values='\{"day_phu_de":900,"co_chu":64\}'/);
+});
+
+test("màu kênh: sai định dạng thì báo lỗi, đúng thì qua", () => {
+  for (const bad of ["#E8772", "E87722", "#GG7722", "cam", 123, "#E87722FF"]) {
+    const errs = validateCut(base(), { ...KENH, mau_nhan: bad }).errors;
+    assert.ok(errs.some((m) => /mau_nhan phải là mã màu dạng #RRGGBB/.test(m)), `${bad} → ${JSON.stringify(errs)}`);
+  }
+  const good = { ...KENH, mau_chu: "#FFFFFF", mau_nen: "#15171C", mau_nhan: "#E87722", mau_tieu_de: "#ffffff" };
+  const r = validateCut(base(), good);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings.filter((w) => /tương phản/.test(w)), []);
+});
+
+test("màu kênh: cảnh báo (không chặn) khi tương phản dưới 4.5:1", () => {
+  const r = validateCut(base(), { ...KENH, mau_chu: "#BBBBBB", mau_nen: "#AAAAAA" });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /mau_chu .* dưới 4.5:1/.test(w)));
+  assert.ok(r.warnings.some((w) => /mau_nhan .* dưới 4.5:1/.test(w)));
+  assert.ok(Math.abs(contrast("#000000", "#FFFFFF") - 21) < 1e-9);
+});
+
+test("không có khoá màu → đầu ra giữ nguyên bảng màu mặc định", () => {
+  const plain = build(base());
+  assert.ok(!/mau-kenh/.test(plain));
+  assert.match(plain, /<!-- CAT:BAT-DAU mau -->\n\s*<!-- CAT:KET-THUC mau -->/);
+  // mặc định trong style.css đúng bằng bảng màu hiện tại
+  const css = readFileSync(join(ROOT, "style.css"), "utf8");
+  const val = (v) => css.match(new RegExp(`${v}:\\s*([^;]+);`))[1].trim().toUpperCase();
+  assert.equal(val("--mau-nhan"), DEFAULT_COLORS.mau_nhan);
+  assert.equal(val("--mau-chu"), DEFAULT_COLORS.mau_chu);
+  assert.equal(val("--mau-nen"), DEFAULT_COLORS.mau_nen);
+  assert.equal(val("--mau-tieu-de"), "VAR(--MAU-NHAN)");
+  // có khoá màu → chỉ khối "mau" thay đổi
+  const withColors = applyBlocks(SKELETON, buildBlocks(base(), { ...KENH, mau_nhan: "#e87722", mau_tieu_de: "#FFFFFF" }));
+  assert.match(withColors, /--mau-nhan: #E87722;\s*--mau-tieu-de: #FFFFFF;/);
+  assert.ok(!/--mau-chu:/.test(withColors));
+  const strip = (h) => h.replace(/<!-- CAT:BAT-DAU mau -->[\s\S]*?<!-- CAT:KET-THUC mau -->/, "");
+  assert.equal(strip(withColors), strip(plain));
+});
+
+test("không còn mã màu cứng cho các vai trò trong composition", () => {
+  for (const f of ["captions", "title", "stat-card", "cover", "endcard", "stickman"]) {
+    const html = readFileSync(join(ROOT, "compositions", f + ".html"), "utf8");
+    assert.ok(!/#(FFD23F|FFF8EA|15171C)\b/i.test(html), f);
+  }
 });

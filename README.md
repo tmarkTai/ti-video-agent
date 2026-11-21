@@ -21,8 +21,21 @@ Bạn chỉ làm ba việc: duyệt kế hoạch tháng, quay và thả clip và
    bash install.sh
    ```
    Nếu nó báo thiếu công cụ, chạy đúng dòng `brew install …` nó in ra (hoặc `bash install.sh --install` để nó tự cài và tải model chép lời khoảng 1,6 GB). Chạy lại tới khi thấy "Xong".
-2. Mở Claude Code, gõ: `chạy ti-setup`. Agent sẽ hỏi bạn từng câu một: tên kênh, thư mục, giờ đăng, từ cấm; tạo Google Sheet; kết nối Facebook, TikTok (bạn tự đăng nhập trong cửa sổ `node scripts/tiktok-login.mjs` mở ra), Telegram; phỏng vấn để lập hồ sơ nhân vật; làm bảng phong cách cho bạn duyệt.
+2. Mở Claude Code, gõ: `chạy ti-setup`. Agent sẽ hỏi bạn từng câu một: tên kênh, thư mục, giờ đăng, từ cấm; tạo Google Sheet; kết nối Facebook, TikTok (bạn tự đăng nhập trong cửa sổ `node scripts/tiktok-login.mjs` mở ra), Telegram; phỏng vấn để lập hồ sơ nhân vật; hỏi tên kênh, lời kêu gọi và màu để ghi `kenh.json`; cho bạn xem thử khuôn dựng và duyệt bảng phong cách.
 3. Thả một clip thử vào `Video thô` và để agent chạy thử trọn quy trình tới bản nháp.
+
+TikTok được đăng bằng một cửa sổ Chrome riêng (hồ sơ `~/VideoAgent/browser-profile`), không dùng Chrome hằng ngày của bạn. Bạn đăng nhập một lần: trong thư mục bộ cài chạy `node scripts/tiktok-login.mjs`, đăng nhập, đóng cửa sổ. Agent không bao giờ gõ mật khẩu.
+
+## Xem thử khuôn dựng
+
+Khuôn ở `template/` chạy được ngay với media giả (cần Node và ffmpeg):
+
+```bash
+cd template && node tools/tao-media-mau.mjs && node tools/nap-cat.mjs && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx hyperframes lint
+npx hyperframes preview
+```
+
+Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`mau_nhan`, `mau_chu`, `mau_nen`) của bạn nằm ở `<docsDir>/kenh.json`; mỗi clip được chép đè file này vào `data/kenh.json`. Muốn đổi sâu hơn (phông, dáng người que) thì chép khuôn sang `<docsDir>/template/` và sửa bản chép. Chi tiết các nút chỉnh: `template/README.md`.
 
 ## Ba giai đoạn và mẫu duyệt
 
@@ -65,7 +78,7 @@ Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác v�
 | Clip bạn thả vào | `<thư mục media>/Video thô/` trên Google Drive |
 | Clip mẫu để học phong cách | `<thư mục media>/Video mẫu/` |
 | Clip cuối, caption, ảnh bìa | `<thư mục media>/Xuất ra/<ngày>_<mã>_<tên>/` |
-| Hồ sơ nhân vật, bảng phong cách, nhạc nền (`nhac/`), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
+| Hồ sơ nhân vật, bảng phong cách, nhận diện kênh (`kenh.json`), nhạc nền (`nhac/`), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
 | Kế hoạch, tiến độ, nhật ký | Google Sheet "Kế hoạch video" |
 | Cấu hình máy | `~/VideoAgent/config.json` (không nằm trong bộ cài) |
 | File làm việc tạm | `~/VideoAgent/work/` (ngoài Drive; tự dọn sau khi đăng 14 ngày) |

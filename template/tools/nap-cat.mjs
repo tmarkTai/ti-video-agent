@@ -19,6 +19,21 @@ export const SIDES = ["left", "right", "center"];
 export const COVER_KINDS = ["hinh", "dau"];
 export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, voice: 10, music: 11 };
 const EPS = 1e-3;
+// Màu kênh: khoá trong kenh.json → biến CSS (mặc định = bảng màu trong style.css)
+export const COLOR_KEYS = { mau_nhan: "--mau-nhan", mau_chu: "--mau-chu", mau_nen: "--mau-nen", mau_tieu_de: "--mau-tieu-de" };
+export const DEFAULT_COLORS = { mau_nhan: "#FFD23F", mau_chu: "#FFF8EA", mau_nen: "#15171C" };
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+
+/** Độ tương phản WCAG giữa hai màu #RRGGBB. */
+export function contrast(a, b) {
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const l = c.map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
 
 const num = (n) => String(Math.round(Number(n) * 1000) / 1000);
 const isNum = (n) => typeof n === "number" && Number.isFinite(n);
@@ -142,7 +157,36 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   }
   if (cut.tap != null && !(isNum(cut.tap) || typeof cut.tap === "string")) err("tap phải là số hoặc chữ.");
   if (kenh && typeof kenh !== "object") err("kenh.json phải là một object JSON.");
+  else if (kenh) {
+    let colorsOk = true;
+    for (const k of Object.keys(COLOR_KEYS)) {
+      if (kenh[k] == null) continue;
+      if (typeof kenh[k] !== "string" || !HEX_RE.test(kenh[k])) {
+        err(`kenh.json: ${k} phải là mã màu dạng #RRGGBB (vd. "#E87722"), đang là ${JSON.stringify(kenh[k])}.`);
+        colorsOk = false;
+      }
+    }
+    if (colorsOk) {
+      const c = { ...DEFAULT_COLORS, ...pickColors(kenh) };
+      c.mau_tieu_de = c.mau_tieu_de || c.mau_nhan;
+      const pairs = [
+        ["mau_chu", "mau_nen", "chữ chính trên nền"],
+        ["mau_nhan", "mau_nen", "màu nhấn trên nền"],
+        ["mau_tieu_de", "mau_nen", "chữ tiêu đề trên viền nền"],
+      ];
+      for (const [a, b, what] of pairs) {
+        const r = contrast(c[a], c[b]);
+        if (r < 4.5) warnings.push(`kenh.json: độ tương phản ${what} (${a} ${c[a]} / ${b} ${c[b]}) chỉ ${r.toFixed(2)}:1, dưới 4.5:1 — chữ có thể khó đọc.`);
+      }
+    }
+  }
   return { errors, warnings };
+}
+
+function pickColors(kenh) {
+  const out = {};
+  for (const k of Object.keys(COLOR_KEYS)) if (kenh && kenh[k] != null) out[k] = String(kenh[k]).toUpperCase();
+  return out;
 }
 
 function host({ id, cls, src, start, end, track, kind, vars }) {
@@ -180,6 +224,14 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
   const exists = opt.exists || (() => true);
   const D = cut.duration;
   const out = {};
+
+  // màu kênh: chỉ ghi các khoá có trong kenh.json; không có khoá nào → khối rỗng (giữ nguyên mặc định)
+  const colors = pickColors(kenh);
+  out["mau"] = Object.keys(colors).length
+    ? `    <style id="mau-kenh">\n      :root {\n${Object.entries(colors)
+        .map(([k, v]) => `        ${COLOR_KEYS[k]}: ${v};`)
+        .join("\n")}\n      }\n    </style>`
+    : "";
 
   out["canh-quay"] = cut.video
     .map((v, i) =>

@@ -32,8 +32,8 @@
           box-sizing: border-box;
           /* Khối vuông góc, đặc 100%: không bo góc (bo góc sẽ để lộ 4 góc vùng che).
              Viền vàng vẽ bằng outline nên nằm NGOÀI vùng che, không ăn vào khối. */
-          background: var(--muc);
-          outline: 6px solid var(--vang);
+          background: var(--mau-nen);
+          outline: 6px solid var(--mau-nhan);
           border-radius: 0;
           opacity: 1;
           display: flex;
@@ -49,7 +49,7 @@
           height: 132px;
         }
         .cv-label {
-          color: var(--kem);
+          color: var(--mau-chu);
           font-weight: 800;
           font-size: 38px;
           line-height: 1.3;
@@ -71,18 +71,18 @@
       <div id="root" data-composition-id="cover" data-width="1080" data-height="1920">
         <div class="cv-block">
           <svg class="cv-icon" viewBox="112 12 176 196" aria-hidden="true">
-            <circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#FFD23F" stroke-width="10" />
-            <circle cx="172" cy="128" r="20" fill="none" stroke="#15171C" stroke-width="7" />
-            <circle cx="228" cy="128" r="20" fill="none" stroke="#15171C" stroke-width="7" />
-            <path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" />
-            <path d="M184 172 Q200 166 216 172" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" />
-            <path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#FFD23F" stroke-width="10" stroke-linecap="round" />
+            <circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nhan)" stroke-width="10" />
+            <circle cx="172" cy="128" r="20" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" />
+            <circle cx="228" cy="128" r="20" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" />
+            <path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" />
+            <path d="M184 172 Q200 166 216 172" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" />
+            <path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nhan)" stroke-width="10" stroke-linecap="round" />
           </svg>
           <div class="cv-label"></div>
         </div>
         <div class="cv-headwrap">
         <!-- NGUOI-QUE:BAT-DAU -->
-        <svg class="cv-head" viewBox="112 12 176 196" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt"><path d="M196 64 C186 26 226 12 238 38" fill="none" stroke="#15171C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" fill="#FFF8EA" stroke="#15171C" stroke-width="12"/><circle cx="172" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><circle cx="228" cy="128" r="20" fill="#FFF8EA" stroke="#15171C" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" stroke="#15171C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" fill="#15171C"/><circle cx="226" cy="130" r="5.5" fill="#15171C"/><path d="M182 170 Q200 184 218 170" fill="none" stroke="#15171C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="cv-head" viewBox="112 12 176 196" preserveAspectRatio="xMidYMid meet" aria-label="Người que — che mặt"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/><path d="M182 170 Q200 184 218 170" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <!-- NGUOI-QUE:KET-THUC -->
         </div>
       </div>

@@ -99,7 +99,7 @@ ls "<P>/_kiemduyet/khung" | wc -l; ls "<P>/_kiemduyet/to" | wc -l
 | 7 | Chữ `lowConfidence` của lời bản cuối ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
 | 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; nhạc át lời | Bất kỳ nghi ngờ nào |
 
-**Rủi ro đã biết.** Với mỗi phần tử `risks` trong `scenes` của `clip.json`: tìm nội dung đó trong các khung (thời gian trong `risks` là giây của clip thô, không phải của bản cuối; nhận ra bằng mắt). Chỉ đạt khi nội dung **không còn trong bản cuối**, hoặc **bị khối đặc che kín ở mọi khung nó xuất hiện**: kể cả khung đầu và cuối (Bước 4, 10 khung/giây), kể cả khi nó trôi ra mép khối. Khối che phải là `kieu` `khoi` hoặc `dau`; thấy `opacity`, `blur`, `filter: blur` trên khối che, hay nhìn xuyên được → không đạt.
+**Rủi ro đã biết.** Với mỗi phần tử `risks` trong `scenes` của `clip.json`: tìm nội dung đó trong các khung (thời gian trong `risks` là giây của clip thô, không phải của bản cuối; nhận ra bằng mắt). Chỉ đạt khi nội dung **không còn trong bản cuối**, hoặc **bị khối đặc che kín ở mọi khung nó xuất hiện**: kể cả khung đầu và cuối (Bước 4, 10 khung/giây), kể cả khi nó trôi ra mép khối. Khối che của khuôn là hộp góc vuông, đục hoàn toàn (`kieu` `hinh` hoặc `dau`), sinh từ `cat.json.covers` (các khối `che-N` trong `index.html`; lệnh Bước 4 đọc chính `index.html` nên thấy cả sửa đổi trong Studio). Với từng rủi ro, đối chiếu khối che phủ **suốt khoảng thời gian** của nó trên bản cuối, kiểm cả hai đầu ở 10 khung/giây. Thấy góc bo, `opacity`, `blur`, nhìn xuyên được, hay một giây hở → không đạt.
 
 **Rủi ro Phân cảnh bỏ sót.** Mọi thứ ở bảng trên em thấy mà không có trong `risks` được xử lý y như vậy.
 

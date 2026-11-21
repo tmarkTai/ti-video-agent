@@ -41,17 +41,17 @@ Hỏi lần lượt, mỗi câu một tin:
 
 1. Tên tài khoản TikTok (không có `@`, ví dụ `tenkenh`).
 2. Tên fanpage Facebook (để chọn trang ở bước 4).
-3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Google Drive của họ. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `nhac/`, và tuỳ chọn `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
+3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Google Drive của họ. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `kenh.json`, `nhac/`, và tuỳ chọn `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
 4. Thư mục media trên Drive (`driveMedia`): nơi chứa `Video thô`, `Video mẫu`, `Xuất ra`.
 5. Giai đoạn hiện tại: `an_danh` (chưa lộ mặt) hay `lo_dien`.
 6. Giờ đăng (`HH:MM`, mặc định `19:30`) và các ngày đăng trong tuần (mặc định thứ Hai–Sáu = `[1,2,3,4,5]`).
 7. Từ cấm (`bannedTerms`): tên công ty, sản phẩm, thương hiệu không được nhắc. Giải thích: số tiền, "cam kết", "chắc chắn", "lương" đã bị chặn sẵn. **Không được để trống**: danh sách trống thì Kiểm duyệt gắn cờ 8 cho mọi clip và không clip nào tự đăng. Chủ kênh nói "không có" thì hỏi lại tên nơi làm, sản phẩm, đối tác.
-8. Từ vựng hay gặp để chép lời chính xác hơn (`vocabulary`): tên riêng, thuật ngữ nghề, cách gọi bản thân.
+8. Từ vựng hay gặp để chép lời chính xác hơn (`vocabulary`, mặc định rỗng): tên riêng, thuật ngữ nghề, cách gọi bản thân. Có từ vựng thì mỗi clip được chép hai lần (chậm hơn); không có thì để `""`.
 
 Ghi các khoá vào file (giữ khoá khác nguyên), ví dụ:
 
 ```bash
-node -e 'const f=process.env.HOME+"/VideoAgent/config.json",fs=require("fs");const c=JSON.parse(fs.readFileSync(f,"utf8"));Object.assign(c,JSON.parse(process.argv[1]));fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' '{"docsDir":"~/…","driveMedia":"~/…","phase":"an_danh","postTime":"19:30","postDays":[1,2,3,4,5],"bannedTerms":["…"],"vocabulary":"…"}'
+node -e 'const f=process.env.HOME+"/VideoAgent/config.json",fs=require("fs");const c=JSON.parse(fs.readFileSync(f,"utf8"));Object.assign(c,JSON.parse(process.argv[1]));fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' '{"docsDir":"~/…","driveMedia":"~/…","phase":"an_danh","postTime":"19:30","postDays":[1,2,3,4,5],"bannedTerms":["…"],"vocabulary":"…","profileDir":"~/VideoAgent/browser-profile"}'
 mkdir -p "<driveMedia>/Video thô" "<driveMedia>/Video mẫu" "<driveMedia>/Xuất ra" "<docsDir>"
 ```
 
@@ -153,13 +153,21 @@ Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-ken
 
 1. Hỏi 3–5 link clip mẫu họ thích (không bắt buộc). Có thì tải vào `<driveMedia>/Video mẫu/`: `yt-dlp -o "<driveMedia>/Video mẫu/%(title).80s.%(ext)s" "<link>"`.
 2. Nạp skill `hyperframes` và `hyperframes-creative`; rút điểm chung (phông, màu, phụ đề, nhịp cắt, đồ hoạ) thành phong cách riêng, không sao chép.
-3. Muốn màu, phông, người que, chữ thẻ kết riêng: chép khuôn sang tài liệu kênh rồi sửa bản chép, không sửa repo (Dựng dùng `<docsDir>/template/` khi có):
+3. **Nhận diện kênh `<docsDir>/kenh.json`.** Hỏi lần lượt, mỗi câu một tin, đưa giá trị mặc định của khuôn làm gợi ý: tên kênh (`ten_kenh`), tên nhân vật người que (`ten_nhan_vat`, có thể bỏ), nhãn tập (`nhan_tap`, ví dụ `Ngày {n}`), lời kêu gọi ở thẻ kết (`loi_keu_goi`, ví dụ `Theo dõi kênh`), dòng phụ thẻ kết (`dong_phu_endcard`, ≤ 6 chữ), và ba màu: nhấn `mau_nhan` (mặc định `#ffd23f`), chữ `mau_chu` (`#fff8ea`), nền `mau_nen` (`#15171c`). Ghi file:
    ```bash
-   rsync -a --exclude node_modules --exclude renders --exclude .hyperframes --exclude 'media/*' "REPO/template/" "<docsDir>/template/"
+   node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(JSON.parse(process.argv[2]), null, 2)+"\n")' "<docsDir>/kenh.json" '{"ten_kenh":"…","nhan_tap":"Ngày {n}","loi_keu_goi":"…","dong_phu_endcard":"…","ten_nhan_vat":"…","mau_nhan":"#ffd23f","mau_chu":"#fff8ea","mau_nen":"#15171c"}'
    ```
-4. Dựng một đoạn demo ngắn từ khuôn đó để họ xem. Lưu bảng phong cách vào `<docsDir>/bang-phong-cach.md` (kể cả chữ trên thẻ kết).
+4. **Xem thử khuôn** với nhận diện đó (chạy nhanh của khuôn, ngoài Drive):
+   ```bash
+   rm -rf "<workDir>/_setup/xem-khuon" && mkdir -p "<workDir>/_setup" && rsync -a --exclude node_modules --exclude renders --exclude .hyperframes --exclude 'media/*' "REPO/template/" "<workDir>/_setup/xem-khuon/"
+   cd "<workDir>/_setup/xem-khuon" && cp "<docsDir>/kenh.json" data/kenh.json && node tools/tao-media-mau.mjs && node tools/nap-cat.mjs && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx hyperframes lint
+   npx hyperframes preview --background
+   ```
+   `lint` phải 0 lỗi. Đưa chủ kênh URL Studio để xem; sửa `kenh.json` và chạy lại tới khi họ ưng.
+5. Muốn đổi phông, dáng người que hay bố cục: chép khuôn sang `<docsDir>/template/` rồi sửa bản chép, không sửa repo (Dựng dùng nó khi có).
+6. Lưu bảng phong cách vào `<docsDir>/bang-phong-cach.md` (nhịp cắt, cách dùng từ khoá, người que, cách đánh số tập).
 
-**Kiểm:** chủ kênh trả lời "duyệt" sau khi xem demo.
+**Kiểm:** `<docsDir>/kenh.json` đọc được bằng `node -e 'console.log(require(process.argv[1]).ten_kenh)' "<docsDir>/kenh.json"`, và chủ kênh trả lời "duyệt" sau khi xem.
 
 ## Bước 8b: Nhạc nền
 

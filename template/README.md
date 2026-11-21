@@ -2,9 +2,9 @@
 
 Khuôn dựng clip dọc **1080×1920, 30 khung/giây**, dài 15–90 giây, gồm:
 
-- tiêu đề vàng mở clip;
+- tiêu đề mở clip (mặc định chữ vàng);
 - cảnh quay (A-roll), có zoom nhấn (punch-in);
-- phụ đề theo nhóm 2–4 từ, tô vàng từ khoá;
+- phụ đề theo nhóm 2–4 từ, tô màu nhấn cho từ khoá;
 - thẻ số liệu;
 - nhân vật người que của kênh với 5 tư thế;
 - khối che vùng nhạy cảm;
@@ -129,7 +129,7 @@ node tools/nap-phu-de.mjs data/phu-de.json [--tu-khoa "học lại, 90 ngày"] [
 
 | Tuỳ chọn | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `--tu-khoa "a, b"` | — | thêm từ khoá tô vàng (cộng với `tu_khoa` trong file) |
+| `--tu-khoa "a, b"` | — | thêm từ khoá tô màu nhấn (cộng với `tu_khoa` trong file) |
 | `--toi-da N` | 4 | tối đa N từ một nhóm (≥ 1) |
 | `--ky-tu N` | 15 | tối đa N ký tự một nhóm, tính cả dấu cách (≥ 4) |
 
@@ -211,14 +211,14 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920. `kind` là `hinh` (khối mực viền vàng) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
+| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
 | `stickman[]` | không | `pose` là `dung_ke`, `chi_tay`, `vay`, `gai_dau` hoặc `gio_tay`. `side` là `left`, `right` hoặc `center`. `height` 200–900, không bắt buộc (mặc định 300) |
 
 **Thẻ và phụ đề**
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `title` | không | `text` không chứa `[` `]`. `highlight` là cụm trong `text` được tô nền vàng. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
+| `title` | không | `text` không chứa `[` `]`. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
 | `stat` | không | `value` là số; `source` **bắt buộc**. Không bắt buộc: `unit`, `label`, `prefix` (chữ trước số), `decimals` (0–2) |
 | `endcard` | không | Hiện từ `start` tới hết clip. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`) |
 | `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)) |
@@ -236,9 +236,42 @@ Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
 | --- | --- |
 | `ten_kenh` | thẻ kết, dòng nhỏ trên cùng |
 | `nhan_tap` | nhãn trên tiêu đề; `{n}` được thay bằng `tap` |
-| `loi_keu_goi` | thẻ kết, chữ lớn trên dải vàng |
-| `dong_phu_endcard` | thẻ kết, dòng dưới dải vàng (nên ≤ 6 chữ để kịp đọc) |
+| `loi_keu_goi` | thẻ kết, chữ lớn trên dải màu nhấn |
+| `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
+
+### Màu kênh (không bắt buộc)
+
+Thêm các khoá màu vào `data/kenh.json`, mỗi khoá là mã `#RRGGBB`, rồi chạy `node tools/nap-cat.mjs`.
+Thiếu khoá nào thì khoá đó giữ màu mặc định. Không có khoá nào thì clip giống hệt bảng màu gốc.
+
+| Khoá | Mặc định | Dùng cho |
+| --- | --- | --- |
+| `mau_nhan` | `#FFD23F` (vàng) | từ khoá trong phụ đề, con số thẻ số liệu, nền cụm nhấn của tiêu đề, viền khối che, dải nhấn (thẻ số liệu, thẻ kết, nút), nét nhấn của người que (sóng vẫy tay, dấu hỏi, tia mừng) |
+| `mau_chu` | `#FFF8EA` (kem) | chữ phụ đề, chữ thường trên thẻ, mặt và quầng sáng người que, nhãn nhỏ trên tiêu đề |
+| `mau_nen` | `#15171C` (mực) | nền thẻ, khối che, nền thẻ kết, viền chữ, nét người que, chữ trên dải nhấn |
+| `mau_tieu_de` | = `mau_nhan` | chữ tiêu đề mở clip, trừ cụm nhấn |
+
+Ví dụ chữ trắng, chỉ nhấn màu cam:
+
+```json
+{ "mau_chu": "#FFFFFF", "mau_nen": "#15171C", "mau_nhan": "#E87722", "mau_tieu_de": "#FFFFFF" }
+```
+
+**Cách hoạt động.**
+- Mặc định nằm trong `style.css`, dưới dạng biến `--mau-nhan`, `--mau-chu`, `--mau-nen`, `--mau-tieu-de`.
+- `nap-cat` ghi khối `<style id="mau-kenh">` (giữa dấu `CAT:… mau`) trong `index.html`, đè lên các biến đó.
+- Mọi thành phần chỉ dùng các biến này, nên không phải sửa composition.
+
+**Kiểm tra.**
+- Mã màu sai dạng: `nap-cat` thoát mã 2.
+- Độ tương phản dưới 4.5:1 thì `nap-cat` chỉ **cảnh báo**, vẫn ghi file. Các cặp được kiểm:
+  - `mau_chu` trên `mau_nen`;
+  - `mau_nhan` trên `mau_nen`;
+  - `mau_tieu_de` trên `mau_nen`.
+
+**File SVG độc lập.** Các file trong `assets/stickman/` (dùng cho Canva, thumbnail…) luôn mang màu
+mặc định. Hình người que trong clip thì đổi theo màu kênh.
 
 ## Biến của từng thành phần
 
@@ -291,7 +324,7 @@ Câu ~12 chữ cần giữ ≥ 4 giây.
 | `kieu` | `hinh` | `hinh`, `dau` | kiểu che |
 | `chu` | `Đã che` | — | chữ nhỏ trên khối |
 
-Khối che có góc vuông, **đục hoàn toàn** suốt thời gian hiện, không mờ dần. Viền vàng vẽ **bên
+Khối che có góc vuông, **đục hoàn toàn** suốt thời gian hiện, không mờ dần. Viền màu nhấn vẽ **bên
 ngoài** hình chữ nhật.
 
 **Thẻ kết** — `compositions/endcard.html`
@@ -318,7 +351,7 @@ Mở bằng `npx hyperframes preview`, rồi:
   2. Thêm một mục vào `covers` trong `data/cat.json`.
   3. Chạy lại `node tools/nap-cat.mjs`.
 - **Sửa một chữ phụ đề:** mở `compositions/captions.html`. Mỗi dòng `<p class="cg">` là một nhóm;
-  `data-s`/`data-e` là giây bắt đầu/kết thúc; `<b>` là từ tô vàng, `<span>` là từ thường.
+  `data-s`/`data-e` là giây bắt đầu/kết thúc; `<b>` là từ tô màu nhấn, `<span>` là từ thường.
 - **Thấy chữ đỏ báo lỗi:** chạy `npx hyperframes check`, đọc dòng đầu tiên, sửa đúng chỗ đó.
 - **Sửa nhiều:** sửa `data/` rồi chạy lại công cụ, dễ hơn và không sót.
 
@@ -360,6 +393,9 @@ tràn ra.
   đầu tiên.
 - **Sửa tay bị ghi đè.** Sửa trong Studio ở các khối do `nap-cat` sinh ra sẽ mất khi chạy lại
   `nap-cat`. Sửa tay phụ đề sẽ mất khi chạy lại `nap-phu-de`.
+- **Màu kênh chỉ đổi trong clip.** Các file `assets/stickman/*.svg` giữ màu mặc định. `color-mix`
+  (dùng cho dải mờ sau tiêu đề và chữ nguồn) cần trình duyệt Chrome 111 trở lên; trình dựng của
+  HyperFrames đáp ứng được.
 - **Thẻ kết** luôn kéo tới hết clip. Chỉ có một tiêu đề, một thẻ số liệu, một thẻ kết mỗi clip.
 - **Media mẫu là tín hiệu tổng hợp** (không phải giọng thật), chỉ để kiểm khuôn chạy được.
 - **Lệnh kiểm chữ cấm** dùng `grep` với `\b`. Ở môi trường không UTF-8 (`LC_ALL=C`, hoặc ugrep),
