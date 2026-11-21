@@ -15,15 +15,17 @@ Em nói với chủ kênh. Hỏi **mỗi lần một câu**, chờ trả lời r
 
 Không nhập mật khẩu, mã xác minh, token thay chủ kênh: chỉ chỗ để họ tự nhập. Không in token ra màn hình.
 
+**Mẫu trước, hàng loạt sau.** Mỗi kiểu mới chủ kênh sẽ thấy hay nghe được làm **một mẫu** để chủ kênh duyệt trước khi làm hàng loạt (hợp đồng, mục "Mẫu đầu tiên"): phong cách và nhận diện (bước 9), cách cắt lời và mức nhạc (bước 10–11), clip đầu tiên (bước 11), bìa đầu tiên của mỗi kiểu, clip chỉ có giọng đầu tiên (người que). Mỗi lần chủ kênh duyệt một mẫu trong lúc cài đặt, nối một dòng tab `Nhật ký`: `Vai` = `ti-setup`, `Việc` = `mau_duyet`, `Ghi chú` = khoá của kiểu đó. Mẫu nào chưa duyệt lúc cài đặt thì Điều phối sẽ dừng clip đầu tiên mang kiểu đó để chủ kênh duyệt.
+
 ## Bước 0: Bảng tài khoản và quyền (đọc cho chủ kênh trước khi bắt đầu)
 
 | Cần có | Để làm gì | Chủ kênh tự làm |
 |---|---|---|
 | Tài khoản Composio, thêm vào Claude Code làm connector, kết nối Facebook có quyền trên Page (chủ kênh là quản trị viên Page, cho phép đăng) | Hẹn giờ Reels | Đăng ký Composio, bấm kết nối, đăng nhập Meta ở trang mở ra |
 | Connector Google Drive và Google Sheets của Claude | Tạo, đọc, ghi Sheet "Kế hoạch video" | Bật trong phần connector của app Claude |
-| Đăng nhập TikTok trong trình duyệt riêng (`tiktok-login.mjs`, bước 6) | Hẹn giờ TikTok | Đăng nhập trong cửa sổ mở ra |
+| Tài khoản TikTok, mở được TikTok Studio (bước 6) | Chủ kênh tự hẹn giờ từng clip từ gói đăng agent chuẩn bị | Đăng nhập TikTok Studio trên máy hoặc điện thoại của mình |
 | Skill HyperFrames (`install.sh` kiểm) | Dựng clip | Chạy lệnh `npx skills add …` khi được nhắc |
-| Google Chrome đã cài | Trình duyệt riêng cho TikTok | Tải từ google.com/chrome |
+| Google Chrome đã cài | Trình duyệt dựng clip (và trình duyệt riêng cho TikTok nếu chọn chế độ `trinh_duyet`) | Tải từ google.com/chrome |
 | Google Drive cho máy tính, đã đồng bộ | Clip từ điện thoại về máy | Cài và đăng nhập |
 | Bot Telegram (tạo qua @BotFather) | Nhận thông báo | Tạo bot, lưu token vào file (bước 7) |
 
@@ -66,14 +68,15 @@ Hỏi lần lượt, mỗi câu một tin:
 3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Drive tìm ở bước 2. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `kenh.json`, `nhac/`, và tuỳ chọn `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
 4. Thư mục media trên Drive (`driveMedia`): nơi chứa `Video thô`, `Video mẫu`, `Xuất ra`.
 5. Giai đoạn hiện tại: `an_danh` (chưa lộ mặt: mọi khung có mặt chủ kênh bị che hoặc bị gắn cờ) hay `lo_dien`.
-6. Giờ đăng (`HH:MM`, mặc định `19:30`) và các ngày đăng trong tuần (mặc định thứ Hai–Sáu = `[1,2,3,4,5]`).
-7. Từ cấm (`bannedTerms`): tên công ty, sản phẩm, thương hiệu không được nhắc. Số tiền, "cam kết", "chắc chắn", "lương" đã bị chặn sẵn. **Không được để trống**: danh sách trống thì Kiểm duyệt gắn cờ 8 cho mọi clip và không clip nào tự đăng. Chủ kênh nói "không có" thì hỏi lại tên nơi làm, sản phẩm, đối tác.
-8. Từ vựng hay gặp để chép lời chính xác hơn (`vocabulary`, mặc định rỗng): tên riêng, thuật ngữ nghề, cách gọi bản thân. Có từ vựng thì mỗi clip được chép hai lần (chậm hơn).
+6. Giờ đăng TikTok (`postTimeTiktok`, mặc định `20:00`), giờ đăng Facebook (`postTimeFacebook`, mặc định `12:00`), Facebook đăng sau TikTok mấy ngày (`fbDelayDays`, mặc định `1`), và các ngày đăng trong tuần (mặc định thứ Hai–Sáu = `[1,2,3,4,5]`). Nói rõ: các giờ mặc định là giả thuyết khởi đầu của nghiên cứu kênh (các kênh đo được không cho thấy giờ nào thắng rõ), xem lại sau 15 clip ở báo cáo tuần.
+7. Hashtag riêng của kênh (`channelHashtag`, ví dụ `#tenkenh`): có trong mọi clip. Nhờ chủ kênh tìm thử trên TikTok xem đã có ai dùng chưa.
+8. Từ cấm (`bannedTerms`): tên công ty, sản phẩm, thương hiệu không được nhắc. Số tiền, "cam kết", "chắc chắn", "lương" đã bị chặn sẵn. **Không được để trống**: danh sách trống thì Kiểm duyệt gắn cờ 8 cho mọi clip và không clip nào tự đăng. Chủ kênh nói "không có" thì hỏi lại tên nơi làm, sản phẩm, đối tác.
+9. Từ vựng hay gặp để chép lời chính xác hơn (`vocabulary`, mặc định rỗng): tên riêng, thuật ngữ nghề, cách gọi bản thân. Có từ vựng thì mỗi clip được chép hai lần (chậm hơn).
 
 Ghi các khoá vào file (giữ khoá khác nguyên, gồm `modelPath`, `workDir`, `profileDir` do `install.sh` ghi):
 
 ```bash
-node -e 'const f=process.env.HOME+"/VideoAgent/config.json",fs=require("fs");const c=JSON.parse(fs.readFileSync(f,"utf8"));Object.assign(c,JSON.parse(process.argv[1]));fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' '{"docsDir":"~/…","driveMedia":"~/…","phase":"an_danh","postTime":"19:30","postDays":[1,2,3,4,5],"bannedTerms":["…"],"vocabulary":"…"}'
+node -e 'const f=process.env.HOME+"/VideoAgent/config.json",fs=require("fs");const c=JSON.parse(fs.readFileSync(f,"utf8"));Object.assign(c,JSON.parse(process.argv[1]));fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' '{"docsDir":"~/…","driveMedia":"~/…","phase":"an_danh","postTimeTiktok":"20:00","postTimeFacebook":"12:00","fbDelayDays":1,"postDays":[1,2,3,4,5],"channelHashtag":"#…","tiktokMode":"thu_cong","bannedTerms":["…"],"vocabulary":"…"}'
 mkdir -p "<driveMedia>/Video thô" "<driveMedia>/Video mẫu" "<driveMedia>/Xuất ra" "<docsDir>"
 ```
 
@@ -90,9 +93,9 @@ node --input-type=module -e "import {loadConfig} from 'REPO/scripts/lib/config.m
 Dùng connector Google Drive và Google Sheets (ToolSearch `drive create_file`, `sheets update_spreadsheet`). Hỏi chủ kênh thư mục Drive để đặt Sheet. Tìm trước file tên `Kế hoạch video` ở đó; có rồi thì dùng lại, không tạo bản thứ hai.
 
 1. Tạo file Google Sheets (`application/vnd.google-apps.spreadsheet`) tên `Kế hoạch video`.
-2. Đổi tên tab đầu và thêm tab để có đúng bốn tab: `Kế hoạch tháng`, `Tiến độ`, `Nhật ký`, `Cấu hình`.
-3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang`, `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
-4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng:
+2. Đổi tên tab đầu và thêm tab để có đúng năm tab: `Kế hoạch tháng`, `Tiến độ`, `Nhật ký`, `Cấu hình`, `Số liệu`.
+3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang_tiktok`, `gio_dang_facebook` (cùng giá trị với `config.json`), `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
+4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
 
 ```bash
 node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'; console.log(JSON.stringify(STATUSES))"
@@ -100,7 +103,7 @@ node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'
 
 5. Ghi `sheetId` (đoạn giữa `/d/` và `/edit` của link) vào `config.json` bằng lệnh ở bước 3.
 
-**Kiểm:** đọc lại hàng 1 của từng tab bằng công cụ đọc giá trị: khớp từng chữ với hợp đồng; `loadConfig()` có `sheetId` đúng.
+**Kiểm:** đọc lại hàng 1 của cả năm tab bằng công cụ đọc giá trị: khớp từng chữ với hợp đồng; `loadConfig()` có `sheetId` đúng.
 
 ## Bước 5: Fanpage Facebook
 
@@ -110,24 +113,26 @@ Ghi vào tab `Cấu hình`: `page_facebook` = mã số (id) của trang, `ten_pa
 
 **Kiểm:** chạy lại `FACEBOOK_LIST_MANAGED_PAGES`, thấy trang có đúng id đã ghi.
 
-## Bước 6: TikTok (trình duyệt riêng)
+## Bước 6: TikTok
 
-TikTok được đăng bằng một trình duyệt riêng dùng hồ sơ `profileDir` (mặc định `~/VideoAgent/browser-profile`), không qua công cụ Chrome của Claude. Chủ kênh tự đăng nhập một lần:
+Đọc cho chủ kênh, rồi hỏi chọn một trong hai cách:
+
+- **`thu_cong` (mặc định, nên dùng):** với mỗi clip, agent chuẩn bị gói đăng trong thư mục `Xuất ra` của clip (`clip.mp4`, `cover.jpg`, `caption.txt`, `dang-tiktok.txt` ghi giờ hẹn và từng bước bấm, `xem-nhanh.mp4`) và báo chủ kênh. Chủ kênh tự hẹn giờ trong TikTok Studio, rồi trả lời `Duyệt` ở `Anh quyết`. Facebook vẫn tự hẹn giờ, không chờ câu trả lời này. Mỗi clip mất vài phút của chủ kênh.
+- **`trinh_duyet`:** `scripts/tiktok-upload.mjs` điều khiển một cửa sổ Chrome riêng để tự hẹn giờ. **Nói thẳng:** cách này tự động hoá tài khoản TikTok bằng script, trái Điều khoản của TikTok; tài khoản có thể bị hạn chế hoặc khoá, và chủ kênh tự chịu rủi ro đó. Chỉ chọn khi chủ kênh nói rõ trong chat là chấp nhận rủi ro.
+
+Ghi lựa chọn vào `config.json` (`{"tiktokMode":"thu_cong"}` hoặc `"trinh_duyet"`) bằng lệnh ở bước 3, và `kenh_tiktok` vào tab `Cấu hình`.
+
+**Kiểm (`thu_cong`):** chủ kênh mở được TikTok Studio đúng tài khoản `kenh_tiktok` và thấy chỗ hẹn giờ. Lần đăng thật đầu tiên có em theo dõi (`ti-dang-bai` mục 7) để chốt tên nút trong `dang-tiktok.txt`.
+
+**Chỉ với `trinh_duyet`:** chủ kênh tự đăng nhập một lần trong cửa sổ riêng (hồ sơ `profileDir`, mặc định `~/VideoAgent/browser-profile`; em không gõ gì vào trang đó), rồi thử không đăng thật:
 
 ```bash
 cd "REPO" && node scripts/tiktok-login.mjs
-```
-
-Cửa sổ Chrome mở trang đăng nhập TikTok; chủ kênh tự đăng nhập rồi đóng cửa sổ. Em không gõ gì vào trang đó. Ghi `kenh_tiktok` vào tab `Cấu hình`.
-
-**Kiểm:** nói trước với chủ kênh: lần thử này tải một video đen 5 giây lên TikTok Studio và điền mọi ô nhưng **không bấm xác nhận** (`--dry-run`), nên không có bài nào được đăng; bản nháp có thể còn trong TikTok Studio, chủ kênh xoá tay nếu muốn. Đồng ý thì chạy:
-
-```bash
 mkdir -p "<workDir>/_setup" && ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=black:s=1080x1920:r=30:d=5 -f lavfi -i anullsrc=r=48000:cl=stereo -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac "<workDir>/_setup/thu.mp4" && printf 'Thử tải lên\n' > "<workDir>/_setup/thu.txt"
-cd "REPO" && node scripts/tiktok-upload.mjs --file "<workDir>/_setup/thu.mp4" --caption-file "<workDir>/_setup/thu.txt" --schedule "<ISO +07:00 của ngày mai 19:30>" --account "<kenh_tiktok>" --dry-run; echo "mã thoát $?"
+cd "REPO" && node scripts/tiktok-upload.mjs --file "<workDir>/_setup/thu.mp4" --caption-file "<workDir>/_setup/thu.txt" --schedule "<ISO +07:00 của ngày mai 20:00>" --account "<kenh_tiktok>" --dry-run; echo "mã thoát $?"
 ```
 
-Mã 0 là đạt. Mã 2: đăng nhập lại; 3: sai tài khoản (sửa `kenh_tiktok` hoặc đăng nhập đúng tài khoản); 4: giao diện TikTok chưa khớp script, báo người bảo trì repo kèm ảnh trong `<workDir>/_tiktok_debug/`.
+Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và điền mọi ô nhưng **không bấm xác nhận**; bản nháp có thể còn trong TikTok Studio, chủ kênh xoá tay nếu muốn. Mã 0 là đạt. Mã 2: đăng nhập lại; 3: sai tài khoản; 4: giao diện TikTok chưa khớp script, báo người bảo trì repo kèm ảnh trong `<workDir>/_tiktok_debug/`.
 
 ## Bước 7: Thông báo Telegram
 
@@ -176,15 +181,15 @@ Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `c
    cd "<workDir>/_setup/xem-khuon" && cp "<docsDir>/kenh.json" data/kenh.json && node tools/tao-media-mau.mjs && node tools/nap-cat.mjs && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx --yes hyperframes@0.9.77 lint
    npx --yes hyperframes@0.9.77 preview --background
    ```
-   `lint` phải 0 lỗi. Đưa chủ kênh URL Studio để xem; sửa `kenh.json` và chạy lại tới khi họ ưng.
+   `lint` phải 0 lỗi. Đưa chủ kênh URL Studio để xem; sửa `kenh.json` và chạy lại tới khi họ ưng. Ưng rồi: nối `mau_duyet` `phong_cach` vào `Nhật ký`. Xem thêm một bìa mẫu: `cd "<workDir>/_setup/xem-khuon" && node tools/tao-bia.mjs --title "Thử|bìa|[mẫu]" --kieu nen --pose gai_dau --prop dau_hoi --out "<workDir>/_setup/bia-mau.jpg"`, mở ảnh cho chủ kênh xem (bìa thật của từng kiểu được duyệt ở clip đầu mang kiểu đó).
 5. Muốn đổi phông, dáng người que hay bố cục: chép khuôn sang `<docsDir>/template/` rồi sửa bản chép, không sửa repo.
-6. Lưu `<docsDir>/bang-phong-cach.md` (nhịp cắt theo từng chế độ cắt, cách dùng từ khoá, người que, cách đánh số tập nếu có). Ghi rõ: màu lấy từ `kenh.json`; phụ đề hiện cùng lúc với tiêu đề (chữ đầu ≤ 0,5 s); `tam_su` cắt thong thả hơn `gon`.
+6. Lưu `<docsDir>/bang-phong-cach.md` (nhịp cắt theo từng chế độ cắt, cách dùng từ khoá, người que, cách đánh số tập nếu có, hashtag chuỗi cho mỗi `loai`: `tam_su`, `hanh_trinh`). Ghi rõ: màu lấy từ `kenh.json`; khung 0 là bìa, lời từ 0 s, thẻ tiêu đề ~2,8 s, phụ đề từ lúc thẻ tắt; `tam_su` cắt thong thả hơn `gon`.
 
 **Kiểm:** `node -e 'console.log(require(process.argv[1]).ten_kenh)' "<docsDir>/kenh.json"` in tên kênh, và chủ kênh trả lời "duyệt" sau khi xem.
 
 ## Bước 10: Nhạc nền
 
-Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dùng** vào `<docsDir>/nhac/`: `tam_su.mp3` (êm, cho clip tâm sự) và `gon.mp3` (sáng hơn, cho clip hành trình). Em không tải hay tạo nhạc.
+Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dùng** vào `<docsDir>/nhac/`: `tam_su.mp3` (êm, cho clip tâm sự) và `gon.mp3` (sáng hơn, cho clip hành trình). Em không tải hay tạo nhạc. Hỏi thêm: hai bài có giấy phép dùng cho nội dung thương mại không (clip mời tham gia công việc của chủ kênh chỉ được dùng nhạc như vậy); ghi câu trả lời vào `bang-phong-cach.md`.
 
 **Kiểm:** `for f in tam_su gon; do ffprobe -v error -show_entries format=duration -of csv=p=0 "<docsDir>/nhac/$f.mp3" || echo "THIẾU $f.mp3"; done` in hai thời lượng.
 
@@ -193,7 +198,7 @@ Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dù
 1. Nhờ chủ kênh thả một clip có lời nói vào `<driveMedia>/Video thô/`. Giữ `tu_dang` = `tắt`.
 2. Nạp skill `ti-dieu-phoi`, chạy `hang-ngay`. Clip đi luồng 2: Phân cảnh gom, Biên kịch tạo dòng kế hoạch mới (ô `Duyệt` trống) và dòng `Tiến độ` ở `Chờ anh`, cờ 6, `Chờ vì` = `ke_hoach`.
 3. Chủ kênh đọc dòng đó và ghi `Duyệt` ở cột `Duyệt` của tab `Kế hoạch tháng`. Đây là duyệt riêng từng dòng: Luật cứng 3 của Điều phối cho dòng luồng 2 đã duyệt riêng đi tiếp dù tháng chưa khoá.
-4. Chạy lại `hang-ngay` tới khi có `Bản nháp`, `File cuối` và dòng tới `Sẵn sàng` hoặc `Chờ anh` (cờ của Kiểm duyệt; chủ kênh trả lời ở `Anh quyết` theo `Câu hỏi`). Đưa chủ kênh `xem-nhanh.mp4` trong thư mục `Xuất ra` của mã.
+4. Chạy lại `hang-ngay` tới khi có `Bản nháp`, `File cuối`. Đây là mẫu `clip_dau` (và mẫu bìa, cách cắt lời của nó): dòng dừng ở `Chờ anh`, `Chờ vì` = `kiem_duyet` dù không có cờ. Đưa chủ kênh `xem-nhanh.mp4` và `cover.jpg` trong thư mục `Xuất ra` của mã; chủ kênh nghe kỹ cách cắt lời và mức nhạc, rồi trả lời ở `Anh quyết` theo `Câu hỏi`.
 
 **Kiểm:** thư mục inbox có `transcript.json` và `canh.json` có `assigned`; tab `Nhật ký` có dòng của từng vai; `node "REPO/scripts/verify-output.mjs" "<File cuối>"` ra mã 0; chủ kênh mở được bản xem nhanh và dự án trong Studio.
 
@@ -226,12 +231,12 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.4 | `config.json` đủ khoá, không còn PLACEHOLDER | | |
 | 1.5 | Sheet 4 tab, tiêu đề khớp hợp đồng | | |
 | 1.6 | Fanpage Facebook đã chọn | | |
-| 1.7 | `tiktok-upload.mjs --dry-run` mã 0, đúng tài khoản | | |
+| 1.7 | `tiktokMode` đã chọn; `thu_cong`: chủ kênh mở được TikTok Studio; `trinh_duyet`: chủ kênh đã nghe rủi ro Điều khoản và `--dry-run` mã 0 | | |
 | 1.8 | `notify.mjs` gửi được, chủ kênh nhận tin | | |
 | 1.9 | Hồ sơ nhân vật đã duyệt | | |
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |
 | 1.11 | Hai file nhạc trong `nhac/` đọc được | | |
-| 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm | | |
+| 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
 | 1.13 | Năm tác vụ định kỳ đã tạo | | |
 
 Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip thử.
@@ -246,3 +251,5 @@ Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip
 | "Sheet cũ lỗi tiêu đề, tạo cái mới" | Tìm file cũ trước, sửa hàng 1; không tạo bản thứ hai |
 | "Từ cấm để trống tạm" | Trống thì không clip nào tự đăng. Hỏi lại tới khi có |
 | "Ghi tên kênh vào README cho tiện" | Thông tin riêng chỉ vào `config.json`, Sheet, `docsDir` |
+| "Bật `trinh_duyet` cho chủ kênh đỡ việc" | Trái Điều khoản của TikTok. Chỉ khi chủ kênh tự chọn sau khi nghe rõ rủi ro |
+| "Mẫu ổn rồi, khỏi hỏi chủ kênh" | Mỗi kiểu mới một mẫu, chủ kênh duyệt rồi mới làm loạt |

@@ -17,8 +17,9 @@ Em **chỉ báo cáo**: không sửa `index.html`, phụ đề, `clip.json`, kh�
 
 - **Hai file.** `<N>` = `<P>/renders/nhap.mp4` (bản nháp, kèm `renders/nhap.json`): kiểm **đầy đủ** (Bước 1–5 với `<X>` = `<N>`). `<F>` = cột `File cuối` (`Xuất ra/…/clip.mp4`, file sẽ được đăng; bản sao của `renders/cuoi.mp4`, kèm `renders/cuoi.json`): kiểm theo Bước 6. Thiếu file nào hoặc thiếu `nhap.json`/`cuoi.json` → `ok:false`, `next` = `Đang dựng`, `log` nêu file thiếu.
 - `giai_doan` và các dòng `Nhật ký` của mã có trong lời giao việc (tab `Cấu hình` thắng `config.json`).
-- Mọi file tạm vào `<P>/_kiemduyet/`. Bắt đầu bằng `rm -rf "<P>/_kiemduyet" && mkdir -p "<P>/_kiemduyet/khung" "<P>/_kiemduyet/to"`.
-- Mã băm: `shasum -a 256 "<X>" | cut -d' ' -f1`. Dấu dự án: lệnh ở mục "Kiểm trên bản nháp" của hợp đồng.
+- `<B>` = `cover.jpg` cạnh `<F>` (ảnh bìa): kiểm ở Bước 5b.
+- Mọi file tạm vào `<P>/_kiemduyet/`. Bắt đầu bằng `rm -rf "<P>/_kiemduyet" && mkdir -p "<P>/_kiemduyet"`.
+- Mã băm: `shasum -a 256 "<X>" | cut -d' ' -f1`. Dấu dự án: trường `fingerprint` của `node "REPO/scripts/project-fingerprint.mjs" "<P>"`.
 
 ## Bước 1: Kỹ thuật
 
@@ -44,7 +45,7 @@ Kết quả ở `<P>/_kiemduyet/transcript.json`. `segments` rỗng mà Bước 
 
 ## Bước 3: Quét chữ
 
-Quét lời vừa chép, phụ đề, mọi chữ trên hình (`data-variable-values` trong `index.html`: tiêu đề, thẻ số liệu, thẻ kết, chữ trên khối che), `title`, `caption`, `hashtags`, `script` trong `clip.json`, và `caption.txt` cạnh `<F>`:
+Quét lời vừa chép, phụ đề, mọi chữ trên hình (`data-variable-values` trong `index.html`: tiêu đề, thẻ số liệu, thẻ kết, chữ trên khối che, chữ lớn và tiêu đề bìa), `title`, `caption`, `hashtags`, `script` trong `clip.json`, và `caption.txt` cạnh `<F>`:
 
 ```bash
 node --input-type=module -e '
@@ -52,7 +53,7 @@ const fs=await import("node:fs"),P=await import("node:path");const [repo,dir,cap
 const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");
 const rd=(f)=>f&&fs.existsSync(f)?fs.readFileSync(f,"utf8"):"";const dec=(s)=>s.replace(/&quot;/g,"\"").replace(/&#39;|&apos;/g,"\x27").replace(/&amp;/g,"&");
 const clip=JSON.parse(rd(P.join(dir,"clip.json"))||"{}");const T=[];
-for(const k of ["title","caption"])if(clip[k])T.push(["clip."+k,clip[k]]);
+for(const k of ["title","caption"])if(clip[k])T.push(["clip."+k,clip[k]]);if(clip.bia?.title)T.push(["clip.bia.title",clip.bia.title]);
 (clip.hashtags??[]).forEach((h)=>T.push(["clip.hashtags",h]));(clip.script??[]).forEach((s,i)=>T.push(["clip.script["+i+"]",s]));
 for(const m of rd(P.join(dir,"compositions/captions.html")).matchAll(/<p class="cg" data-s="([\d.]+)"[^>]*>(.*?)<\/p>/g))T.push(["phụ đề@"+m[1]+"s",m[2].replace(/<[^>]+>/g,"")]);
 for(const m of rd(P.join(dir,"index.html")).matchAll(/data-variable-values=\x27([^\x27]*)\x27/g))for(const [k,v] of Object.entries(JSON.parse(dec(m[1]))))if(typeof v==="string"&&v.trim())T.push(["index.html "+k,v]);
@@ -66,25 +67,20 @@ Mỗi dòng in ra là một cờ 1. `bannedTerms: TRỐNG` → máy không kiể
 
 ## Bước 4: Xem MỌI khung hình
 
-Trích một khung mỗi giây và ghép thành tờ 9 khung (3 cột × 3 hàng, mỗi ô 360×640):
+Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±0,5 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`):
 
 ```bash
-ffmpeg -hide_banner -loglevel error -y -i "<X>" -vf fps=1 -q:v 3 "<P>/_kiemduyet/khung/%04d.jpg"
-ffmpeg -hide_banner -loglevel error -y -i "<P>/_kiemduyet/khung/%04d.jpg" -vf "scale=360:640,tile=3x3" -q:v 3 "<P>/_kiemduyet/to/%03d.jpg"
-ls "<P>/_kiemduyet/khung" | wc -l; ls "<P>/_kiemduyet/to" | wc -l
+node -e 'const s=require("fs").readFileSync(process.argv[1]+"/index.html","utf8");for(const m of s.matchAll(/<div[^>]*compositions\/cover\.html[^>]*>/g)){const a=(k)=>(new RegExp(k+"=\x27([^\x27]*)\x27|"+k+"=\"([^\"]*)\"").exec(m[0])||[]).slice(1).find(Boolean);const st=+a("data-start"),d=+a("data-duration");console.log(a("id")+"\t"+st+"–"+(st+d)+"s\t"+a("data-variable-values"))}' "<P>"
+node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --ranges '[{"start":11.4,"end":14.1},{"start":23.5,"end":23.5}]'
 ```
 
-- Khung `NNNN.jpg` là giây `NNNN − 1`. Tờ `k`, ô thứ `i` (đếm trái sang phải, trên xuống dưới, từ 1) là giây `9×(k−1) + i − 1`. Ô đen ở tờ cuối là phần đệm.
-- **Mở bằng Read từng tờ, không bỏ tờ nào.** Ghi lại đã xem tờ 1..`k`; số tờ đã xem phải bằng số tờ đếm được.
-- Tờ chỉ dùng để tìm. Ở tờ, chữ nhỏ không đọc được **không có nghĩa** là trên điện thoại không đọc được. Ô nào có chữ, màn hình, giấy, xe, người, gương, kính, logo → mở khung đầy đủ `khung/NNNN.jpg`. Vẫn nhỏ thì phóng một vùng (x, y, rộng, cao theo khung 1080×1920):
+- JSON in ra (và `index.json`) có `sheets:[{file, kind, boundary?, tiles:[{n, t, frame}]}]`: `kind` `tong` là tờ cả video, `mep` là tờ quanh một mép. Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`, khung đầy đủ ở `tiles[n-1].frame`.
+- **Mở bằng Read từng tờ, không bỏ tờ nào**, cả `tong` lẫn `mep`. Ghi lại số tờ đã xem; phải bằng số phần tử `sheets`.
+- Tờ chỉ dùng để tìm. Ở tờ, chữ nhỏ không đọc được **không có nghĩa** là trên điện thoại không đọc được. Ô nào có chữ, màn hình, giấy, xe, người, gương, kính, logo → mở khung đầy đủ (`frame`). Vẫn nhỏ thì phóng một vùng (x, y, rộng, cao theo khung 1080×1920):
   ```bash
-  ffmpeg -hide_banner -loglevel error -y -i "<P>/_kiemduyet/khung/0013.jpg" -vf "crop=540:480:540:1100,scale=1080:-1" "<P>/_kiemduyet/phong.jpg"
+  ffmpeg -hide_banner -loglevel error -y -i "<khung đầy đủ>" -vf "crop=540:480:540:1100,scale=1080:-1" "<P>/_kiemduyet/phong.jpg"
   ```
-- Một khung mỗi giây bỏ sót được thứ chỉ hiện nửa giây. Với mỗi khối che (liệt kê bằng lệnh dưới), mỗi chỗ nối cảnh có rủi ro và mỗi chỗ nối lời, trích 10 khung/giây từ 1 giây trước tới 0,5 giây sau lúc khối che **bắt đầu**, và từ 0,5 giây trước tới 1 giây sau lúc nó **kết thúc**, rồi xem từng khung:
-  ```bash
-  node -e 'const s=require("fs").readFileSync(process.argv[1]+"/index.html","utf8");for(const m of s.matchAll(/<div[^>]*compositions\/cover\.html[^>]*>/g)){const a=(k)=>(new RegExp(k+"=\x27([^\x27]*)\x27|"+k+"=\"([^\"]*)\"").exec(m[0])||[]).slice(1).find(Boolean);const st=+a("data-start"),d=+a("data-duration");console.log(a("id")+"\t"+st+"–"+(st+d)+"s\t"+a("data-variable-values"))}' "<P>"
-  mkdir -p "<P>/_kiemduyet/bien" && ffmpeg -hide_banner -loglevel error -y -ss 10.5 -to 12 -i "<X>" -vf fps=10,scale=360:640 -q:v 3 "<P>/_kiemduyet/bien/%03d.jpg"
-  ```
+- Khung 0 của `<X>` phải là ảnh bìa (Bước 5b).
 
 ## Bước 5: Tám cờ, mỗi cờ một phép thử
 
@@ -94,10 +90,10 @@ ls "<P>/_kiemduyet/khung" | wc -l; ls "<P>/_kiemduyet/to" | wc -l
 | 2 | Mọi khung: tài liệu nội bộ, đề thi, slide, màn hình hệ thống | Còn thấy được bất kỳ phần nào, dù không đọc được chữ |
 | 3 | `giai_doan` = `an_danh`: mọi khung, tìm mặt chủ kênh, kể cả nghiêng, mắt, nửa mặt, phản chiếu (gương, kính, màn hình tắt, cửa kính), ảnh trên màn hình. So với ảnh trong `<docsDir>/mat-chu-kenh/`; không có thư mục đó thì **mọi** mặt người lớn thấy rõ trong khung kiểu tự quay coi là có thể là chủ kênh | Thấy ở bất kỳ khung nào, dù một khung (không chắc: thêm cờ 8) |
 | 4 | Mọi khung: số tài khoản, số thẻ, mã QR (kể cả một phần), mã vạch, biển số xe, giấy tờ tuỳ thân, mặt người lạ ở cận cảnh | Đọc được, quét được, hay nhận ra được người |
-| 5 | `clip.json` `voice` = `ai`, hoặc có đoạn giọng tổng hợp | Luôn luôn |
+| 5 | `clip.json` `voice` = `ai`, hoặc có đoạn giọng tổng hợp | Luôn luôn (`log` ghi "bật nhãn AI" cho Đăng bài) |
 | 6 | Luồng 2 (`flow` = 2) mà `Nhật ký` (trong lời giao việc) chưa có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` và ô `Duyệt` của mã chưa là `Duyệt`. Luồng 1: so lời đã chép với `Kịch bản` đã duyệt: `doc_kich_ban` khác nghĩa ở câu nào; `noi_tu_nhien` có ý không thuộc ý chính nào | Có ý mới hoặc khác nghĩa |
 | 7 | Chữ `lowConfidence` của lời đã chép ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
-| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm) | Bất kỳ nghi ngờ nào |
+| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true`; lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
 
 **Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường (hợp đồng). Không gắn cờ 8 chỉ vì "người quen có thể nhận ra khu này".
 
@@ -105,7 +101,19 @@ ls "<P>/_kiemduyet/khung" | wc -l; ls "<P>/_kiemduyet/to" | wc -l
 
 **Rủi ro Phân cảnh bỏ sót.** Mọi thứ ở bảng trên em thấy mà không có trong `risks` được xử lý y như vậy.
 
-**Phụ đề.** Chọn 5 thời điểm rải đều (gần đầu, 25%, 50%, 75%, gần cuối). Ở mỗi điểm: chữ phụ đề trong `captions.html` (dòng có `data-s` ≤ t ≤ `data-e`), chữ trên khung giây đó, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa, và phụ đề không hiện trước tiếng nói quá 0,3 s. Lệch → lỗi kỹ thuật "phụ đề lệch lời ở giây t". Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
+**Phụ đề.** `node "REPO/scripts/caption-sync-check.mjs" "<P>"` đo 5 điểm (đầu, 25%, 50%, 75%, cuối) trên `media/loi.wav`, ngưỡng 0,25 s; mã 3 (`ok:false`) → lỗi kỹ thuật "phụ đề lệch lời ở giây `start`, `offset` …" cho từng điểm lệch. Rồi ở chính 5 giây đó: chữ phụ đề trên khung, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa. Phụ đề phải chạy từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
+
+## Bước 5b: Ảnh bìa
+
+Mở `<B>` bằng Read, ở cỡ thật và hình dung thu nhỏ trong lưới hồ sơ.
+
+- Cùng tám cờ như khung hình (mặt người, biển số, giấy tờ, chữ có tên công ty, sản phẩm), cộng luật bìa của hợp đồng: tối đa 7 chữ, một cụm nhấn, không số tiền thu nhập, không chữ "tuyển", không phụ đề đang chạy. Sai → cờ tương ứng (1 cho chữ, 3 hay 4 cho mặt, biển số), không chắc → cờ 8. Tiêu đề bìa đã qua Bước 3.
+- Khung 0 của `<X>` trùng bìa:
+  ```bash
+  ffmpeg -hide_banner -loglevel error -y -i "<X>" -frames:v 1 "<P>/_kiemduyet/khung0.png"
+  ffmpeg -hide_banner -nostats -i "<P>/_kiemduyet/khung0.png" -i "<B>" -lavfi "[0]scale=1080:1920[a];[1]scale=1080:1920[b];[a][b]ssim" -f null - 2>&1 | grep -o "All:[0-9.]*"
+  ```
+  Mở `khung0.png` và so bằng mắt với `<B>`: cùng chữ, cùng người que, cùng nền. Khác nội dung → lỗi kỹ thuật "khung 0 không phải bìa". Số `All` ghi vào `log` để tham khảo (nén video làm nó dưới 1); không dùng nó thay mắt.
 
 ## Bước 6: Bản cuối
 
@@ -114,7 +122,7 @@ Kiểm **nhanh** chỉ khi đủ cả bốn, ghi `final.mode` = `nhanh`:
 1. `inputs` của `renders/cuoi.json` = `inputs` của `renders/nhap.json` = dấu dự án tính bây giờ.
 2. `duration` của hai file lệch ≤ 0,05 s (`ffprobe -v error -show_entries format=duration -of csv=p=0 "<F>"`).
 3. Mã băm của `<F>` = `sha256` trong `cuoi.json`, và `verify-output` của `<F>` đạt.
-4. Tờ ghép 1 khung/giây của `<F>` (lệnh Bước 4, `<X>` = `<F>`, vào `<P>/_kiemduyet/to-cuoi/`): mở từng tờ, so với tờ của bản nháp; không thấy gì khác (khối che, chữ, cảnh).
+4. Tờ 1 khung/giây của cả hai file: `node "REPO/scripts/risk-frames.mjs" "<N>" --out "<P>/_kiemduyet/nhap-1" --fps 1` và tương tự `<F>` vào `cuoi-1`; mở từng cặp tờ cùng số, không thấy gì khác (khối che, chữ, cảnh, khung 0).
 
 Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X>` = `<F>`), `final.mode` = `day_du`, cờ tìm thấy gộp vào `flags`.
 
@@ -160,6 +168,8 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
 | "Bản cuối giống bản nháp, khỏi so" | Chỉ được kiểm nhanh khi đủ bốn điều của Bước 6 |
 | "Clip trễ lịch, cho qua lần này" | Trễ một ngày sửa được. Đăng nhầm thì không rút lại được |
 | "Xem tờ đầu với tờ cuối là đủ" | Phải xem mọi tờ. Thiếu một tờ = chưa kiểm = cờ 8 |
+| "Bìa là ảnh tĩnh, khỏi kiểm cờ" | Bìa ở trên lưới hồ sơ mãi. Cùng tám cờ, cùng luật |
+| "Mời vào nhóm thôi, đâu phải quảng cáo" | Mời tham gia công việc của chủ kênh là nội dung thương mại. Thiếu `thuong_mai` = cờ 8 |
 | "Sửa giúp cái khối che cho nhanh" | Em chỉ báo. Sửa là việc của Dựng; tự sửa thì không còn ai kiểm |
 
 **Dấu hiệu dừng lại:** em đang tìm lý do để một cờ "không tính"; em chưa mở khung đầy đủ mà kết luận "không đọc được"; em định cho qua vì "chắc là ổn". Tất cả nghĩa là: ghi cờ (hoặc cờ 8) và để chủ kênh quyết. Ngược lại, mốc phố và toà nhà công cộng không phải cờ: đừng gắn cờ chỉ để "cho chắc".

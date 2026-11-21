@@ -37,18 +37,17 @@ node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib
 
 ## Bước 2: Xem hình
 
-`frames/NNN.jpg` (một ảnh mỗi 3 giây) chỉ để biết nhanh clip quay gì. **Dò rủi ro ở 2 khung/giây**, ghép thành tờ 3×3 (mỗi tờ 4,5 giây):
+`frames/NNN.jpg` (một ảnh mỗi 3 giây) chỉ để biết nhanh clip quay gì. **Dò rủi ro ở 2 khung/giây** bằng `risk-frames.mjs` (tờ 3×2, ô rộng 540 px; thư mục ra phải ngoài Drive):
 
 ```bash
-D="<workDir>/_phan-canh/<tên>"; mkdir -p "$D/k" "$D/to"
-ffmpeg -hide_banner -loglevel error -y -i "<workDir>/_inbox/<tên>/proxy.mp4" -vf fps=2,scale=360:640 -q:v 3 "$D/k/%05d.jpg"
-ffmpeg -hide_banner -loglevel error -y -i "$D/k/%05d.jpg" -vf tile=3x3 -q:v 3 "$D/to/%03d.jpg"; ls "$D/to" | wc -l
+D="<workDir>/_phan-canh/<tên>"
+node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$D/do"
 ```
 
-1. Ảnh `k/NNNNN.jpg` ở giây `(NNNNN − 1) × 0,5`. Tờ `t`, ô `i` (từ 1) là ảnh số `9×(t−1) + i`. **Mở bằng Read mọi tờ.** Ô nào có chữ, màn hình, giấy, xe, người, gương, kính → mở ảnh đầy đủ trong `k/`.
-2. **Tìm mép.** Mỗi rủi ro, ở cả lúc bắt đầu và lúc kết thúc thấy được, trích 10 khung/giây trong một giây quanh mép đó, xem từng khung, lấy khung đầu/cuối còn thấy:
+1. JSON in ra có `sheets:[{file, kind, tiles:[{n, t, frame}]}]` (đường dẫn tính trong `--out`). Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`. **Mở bằng Read mọi tờ.** Ô nào có chữ, màn hình, giấy, xe, người, gương, kính → mở khung đầy đủ (`frame`).
+2. **Tìm mép.** Ghi khoảng thô của từng rủi ro, rồi chạy lại với `--ranges` (mọi khoảng thô): script thêm tờ `mep` 10 khung/giây trong ±0,5 s quanh mỗi mép. Xem từng khung của các tờ `mep`, lấy khung đầu/cuối còn thấy:
    ```bash
-   ffmpeg -hide_banner -loglevel error -y -ss <mép − 0,5> -to <mép + 0,5> -i "<workDir>/_inbox/<tên>/proxy.mp4" -vf fps=10,scale=360:640 -q:v 3 "$D/mep_%03d.jpg"
+   node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$D/mep" --ranges '[{"start":11.5,"end":18.5}]'
    ```
 3. **Nới 0,5 giây** về mỗi phía khoảng vừa tìm (không âm, không quá độ dài clip) rồi mới ghi vào `risks`. `usable` không được chạm khoảng đã nới.
 
@@ -66,7 +65,7 @@ ffmpeg -hide_banner -loglevel error -y -i "$D/k/%05d.jpg" -vf tile=3x3 -q:v 3 "$
 
 **Mặt chủ kênh.** Có `<docsDir>/mat-chu-kenh/` thì mở các ảnh trong đó để so. Không có thư mục đó mà `giai_doan` = `an_danh`: **mọi** mặt người lớn thấy rõ trong khung kiểu tự quay (selfie) coi là có thể là chủ kênh → cờ 3, `note` ghi cả khả năng cờ 8.
 
-**Hộp che** `box: [x, y, w, h]` theo khung 1080×1920 = toạ độ đo trên ảnh 360×640 nhân 3, nới thêm khoảng 10% mỗi phía. Chỉ ghi hộp khi vật đứng yên trong hộp suốt cả đoạn. Máy rung hoặc vật trôi → `box: null`, `note` "di chuyển: che cả khung hoặc bỏ cảnh" (che cả khung chỉ cho cờ 2, 3, 4).
+**Hộp che** `box: [x, y, w, h]` theo khung 1080×1920 = toạ độ đo trên khung đầy đủ (`frame`, đổi tỉ lệ nếu khung nhỏ hơn 1080×1920), nới thêm khoảng 10% mỗi phía. Chỉ ghi hộp khi vật đứng yên trong hộp suốt cả đoạn. Máy rung hoặc vật trôi → `box: null`, `note` "di chuyển: che cả khung hoặc bỏ cảnh" (che cả khung chỉ cho cờ 2, 3, 4).
 
 ## Bước 3: Ghi `canh.json` cho từng thư mục inbox
 
@@ -88,7 +87,7 @@ ffmpeg -hide_banner -loglevel error -y -i "$D/k/%05d.jpg" -vf tile=3x3 -q:v 3 "$
   node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");const t=JSON.parse((await import("node:fs")).readFileSync(f,"utf8"));for(const s of t.segments)for(const h of scanText(s.text,c))console.log(s.start+"\t"+s.end+"\t"+h.match+"\t"+s.text)' "REPO" "<workDir>/_inbox/<tên>/transcript.json"
   ```
   Mỗi dòng in ra → một rủi ro cờ 1 với `start`/`end` của câu đó, `box: null`, `note` "lời nói: <chữ dính>". Biên kịch hoặc Dựng sẽ cắt câu đó (không che hình).
-- Đã có `canh.json` có `assigned` → không ghi lại thư mục đó (không phải clip thô mới).
+- Đã có `canh.json` có `assigned` → không ghi lại thư mục đó (không phải clip thô mới). Kiểm bằng `node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --status` (`isNew: false`).
 
 ## Bước 4: Gom thành câu chuyện
 
@@ -127,11 +126,15 @@ Xét các dòng `Đã duyệt` và `Chờ duyệt kế hoạch` có trong lời 
 
 **Khớp một dòng (luồng 1)** khi `Câu chuyện`, `Chủ đề`, `Cảnh cần quay` đúng với thứ đã quay. Ghi `<workDir>/<mã>/clip.json` (tạo thư mục nếu chưa có; không chép template, đó là việc của Dựng):
 
-- `code`, `story`, `flow: 1`, `cutMode` ← `Chế độ cắt`, `voice` ← `Cách thu giọng`, `title` ← `Tiêu đề vàng`, `caption` ← `Caption`, `hashtags` ← `Hashtag` tách theo dấu cách.
+- `code`, `story`, `flow: 1`, `cutMode` ← `Chế độ cắt`, `voice` ← `Cách thu giọng`, `title` ← `Tiêu đề vàng`, `caption` ← `Caption`, `hashtags` ← `Hashtag` tách theo dấu cách. Không ghi `loai`, `thuong_mai`, `bia`, `hinh`: Biên kịch điền ở `viet_kich_ban`.
 - `script`: `doc_kich_ban` và lời đã thu khớp `Kịch bản` → các dòng của `Kịch bản`. Mọi trường hợp khác (`co_san`, `noi_tu_nhien`, hay lời thu lệch kịch bản) → `[]`; Điều phối sẽ giao Biên kịch `viet_kich_ban`.
 - `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó.
 - Đã có `clip.json` → không ghi đè; chỉ thêm cảnh mới vào `scenes`, nói rõ trong `log`.
-- Rồi thêm vào `canh.json` của **mọi** thư mục đã dùng: `"assigned": {"code": "<mã>", "at": "<ISO>"}`. Không bao giờ xoá hay đổi `assigned` đã có.
+- Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (ghi `canh.json.assigned` = `{code, at}` nguyên tử, giữ các trường khác):
+  ```bash
+  node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --code <mã>; echo "mã $?"
+  ```
+  Mã 3 = thư mục đã gán cho mã khác: không ép (`--reassign` chỉ khi chủ kênh bảo), bỏ thư mục đó khỏi `scenes`, ghi `log` và `needs_owner`. Không bao giờ xoá hay đổi `assigned` đã có.
 - Dòng ở `Đã duyệt`, đủ cảnh → `next` = `Có clip thô`. Thiếu cảnh quan trọng của `Cảnh cần quay` → `next` = `Đã duyệt`, `needs_owner` liệt kê cảnh thiếu. Dòng ở `Chờ duyệt kế hoạch` → `next` = trạng thái hiện tại, `log` "đã gán sẵn clip thô" (Điều phối chuyển sau khi dòng được duyệt).
 
 **Không khớp dòng nào (luồng 2):** không ghi `clip.json`, không ghi `assigned` (Biên kịch ghi khi cấp mã). Trả một phần tử `code: null`, `next: null`, `outputs.luong_2` = `{"story": "<tên thư mục câu chuyện>", "inbox": ["<thư mục>", …]}` để Điều phối giao Biên kịch.
@@ -155,7 +158,8 @@ Một mảng JSON, mỗi mã (hoặc câu chuyện luồng 2, câu hỏi, thư m
 | Ý nghĩ | Thực tế |
 |---|---|
 | "Đọc lời là hiểu clip rồi, khỏi xem hình" | Rủi ro nằm trong hình. Không xem hình thì `canh.json` sai |
-| "Ảnh 3 giây một tấm là đủ" | Mép rủi ro hở hơn một giây. Dò ở 2 khung/giây, tìm mép ở 10 khung/giây, nới 0,5 s |
+| "Ảnh 3 giây một tấm là đủ" | Mép rủi ro hở hơn một giây. `risk-frames` 2 khung/giây, tờ `mep` 10 khung/giây, nới 0,5 s |
+| "Ghi `assigned` thẳng vào canh.json cho nhanh" | Chỉ `assign-footage.mjs --code`: ghi nguyên tử, từ chối gán đè |
 | "`segments` rỗng, ghi là clip không lời" | Đo âm lượng, nhìn hình. Có tiếng mà rỗng là chép lời hỏng |
 | "Mặt này chắc không phải chủ kênh" | Không có ảnh để so thì mặt người lớn kiểu tự quay là cờ 3 |
 | "Biển số nhỏ, chắc không đọc được" | Ở 1080p thường đọc được. Ghi rủi ro, để Dựng che |
