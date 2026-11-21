@@ -90,6 +90,7 @@ test("cutPlan từ audio thật: lặng 2s -> 0,18s ở gon, 0,7s ở tam_su; l�
   toneGapTone(join(d, "voice.wav"), 2);
   const g = await cutPlan(d, "gon");
   near(g.removedSeconds, 2 - 0.18, 0.02); near(g.duration, 4, 0.02);
+  assert.ok(g.keep.at(-1).end <= g.duration, "đoạn giữ cuối không vượt quá độ dài file");
   const t = await cutPlan(d, "tam_su");
   near(t.removedSeconds, 2 - 0.7, 0.02);
   toneGapTone(join(d, "voice.wav"), 0.3);
@@ -130,4 +131,17 @@ test("planCutsFromSpeech: đệm đuôi không vượt quá độ dài file", ()
   assert.equal(r.keep.at(-1).end, 4.05);
   const free = planCutsFromSpeech([w(0, 1), w(3, 4)], "gon");
   near(free.keep.at(-1).end, 4.15);
+});
+
+import { spawnSync } from "node:child_process";
+test("cut-plan CLI: inbox không có voice.wav -> mã thoát 3 và thông báo tiếng Việt", () => {
+  const d = mkdtempSync(join(tmpdir(), "sil-"));
+  const r = spawnSync(process.execPath, [new URL("../scripts/cut-plan.mjs", import.meta.url).pathname, d, "--mode", "gon"], { encoding: "utf8" });
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /voice\.wav/);
+  assert.match(r.stderr, /không có lời|chưa có/i);
+  assert.doesNotMatch(r.stderr, /at .*\.mjs:\d+/, "không in stack trace");
+  const usage = spawnSync(process.execPath, [new URL("../scripts/cut-plan.mjs", import.meta.url).pathname], { encoding: "utf8" });
+  assert.equal(usage.status, 2);
+  assert.match(usage.stderr, /3/);
 });

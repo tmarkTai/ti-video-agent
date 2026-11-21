@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync, mkdtempSync, rmSync, copyFileSync, renameSync } from "node:fs";
+import { readFileSync, existsSync, statSync, mkdtempSync, rmSync, copyFileSync, renameSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, basename, extname } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
@@ -32,12 +32,22 @@ function sourceOf(dir, meta) {
   return join(dir, "audio.wav"); // dự phòng: 16 kHz, chất lượng thấp hơn
 }
 
+/** Xoá .part của chính tiến trình này (nếu dư) và .part của tiến trình khác đã quá 1 giờ (lần chạy hỏng). */
+function sweepStaleParts(dir, own) {
+  rmSync(own, { force: true });
+  for (const name of readdirSync(dir)) {
+    if (!/^voice\.wav(\.\d+)?\.part$/.test(name)) continue;
+    const p = join(dir, name);
+    try { if (Date.now() - statSync(p).mtimeMs > 3600 * 1000) rmSync(p, { force: true }); } catch { /* đã bị xoá */ }
+  }
+}
+
 export async function cleanVoice(dir, { config, demucs = runDemucs, afterCopy } = {}) {
   dir = resolve(dir);
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
   const voice = join(dir, "voice.wav");
-  const part = voice + ".part";
-  rmSync(part, { force: true }); // dư từ lần chạy hỏng
+  const part = `${voice}.${process.pid}.part`; // tên riêng theo tiến trình: hai lần chạy cùng lúc không đạp nhau
+  sweepStaleParts(dir, part);
   // Không có lời: xoá voice.wav cũ (nếu có) để cut-plan không dùng nhầm.
   const noSpeech = () => { rmSync(voice, { force: true }); return { skipped: "no_speech" }; };
   if (!meta.hasAudio) return noSpeech();

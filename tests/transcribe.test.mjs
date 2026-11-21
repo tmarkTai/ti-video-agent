@@ -133,8 +133,8 @@ test("config: vocabulary mặc định rỗng, ghi đè được, docsDir mở r
 
 
 import { pickBetter } from "../scripts/transcribe.mjs";
-const T = (words, low = 0, text) => {
-  const ws = Array.from({ length: words }, (_, i) => ({ start: i, end: i + 0.5, text: "w" + i, p: i < low ? 0.2 : 0.9 }));
+const T = (words, low = 0, text, tag = "w") => {
+  const ws = Array.from({ length: words }, (_, i) => ({ start: i, end: i + 0.5, text: tag + i, p: i < low ? 0.2 : 0.9 }));
   return { segments: words ? [{ start: 0, end: words, text: text ?? ws.map((w) => w.text).join(" "), words: ws }] : [], lowConfidence: ws.filter((w) => w.p < 0.5), text: "", language: "vi" };
 };
 
@@ -143,10 +143,18 @@ test("pickBetter: chênh <= 10% -> ít lowConfidence thắng; hoà hẳn -> bả
   assert.equal(pickBetter(plain, prompt).lowConfidence.length, 2);
   const prompt2 = T(95, 9);
   assert.equal(pickBetter(plain, prompt2).lowConfidence.length, 5);
-  const a = T(100, 4), b = T(100, 4);
+  const a = T(100, 4, undefined, "plain"), b = T(100, 4, undefined, "prompt");
   const r = pickBetter(a, b);
-  assert.deepEqual(r.segments, b.segments);
-  assert.equal(r.lowConfidence.length, 4);
+  assert.equal(r.segments[0].words[0].text, "prompt0", "hoà hẳn phải trả bản có prompt");
+});
+
+test("pickBetter: quy tắc khác với \"nhiều từ hơn thắng\"", () => {
+  // nhiều từ hơn nhưng nhiều lowConfidence hơn (trong 10%) -> bản thường
+  const r1 = pickBetter(T(100, 2, undefined, "plain"), T(105, 9, undefined, "prompt"));
+  assert.equal(r1.segments[0].words[0].text, "plain0");
+  // ít từ hơn nhưng ít lowConfidence hơn (trong 10%) -> bản prompt
+  const r2 = pickBetter(T(100, 5, undefined, "plain"), T(95, 2, undefined, "prompt"));
+  assert.equal(r2.segments[0].words[0].text, "prompt0");
 });
 
 test("pickBetter: bản có prompt nhiều từ hơn hẳn thì thắng", () => {
@@ -167,4 +175,39 @@ test("pickBetter: đoạn lặp liền kề của bản prompt chỉ tính một
   const dup = { ...p, segments: [p.segments[0], { ...p.segments[0] }, { ...p.segments[0] }] };
   const r = pickBetter(T(50, 5), dup);
   assert.equal(r.segments.length, 1);
+});
+
+import { cleanPromptRun } from "../scripts/transcribe.mjs";
+const VOCAB = "Ti, bảo hiểm, chứng chỉ, Bộ Tài chính, đại lý, hợp đồng bảo hiểm";
+const run1 = (text) => {
+  const ws = text.split(/\s+/).map((t, i) => ({ start: i, end: i + 0.5, text: t, p: 0.9 }));
+  return { segments: [{ start: 0, end: ws.length, text, words: ws }], lowConfidence: [], text, language: "vi" };
+};
+const keeps = (text) => cleanPromptRun(run1(text), VOCAB).segments.length === 1;
+
+test("echo: câu ngắn thật không bị coi là lặp từ vựng", () => {
+  assert.ok(keeps("Dạ"));
+  assert.ok(keeps("à"));
+  assert.ok(keeps("chứng chỉ đại"), "khớp một phần cụm từ vựng không phải echo");
+  assert.ok(keeps("bảo hiểm"), "dưới 3 từ giữ lại");
+});
+
+test("echo: đoạn là cả từ vựng (lặp lại) thì bị bỏ", () => {
+  assert.ok(!keeps("Ti, bảo hiểm, chứng chỉ"));
+  assert.ok(!keeps(VOCAB + ", " + VOCAB));
+});
+
+test("echo: vòng lặp trong một đoạn (tỉ lệ từ khác nhau < 0,3, >= 8 từ) bị bỏ", () => {
+  assert.ok(!keeps("cảm ơn cảm ơn cảm ơn cảm ơn cảm ơn cảm ơn cảm ơn cảm ơn"));
+  assert.ok(keeps("hôm nay mình đi thi chứng chỉ đại lý bảo hiểm rất vui"));
+});
+
+test("echo: cùng một đoạn >= 4 từ lặp từ 3 lần trở lên (không liền kề) chỉ giữ một", () => {
+  const mk = (t, i) => ({ start: i, end: i + 1, text: t, words: t.split(" ").map((w, j) => ({ start: i, end: i + 1, text: w, p: 0.9 })) });
+  const t = { segments: [mk("hãy đăng ký kênh nhé", 0), mk("xin chào các bạn", 1), mk("hãy đăng ký kênh nhé", 2), mk("tạm biệt nhé mọi người", 3), mk("hãy đăng ký kênh nhé", 4)], lowConfidence: [], text: "", language: "vi" };
+  const r = cleanPromptRun(t, "");
+  assert.equal(r.segments.filter((x) => x.text === "hãy đăng ký kênh nhé").length, 1);
+  assert.equal(r.segments.length, 3);
+  const two = cleanPromptRun({ ...t, segments: t.segments.slice(0, 3) }, "");
+  assert.equal(two.segments.length, 3, "chỉ lặp 2 lần thì giữ nguyên");
 });

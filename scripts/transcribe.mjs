@@ -89,16 +89,45 @@ export function buildTranscript(whisperJson) {
 
 const wordCount = (t) => t.segments.reduce((a, s) => a + s.words.length, 0);
 
-/** Bỏ khỏi bản chạy-có-prompt: đoạn chỉ lặp lại từ vựng gợi ý, và đoạn lặp liền kề y hệt (giữ một). */
+const tokens = (t) => normalizeText(t).split(" ").filter(Boolean);
+
+/** Chuỗi token có ghép được hoàn toàn từ các cụm từ vựng (nguyên cụm, thứ tự bất kỳ, lặp được) không? */
+function tiledByEntries(toks, entries) {
+  const ok = new Array(toks.length + 1).fill(false);
+  ok[0] = true;
+  for (let i = 0; i < toks.length; i++) {
+    if (!ok[i]) continue;
+    for (const e of entries) {
+      if (e.length && i + e.length <= toks.length && e.every((x, j) => toks[i + j] === x)) ok[i + e.length] = true;
+    }
+  }
+  return ok[toks.length];
+}
+
+/**
+ * Làm sạch bản chạy-có-prompt. Bỏ: (1) đoạn chỉ lặp lại từ vựng (ghép đủ từ các cụm nguyên, >= 3 từ, hoặc đúng cả từ vựng);
+ * (2) vòng lặp trong một đoạn (>= 8 từ, tỉ lệ từ khác nhau < 0,3); (3) đoạn lặp liền kề y hệt; (4) đoạn >= 4 từ lặp từ 3 lần
+ * (không liền kề) -> giữ lần đầu.
+ */
 export function cleanPromptRun(t, vocabulary) {
-  const vocab = normalizeText(vocabulary || "");
+  const entries = String(vocabulary || "").split(/[,;\n]/).map(tokens).filter((e) => e.length);
+  const whole = tokens(vocabulary || "").join(" ");
+  const counts = new Map();
+  for (const s of t.segments) { const n = normalizeText(s.text); counts.set(n, (counts.get(n) ?? 0) + 1); }
   const segments = [];
+  const seen = new Set();
   let prev = null;
   for (const s of t.segments) {
     const n = normalizeText(s.text);
-    const drop = !n || (vocab && vocab.includes(n)) || n === prev;
+    const toks = n.split(" ").filter(Boolean);
+    const echo = entries.length > 0 && toks.length > 0 && (n === whole || (toks.length >= 3 && tiledByEntries(toks, entries)));
+    const loop = toks.length >= 8 && new Set(toks).size / toks.length < 0.3;
+    const adjacent = n === prev;
+    const repeated = toks.length >= 4 && counts.get(n) >= 3 && seen.has(n);
     prev = n;
-    if (!drop) segments.push(s);
+    seen.add(n);
+    if (!n || echo || loop || adjacent || repeated) continue;
+    segments.push(s);
   }
   const lowConfidence = [];
   for (const s of segments) for (const w of s.words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });

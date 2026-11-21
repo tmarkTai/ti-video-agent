@@ -94,13 +94,13 @@ test("clean-voice: voice.wav là 48000 Hz mono", async () => {
 
 test("clean-voice: hỏng sau bước chép -> không có voice.wav, không còn .part; .part cũ bị dọn", async () => {
   const { dir, cfg } = await setup("sine");
-  writeFileSync(join(dir, "voice.wav.part"), "rác");
+  writeFileSync(join(dir, `voice.wav.${process.pid}.part`), "rác");
   await assert.rejects(cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]), afterCopy: () => { throw new Error("sập"); } }), /sập/);
   assert.ok(!existsSync(join(dir, "voice.wav")));
-  assert.ok(!existsSync(join(dir, "voice.wav.part")));
-  writeFileSync(join(dir, "voice.wav.part"), "rác");
+  assert.ok(!existsSync(join(dir, `voice.wav.${process.pid}.part`)));
+  writeFileSync(join(dir, `voice.wav.${process.pid}.part`), "rác");
   await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]) });
-  assert.ok(existsSync(join(dir, "voice.wav")) && !existsSync(join(dir, "voice.wav.part")));
+  assert.ok(existsSync(join(dir, "voice.wav")) && !existsSync(join(dir, `voice.wav.${process.pid}.part`)));
 });
 
 test("clean-voice: no_speech xoá voice.wav cũ (chỉ file đó)", async () => {
@@ -119,4 +119,30 @@ test("clean-voice: demucs ném lỗi -> thư mục tạm bị xoá", async () =>
   await assert.rejects(cleanVoice(dir, { config: cfg, demucs: async (_i, o) => { outDir = o; throw new Error("demucs hỏng"); } }), /demucs hỏng/);
   assert.ok(!existsSync(dirname(outDir)));
   assert.ok(!existsSync(join(dir, "voice.wav")));
+});
+
+test("clean-voice: .part cũ (quá 1 giờ, mọi pid) bị dọn ở nhánh no_speech và up_to_date; .part mới của tiến trình khác giữ lại", async () => {
+  const { dir, cfg } = await setup("sine");
+  const old = new Date(Date.now() - 2 * 3600 * 1000);
+  const stale = join(dir, "voice.wav.99999.part");
+  writeFileSync(stale, "cũ"); utimesSync(stale, old, old);
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ segments: [] }));
+  await cleanVoice(dir, { config: cfg, demucs: async () => {} });
+  assert.ok(!existsSync(stale), "no_speech");
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ segments: [{}] }));
+  await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]) });
+  writeFileSync(stale, "cũ"); utimesSync(stale, old, old);
+  const fresh = join(dir, "voice.wav.88888.part");
+  writeFileSync(fresh, "đang chạy");
+  const r = await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]) });
+  assert.equal(r.skipped, "up_to_date");
+  assert.ok(!existsSync(stale), "up_to_date");
+  assert.ok(existsSync(fresh), "tiến trình khác đang chạy không bị đụng");
+});
+
+test("clean-voice: .part dùng tên riêng theo pid", async () => {
+  const { dir, cfg } = await setup("sine");
+  let seen;
+  await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]), afterCopy: (p) => { seen = p; } });
+  assert.equal(basename(seen), `voice.wav.${process.pid}.part`);
 });
