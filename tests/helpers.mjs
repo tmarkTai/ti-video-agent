@@ -1,10 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const roots = [];
+process.on("exit", () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+
 export function makeEnv() {
   const root = mkdtempSync(join(tmpdir(), "va-test-"));
+  roots.push(root);
   const driveMedia = join(root, "Drive của tôi", "Media");
   const raw = join(driveMedia, "Video thô");
   const workDir = join(root, "work");

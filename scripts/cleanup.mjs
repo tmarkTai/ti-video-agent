@@ -6,7 +6,8 @@ import { parseArgs, isMain } from "./lib/media.mjs";
 function refuse(why) { return new Error(`Từ chối xoá: ${why}`); }
 
 export async function cleanup({ config, code, days = 14, now = Date.now() }) {
-  if (typeof code !== "string" || !code || code === "." || code === ".." || /[\\/]/.test(code) || code.includes("..")) {
+  if (!Number.isFinite(days) || days < 0) throw new Error(`days phải là số không âm (nhận ${days})`);
+  if (typeof code !== "string" || !code || code === "." || code === ".." || /[\\/]/.test(code) || code.includes("..") || code.startsWith("_")) {
     throw refuse(`mã clip không hợp lệ (${JSON.stringify(code)})`);
   }
   const work = resolve(config.workDir);
@@ -27,10 +28,13 @@ export async function cleanup({ config, code, days = 14, now = Date.now() }) {
 
 if (isMain(import.meta.url)) {
   const { flags } = parseArgs(process.argv.slice(2));
+  const daysRaw = flags.days === undefined ? "14" : flags.days;
+  const days = typeof daysRaw === "string" && daysRaw.trim() !== "" ? Number(daysRaw) : NaN;
+  if (!Number.isFinite(days) || days < 0) { console.error(`--days phải là số không âm, nhận được: ${JSON.stringify(flags.days)}`); process.exit(2); }
   if (typeof flags.posted !== "string") { console.error("Cách dùng: cleanup.mjs --posted <mã clip> --days 14"); process.exit(2); }
   try {
     const config = loadConfig(typeof flags.config === "string" ? flags.config : undefined);
-    console.log(JSON.stringify(await cleanup({ config, code: flags.posted, days: Number(flags.days ?? 14) })));
+    console.log(JSON.stringify(await cleanup({ config, code: flags.posted, days })));
   } catch (e) {
     console.error(e.message);
     process.exit(1);

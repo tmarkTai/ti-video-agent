@@ -94,3 +94,25 @@ test("cleanup: xoá khi posted.json đủ cũ, giữ khi còn mới hoặc thi�
   assert.ok(existsSync(join(env.workDir, "moi")));
   assert.ok(existsSync(join(env.workDir, "chuadang")));
 });
+
+test("cleanup: từ chối mã bắt đầu bằng _ (ví dụ _inbox)", async () => {
+  const { env, cfg } = cleanupEnv();
+  mkdirSync(join(env.workDir, "_inbox"));
+  writeFileSync(join(env.workDir, "_inbox", "posted.json"), JSON.stringify({ postedAt: "2000-01-01T00:00:00Z" }));
+  await assert.rejects(() => cleanup({ config: cfg, code: "_inbox", days: 14 }), /từ chối/i);
+  assert.ok(existsSync(join(env.workDir, "_inbox")));
+});
+
+test("cleanup: --days không hợp lệ -> thoát mã 2, không xoá", async () => {
+  const { env } = cleanupEnv();
+  mkdirSync(join(env.workDir, "cu"));
+  writeFileSync(join(env.workDir, "cu", "posted.json"), JSON.stringify({ postedAt: "2000-01-01T00:00:00Z" }));
+  for (const d of ["abc", "-1", ""]) {
+    const p = spawnSync("node", ["scripts/cleanup.mjs", "--config", env.configPath, "--posted", "cu", "--days", d], { encoding: "utf8" });
+    assert.equal(p.status, 2, `days=${d}`);
+    assert.ok(existsSync(join(env.workDir, "cu")));
+  }
+  const cfg = loadConfig(env.configPath);
+  await assert.rejects(() => cleanup({ config: cfg, code: "cu", days: NaN }), /days|ngày/i);
+  await assert.rejects(() => cleanup({ config: cfg, code: "cu", days: -3 }), /days|ngày/i);
+});
