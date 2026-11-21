@@ -46,3 +46,18 @@ test("scanText: trả match và index", () => {
   const r = scanText("abc 50tr", cfg);
   assert.deepEqual(r, [{ flag: 1, match: "50tr", index: 4 }]);
 });
+
+test("scanText: số tiền dạng 2tr5, 1tr2, 1.5 triệu", () => {
+  assert.deepEqual(scanText("2tr5", cfg).map((x) => x.match), ["2tr5"]);
+  assert.deepEqual(scanText("1tr2 một tháng", cfg).map((x) => x.match), ["1tr2"]);
+  assert.deepEqual(scanText("1.5 triệu", cfg).map((x) => x.match), ["1.5 triệu"]);
+  assert.deepEqual(scanText("1,5tr", cfg).map((x) => x.match), ["1,5tr"]);
+});
+
+test("scanText: chuẩn hoá NFC (NFD vẫn bị bắt)", () => {
+  const nfd = "chắc chắn".normalize("NFD");
+  assert.notEqual(nfd, "chắc chắn");
+  assert.equal(scanText(nfd, cfg).length, 1);
+  assert.equal(scanText("x", { bannedTerms: ["ĐỎ".normalize("NFD")] }).length, 0);
+  assert.equal(scanText("đỏ".normalize("NFD"), { bannedTerms: ["đỏ"] }).length, 1);
+});

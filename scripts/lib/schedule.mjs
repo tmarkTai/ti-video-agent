@@ -3,7 +3,9 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
 export function postingSlots(year, month, cfg) {
-  const [hh, mm] = (cfg.postTime ?? "19:30").split(":").map(Number);
+  const postTime = cfg.postTime ?? "19:30";
+  if (!/^\d{2}:\d{2}$/.test(postTime)) throw new Error(`postTime không hợp lệ: "${postTime}" (cần dạng HH:MM, ví dụ 19:30)`);
+  const [hh, mm] = postTime.split(":").map(Number);
   const time = `${pad(hh)}:${pad(mm)}:00+07:00`;
   const days = cfg.postDays ?? [1, 2, 3, 4, 5];
   const delay = cfg.fbDelayDays ?? 1;

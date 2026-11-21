@@ -30,3 +30,8 @@ test("postDays chỉ định và fbDelayDays", () => {
   assert.equal(s[0].tiktokAt, "2026-02-01T08:05:00+07:00");
   assert.equal(s[0].facebookAt, "2026-02-03T08:05:00+07:00");
 });
+
+test("postTime sai định dạng báo lỗi", () => {
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTime: "7:30" }), /postTime/);
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTime: "abc" }), /postTime/);
+});

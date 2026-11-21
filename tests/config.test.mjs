@@ -33,3 +33,27 @@ test("loadConfig ghi đè mặc định bằng giá trị trong file", () => {
 test("loadConfig báo lỗi tiếng Việt khi thiếu file", () => {
   assert.throws(() => loadConfig("/khong/ton/tai/config.json"), /Không tìm thấy file cấu hình/);
 });
+
+test("loadConfig: mảng mặc định không dùng chung giữa các lần gọi", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, "{}");
+  const a = loadConfig(p);
+  a.postDays.push(6); a.bannedTerms.push("x"); a.holidays.push("2026-01-01");
+  const b = loadConfig(p);
+  assert.deepEqual(b.postDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(b.bannedTerms, []);
+  assert.deepEqual(b.holidays, []);
+});
+
+test("loadConfig: phase không hợp lệ báo lỗi, null bị bỏ qua", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, JSON.stringify({ phase: "abc" }));
+  assert.throws(() => loadConfig(p), /phase/);
+  writeFileSync(p, JSON.stringify({ phase: null, postTime: null, bannedTerms: null }));
+  const c = loadConfig(p);
+  assert.equal(c.phase, "an_danh");
+  assert.equal(c.postTime, "19:30");
+  assert.deepEqual(c.bannedTerms, []);
+});

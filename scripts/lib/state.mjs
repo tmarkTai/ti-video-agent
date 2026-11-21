@@ -9,10 +9,10 @@ const EXTRA = {
 /** prev: trạng thái lưu trước khi vào "Lỗi". */
 export function canTransition(from, to, prev) {
   if (!STATUSES.includes(from) || !STATUSES.includes(to)) return false;
-  if (from === ERROR) return to !== ERROR && to === prev;
+  if (from === ERROR) return to === prev && prev !== ERROR;
   if (to === ERROR) return true;
   const i = STATUSES.indexOf(from);
-  if (STATUSES[i + 1] === to && to !== ERROR) return true;
+  if (STATUSES[i + 1] === to) return true;
   return (EXTRA[from] ?? []).includes(to);
 }
 
