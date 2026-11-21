@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { loadConfig } from "./lib/config.mjs";
 import { parseArgs, isMain } from "./lib/media.mjs";
 import { LOGIN_URL } from "./lib/tiktok-page.mjs";
-import { resolveProfileDir, defaultLaunch, LAUNCH_OPTIONS } from "./tiktok-upload.mjs";
+import { defaultLaunch, LAUNCH_OPTIONS } from "./tiktok-upload.mjs";
 
 export function parseLoginArgs(argv) {
   const { flags } = parseArgs(argv);
@@ -19,7 +19,8 @@ export function parseLoginArgs(argv) {
 }
 
 export async function tiktokLogin({ config, launch = defaultLaunch, log = (m) => console.error(m) }) {
-  const profileDir = resolveProfileDir(config);
+  const profileDir = config?.profileDir;
+  if (!profileDir) throw new Error("Cấu hình thiếu profileDir (thư mục hồ sơ trình duyệt)");
   mkdirSync(profileDir, { recursive: true, mode: 0o700 });
   const context = await launch(profileDir, { ...LAUNCH_OPTIONS });
   let done;

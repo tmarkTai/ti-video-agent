@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, truncateSync, existsSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
-import { tmpdir, homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  upload, parseUploadArgs, checkSchedule, exitCodeFor, resolveProfileDir, randomPauseMs, TikTokError,
+  upload, parseUploadArgs, checkSchedule, exitCodeFor, randomPauseMs, TikTokError, postClickSignalHandler, emitAndExit,
   failureJson, pruneDebugDirs, MAX_CAPTION_CHARS,
 } from "../scripts/tiktok-upload.mjs";
 import { tiktokLogin, parseLoginArgs } from "../scripts/tiktok-login.mjs";
@@ -174,10 +174,35 @@ test("pruneDebugDirs: xoá thư mục debug quá 14 ngày, giữ cái mới, quy
   assert.ok(existsSync(stray), "chỉ xoá thư mục có tên dạng thời điểm");
 });
 
-test("resolveProfileDir: mặc định ~/VideoAgent/browser-profile, tự mở rộng ~", () => {
-  assert.equal(resolveProfileDir({}), join(homedir(), "VideoAgent", "browser-profile"));
-  assert.equal(resolveProfileDir({ profileDir: "~/x/y" }), join(homedir(), "x", "y"));
-  assert.equal(resolveProfileDir({ profileDir: "/abs/p" }), "/abs/p");
+test("upload: cấu hình thiếu profileDir (loadConfig luôn có) -> mã 1, không mở trình duyệt", async () => {
+  const { root, config } = baseCfg();
+  const { file, captionFile } = writeInputs(root);
+  await assert.rejects(
+    upload({ config: { workDir: config.workDir }, file, captionFile, account: "a", schedule: SCHEDULE, now: NOW, launch: async () => { throw new Error("không được mở"); } }),
+    (e) => exitCodeFor(e) === 1 && /profileDir/.test(e.message),
+  );
+});
+
+test("postClickSignalHandler: bị ngắt sau khi bấm -> in JSON maybeScheduled, thoát 6", () => {
+  const out = [];
+  let code;
+  const h = postClickSignalHandler({ scheduledAt: "2026-12-01T12:30:00.000Z" }, { write: (s) => out.push(s), exit: (c) => { code = c; } });
+  h("SIGTERM");
+  assert.equal(code, 6);
+  const j = JSON.parse(out.join("").trim());
+  assert.equal(j.ok, false);
+  assert.equal(j.exitCode, 6);
+  assert.equal(j.maybeScheduled, true);
+  assert.equal(j.scheduledAt, "2026-12-01T12:30:00.000Z");
+  assert.match(j.message, /SIGTERM/);
+});
+
+test("emitAndExit: ghi stdout lỗi vẫn thoát đúng mã", () => {
+  for (const c of [0, 6]) {
+    let code;
+    emitAndExit({ ok: c === 0 }, c, { write: () => { throw Object.assign(new Error("EPIPE"), { code: "EPIPE" }); }, exit: (x) => { code = x; } });
+    assert.equal(code, c);
+  }
 });
 
 test("UPLOAD_URL và LOGIN_URL là trang TikTok, khác nhau", () => {
@@ -332,12 +357,15 @@ async function runFake(query, extra = {}) {
     res = await upload({
       config, file: inputs.file, captionFile: inputs.captionFile, account: extra.account ?? "ti_u40",
       schedule: extra.schedule ?? SCHEDULE, now: NOW, clock: extra.clock, url: `${FAKE}?${query}`, dryRun: extra.dryRun ?? false,
-      launch, pause: async () => {}, timeouts: FAST,
-      onBeforeClose: async (page) => { log = await page.evaluate(() => window.__log).catch(() => null); },
+      launch, pause: async () => {}, timeouts: { ...FAST, ...extra.timeouts },
+      // rawOnBeforeClose: hook truyền thẳng (có thể ném lỗi đồng bộ); khi đó __log được đọc ở patchPage.
+      onBeforeClose: extra.rawOnBeforeClose ?? (async (page) => { log = await page.evaluate(() => window.__log).catch(() => null); }),
     });
   } catch (e) { err = e; }
-  if (log) assert.equal(log.postedNow, false, "không bao giờ bấm nút Đăng/Post (đăng ngay)");
-  if (log) assert.equal(log.suggestionPicked, 0, "không bao giờ chọn nhầm gợi ý hashtag");
+  if (extra.getLog) log = extra.getLog();
+  assert.ok(log, "phải đọc được window.__log của trang giả");
+  assert.equal(log.postedNow, false, "không bao giờ bấm nút Đăng/Post (đăng ngay)");
+  assert.equal(log.suggestionPicked, 0, "không bao giờ chọn nhầm gợi ý hashtag");
   return { root, config, inputs, log, err, res };
 }
 
@@ -383,7 +411,22 @@ for (const caption of [
   test(`trình duyệt: caption nhiều dòng, hashtag cuối dòng, danh sách gợi ý đang mở -> đến nguyên văn (${JSON.stringify(caption).slice(0, 30)}…)`, { skip: skipBrowser }, async () => {
     const { log, err } = await runFake("state=ok", { inputs: { caption } });
     assert.equal(err, undefined, err?.stack);
-    assert.equal(log.caption.normalize("NFC"), caption);
+    const lines = caption.split("\n");
+    // Dựng lại caption từ sự kiện thô (beforeinput) sau lần xoá cuối cùng — không dùng code của script.
+    const evs = log.inputs;
+    const lastDelete = evs.map((e) => e.inputType).lastIndexOf("deleteContentBackward");
+    assert.ok(lastDelete >= 0, "đã xoá chữ có sẵn");
+    let rebuilt = "";
+    for (const e of evs.slice(lastDelete + 1)) {
+      if (e.inputType === "insertText") rebuilt += e.data;
+      else if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") rebuilt += "\n";
+      else assert.fail(`sự kiện lạ trong ô mô tả: ${JSON.stringify(e)}`);
+    }
+    assert.equal(rebuilt.normalize("NFC"), caption);
+    // Cấu trúc khối trong ô: mỗi dòng (kể cả dòng trống) là một nút con.
+    assert.equal(log.blocks.length, lines.length, JSON.stringify(log.blocks));
+    log.blocks.forEach((b, i) => assert.equal(b.normalize("NFC"), lines[i], `khối ${i}`));
+    assert.equal(log.keys.filter((k) => k === "Enter").length, lines.length - 1, "số lần Enter = số dòng − 1");
     assert.ok(log.escapes >= 1, "đã đóng danh sách gợi ý bằng Escape");
     assert.equal(log.confirmClicks, 1);
   });
@@ -401,6 +444,93 @@ for (const [name, query] of [
     assert.equal(log.confirmClicks, 0);
   });
 }
+
+test("trình duyệt: công tắc tự tắt sau khi điền ngày giờ (nút vẫn hiện) -> mã 4, không bấm", { skip: skipBrowser }, async () => {
+  const { log, err } = await runFake("state=ok&quirk=toggle_off_later");
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 4, err.stack);
+  assert.match(err.message, /Công tắc lên lịch đã tắt/);
+  assert.equal(log.confirmClicks, 0);
+});
+
+test("trình duyệt: hộp thoại lạ hiện ngay sau khi bật lịch -> mã 4 trước khi điền ô ngày", { skip: skipBrowser }, async () => {
+  const { log, err } = await runFake("state=ok&dialog=after_toggle");
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 4, err.stack);
+  assert.equal(log.dateInputs, 0, "guard chạy giữa công tắc và ô ngày");
+  assert.equal(log.confirmClicks, 0);
+});
+
+test("trình duyệt: tải không bao giờ xong, thanh bên có sẵn chữ 'Đã tải lên' -> mã 4 trước khi bấm", { skip: skipBrowser }, async () => {
+  const { log, err } = await runFake("state=ok&quirk=never_uploaded", { timeouts: { upload: 1500 } });
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 4, err.stack);
+  assert.match(err.message, /tải video xong/);
+  assert.equal(log.confirmClicks, 0);
+});
+
+test("trình duyệt: câu báo thành công có sẵn ở thanh bên, bấm xong không có báo mới -> mã 6", { skip: skipBrowser }, async () => {
+  const { log, err } = await runFake("state=ok&quirk=stale_toast", { timeouts: { confirm: 1500 } });
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 6, err.stack);
+  assert.equal(err.maybeScheduled, true);
+  assert.equal(log.confirmClicks, 1);
+});
+
+test("trình duyệt: lỗi ở lần gọi getByText thứ hai sau khi bấm -> mã 6, bấm đúng 1 lần", { skip: skipBrowser }, async () => {
+  const doneSrc = labelRegex(LABELS.scheduledDone).source;
+  const { log, err } = await runFake("state=ok", {
+    patchPage: (page) => {
+      const orig = page.getByText.bind(page);
+      let n = 0;
+      page.getByText = (t, o) => {
+        if (t instanceof RegExp && t.source === doneSrc && ++n === 2) throw new Error("lỗi tiêm vào sau khi bấm");
+        return orig(t, o);
+      };
+    },
+  });
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 6, err.stack);
+  assert.equal(err.maybeScheduled, true);
+  assert.equal(log.confirmClicks, 1);
+});
+
+test("trình duyệt: sau khi bấm có trình bắt SIGINT/SIGTERM/SIGHUP, xong thì gỡ; onBeforeClose ném lỗi đồng bộ vẫn thành công", { skip: skipBrowser }, async () => {
+  const sigs = ["SIGINT", "SIGTERM", "SIGHUP"];
+  const ours = (s) => process.listeners(s).filter((f) => f.name === "tiktokPostClickSignal").length;
+  let during;
+  let shotLog;
+  const { log, err, res } = await runFake("state=ok", {
+    // Đọc __log lúc chụp ảnh kết quả (sau khi bấm), vì hook dưới đây ném lỗi đồng bộ.
+    patchPage: (page) => {
+      const orig = page.screenshot.bind(page);
+      page.screenshot = async (o) => { shotLog = await page.evaluate(() => window.__log); return orig(o); };
+    },
+    getLog: () => shotLog,
+    rawOnBeforeClose: () => {
+      during = sigs.map(ours);
+      // Bộ bắt tín hiệu in JSON maybeScheduled và thoát 6
+      const h = process.listeners("SIGTERM").find((f) => f.name === "tiktokPostClickSignal");
+      assert.equal(typeof h, "function");
+      throw new Error("hook ném lỗi đồng bộ");
+    },
+  });
+  assert.equal(err, undefined, err?.stack);
+  assert.equal(res.ok, true);
+  assert.equal(log.confirmClicks, 1);
+  assert.deepEqual(during, [1, 1, 1], "đang cài trình bắt tín hiệu sau khi bấm");
+  assert.deepEqual(sigs.map(ours), [0, 0, 0], "đã gỡ khi xong");
+});
+
+test("trình duyệt: lỗi Playwright trước khi bấm (gõ phím hỏng) -> mã 4 kèm ảnh chụp, không phải 1", { skip: skipBrowser }, async () => {
+  const { log, err, config } = await runFake("state=ok", {
+    patchPage: (page) => { page.keyboard.insertText = async () => { throw new Error("page.keyboard.insertText: Timeout 15000ms exceeded."); }; },
+  });
+  assert.ok(err, "phải lỗi");
+  assert.equal(exitCodeFor(err), 4, err.stack);
+  assert.ok(debugFiles(config).some((f) => f.endsWith(".png")));
+  assert.equal(log.confirmClicks, 0);
+});
 
 test("trình duyệt: tới lúc xác nhận thì giờ hẹn đã quá gần -> mã 4, không bấm", { skip: skipBrowser }, async () => {
   const schedule = new Date(NOW + 25 * 60000).toISOString();
@@ -457,6 +587,7 @@ for (const [name, query, account, code] of [
 ]) {
   test(`trình duyệt: ${name}, có ảnh chụp và HTML`, { skip: skipBrowser }, async () => {
     const { err, log, config } = await runFake(query, { account });
+    assert.equal(log.postedNow, false);
     assert.ok(err, "phải lỗi");
     assert.equal(exitCodeFor(err), code, err.stack);
     const files = debugFiles(config);
