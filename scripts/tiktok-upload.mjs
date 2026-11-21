@@ -3,7 +3,7 @@
  * hồ sơ <profileDir> mà chủ kênh đã đăng nhập bằng tiktok-login.mjs).
  *
  *   node scripts/tiktok-upload.mjs --file <mp4|mov|webm> --caption-file <txt> --schedule <ISO có múi giờ>
- *        --account <tên tài khoản> [--dry-run] [--url <trang tải lên>] [--config p]
+ *        --account <tên tài khoản> [--dry-run] [--url <trang tải lên>] [--result-file <json>] [--force-rerun] [--config p]
  *
  * Thành công: một dòng JSON {ok:true, dryRun, scheduledAt, scheduledLocal, timeZone, reference, screenshot}.
  *   scheduledAt là giờ ĐỌC LẠI từ ô ngày/giờ trên trang (đổi về ISO UTC); screenshot có thể null nếu chụp lỗi.
@@ -16,6 +16,16 @@
  *   5 giờ hẹn sai (ngoài 20 phút – 10 ngày, thiếu múi giờ, ngày/giờ không có thật, giây khác 0) — kiểm trước khi mở trình duyệt;
  *   6 ĐÃ BẤM xác nhận nhưng không chắc kết quả (maybeScheduled: true) — bài có thể đã được hẹn,
  *     TUYỆT ĐỐI không chạy lại, chủ kênh kiểm tay trên TikTok Studio.
+ *
+ * --result-file <json>: bản ghi trạng thái của MỘT video (dùng một file cho mỗi clip), ghi nguyên tử (.part rồi đổi tên):
+ *   {state:"started", file, sha256, scheduledAt, startedAt}            trước khi mở trình duyệt
+ *   {state:"clicking", …, clickingAt}                                  ngay trước lần bấm xác nhận
+ *   {state:"scheduled"|"maybe_scheduled"|"failed", exitCode, scheduledAt, scheduledLocal, timeZone, reference,
+ *     finishedAt, message?}                                            kết quả cuối
+ *   --dry-run ghi state "dry_run" (không bao giờ chặn lần chạy thật, và không ghi đè bản ghi đang bảo vệ).
+ *   Nếu file đã có sẵn, cùng sha256 với video này và state là clicking/maybe_scheduled → từ chối chạy, thoát 6
+ *   (maybeScheduled:true); state scheduled → thoát 0 kèm kết quả đã ghi (alreadyScheduled:true); trừ khi có --force-rerun.
+ *   Không ghi được bản ghi TRƯỚC lần bấm → thoát 1, chưa bấm gì. Không ghi được SAU lần bấm → vẫn trả kết quả thật.
  *
  * Luật an toàn:
  *   - Luôn chạy có giao diện (headless: false); mỗi lần chạy một file; dừng 0,5–2 giây ngẫu nhiên giữa các thao tác.
@@ -33,6 +43,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { extname, join } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { parseArgs, isMain } from "./lib/media.mjs";
+import { sha256File, writeResultAtomic, readResult, rerunGuard, isGuarding } from "./lib/result-file.mjs";
 import {
   TikTokError, UPLOAD_URL, SCHEDULE_MIN_MINUTES, SCHEDULE_MAX_DAYS, SCHEDULE_MINUTE_STEP, PAUSE_MIN_MS, PAUSE_MAX_MS,
   detectState, readAccount, attachVideo, fillCaption, setSchedule, verifySchedule, findConfirm, snapshotDone, waitDone,
@@ -42,10 +53,11 @@ import {
 export { TikTokError };
 
 const USAGE = [
-  "Cách dùng: tiktok-upload.mjs --file <mp4|mov|webm> --caption-file <txt> --schedule <ISO có múi giờ, ví dụ 2026-12-01T19:30:00+07:00> --account <tên tài khoản> [--dry-run] [--url <trang tải lên>] [--config p]",
+  "Cách dùng: tiktok-upload.mjs --file <mp4|mov|webm> --caption-file <txt> --schedule <ISO có múi giờ, ví dụ 2026-12-01T19:30:00+07:00> --account <tên tài khoản> [--dry-run] [--url <trang tải lên>] [--result-file <json>] [--force-rerun] [--config p]",
   "Mã thoát: 0 xong; 1 sai đối số/file/caption/cấu hình; 2 cần đăng nhập; 3 sai tài khoản;",
   "  4 giao diện không như mong đợi (chưa bấm xác nhận, chưa đăng gì); 5 giờ hẹn sai;",
   "  6 đã bấm xác nhận nhưng không chắc kết quả (CÓ THỂ đã hẹn) — không chạy lại, kiểm tay.",
+  "--result-file: bản ghi trạng thái của video; cùng video đã ở clicking/maybe_scheduled thì từ chối (mã 6), scheduled thì thoát 0; --force-rerun bỏ qua.",
 ].join("\n");
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 export const LAUNCH_OPTIONS = Object.freeze({ channel: "chrome", headless: false, viewport: null });
@@ -66,6 +78,8 @@ export function parseUploadArgs(argv) {
     url: str("url"),
     config: str("config"),
   };
+  if (str("result-file")) a.resultFile = str("result-file");
+  if (flags["force-rerun"] === true) a.forceRerun = true;
   const missing = ["file", "caption-file", "schedule", "account"].filter((k) => !str(k));
   if (missing.length) throw new TikTokError(1, `Thiếu --${missing.join(", --")}.\n${USAGE}`);
   return a;
@@ -196,8 +210,47 @@ export async function upload({
   config, file, captionFile, schedule, account, dryRun = false, url = UPLOAD_URL, now = Date.now(), clock,
   launch = defaultLaunch, pause = defaultPause, timeouts = {}, onBeforeClose, log = (m) => console.error(m),
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  resultFile, forceRerun = false, writeResult = writeResultAtomic,
 }) {
   const { caption, sc } = preflight({ file, captionFile, account, schedule, now, config });
+
+  // Bản ghi kết quả (chống đăng đúp khi sập sau lần bấm mà người gọi chưa kịp ghi lại).
+  let base = null;
+  let canWrite = false;
+  if (resultFile) {
+    let sha256;
+    try { sha256 = sha256File(file); } catch (e) { throw new TikTokError(1, `Không tính được sha256 của ${file}: ${e.message}`); }
+    base = { file, sha256, scheduledAt: sc.date.toISOString(), startedAt: new Date().toISOString() };
+    const existing = readResult(resultFile);
+    canWrite = true;
+    if (dryRun) {
+      if (isGuarding(existing, sha256)) { canWrite = false; log(`Bản ghi ${resultFile} đang bảo vệ video này (${existing.state}); --dry-run không ghi đè.`); }
+    } else {
+      const g = rerunGuard(existing, sha256, { forceRerun });
+      if (g.action === "maybe") {
+        const err = new TikTokError(6, `Bản ghi ${resultFile} cho video này đang ở trạng thái "${g.record.state}": bài CÓ THỂ đã được hẹn. KHÔNG chạy lại; chủ kênh kiểm tay trên TikTok Studio (chỉ chạy lại khi chủ kênh đã kiểm: --force-rerun).`);
+        Object.assign(err, { maybeScheduled: true, scheduledAt: g.record.scheduledAt ?? null, screenshot: null });
+        throw err;
+      }
+      if (g.action === "scheduled") {
+        const r = g.record;
+        log(`Bản ghi ${resultFile}: video này đã được hẹn rồi; không làm gì thêm.`);
+        return { ok: true, dryRun: false, alreadyScheduled: true, scheduledAt: r.scheduledAt ?? null, scheduledLocal: r.scheduledLocal ?? null, timeZone: r.timeZone ?? null, reference: r.reference ?? null, screenshot: null };
+      }
+    }
+  }
+  const saveResult = (fields) => writeResult(resultFile, { ...base, ...fields, state: dryRun ? "dry_run" : fields.state });
+  const mustSave = (fields) => {
+    if (!canWrite) return;
+    try { saveResult(fields); } catch (e) { throw new TikTokError(1, `Không ghi được file kết quả ${resultFile}: ${e.message}`, { cause: e }); }
+  };
+  // Kết quả cuối: lỗi ghi chỉ ghi log, không bao giờ đổi kết quả thật.
+  const finalize = (fields) => {
+    if (!canWrite) return;
+    try { saveResult({ ...fields, finishedAt: new Date().toISOString() }); } catch (e) { log(`Không ghi được kết quả cuối vào ${resultFile} (không ảnh hưởng kết quả): ${e.message}`); }
+  };
+  mustSave({ state: "started" });
+
   const t0 = Date.now();
   const clk = clock ?? (() => now + (Date.now() - t0));
   try { pruneDebugDirs(config.workDir, clk()); } catch {}
@@ -206,7 +259,13 @@ export async function upload({
   const profileDir = config.profileDir;
   mkdirSync(profileDir, { recursive: true, mode: 0o700 });
   log(`Mở Chrome với hồ sơ ${profileDir}`);
-  const context = await launch(profileDir, { ...LAUNCH_OPTIONS });
+  let context;
+  try {
+    context = await launch(profileDir, { ...LAUNCH_OPTIONS });
+  } catch (e) {
+    finalize({ state: "failed", exitCode: 1, message: String(e?.message ?? e).split("\n")[0] });
+    throw e;
+  }
   let page;
   let clicked = false;
   let onSignal = null;
@@ -255,7 +314,8 @@ export async function upload({
     if (dryRun) {
       log("--dry-run: dừng trước nút xác nhận cuối");
     } else {
-      // Không có await nào giữa lần kiểm lại và lần bấm.
+      // Không có await nào giữa lần kiểm lại và lần bấm (ghi bản ghi là đồng bộ). Ghi không được → chưa bấm, mã 1.
+      mustSave({ state: "clicking", scheduledAt, clickingAt: new Date().toISOString() });
       clicked = true;
       onSignal = postClickSignalHandler({ scheduledAt });
       for (const sig of SIGNALS) process.prependListener(sig, onSignal);
@@ -264,6 +324,7 @@ export async function upload({
       reference = await waitDone(page, before, { timeout: t.confirm });
       if (reference === null) throw new TikTokError(6, "Đã bấm xác nhận nhưng không thấy báo đã lên lịch.");
     }
+    finalize({ state: "scheduled", exitCode: 0, scheduledAt, scheduledLocal: `${set.date} ${set.time}`, timeZone, reference });
 
     let screenshot = null;
     try {
@@ -295,6 +356,7 @@ export async function upload({
       } catch {}
     }
     if (clicked && err.screenshot === undefined) err.screenshot = null;
+    finalize({ state: err.maybeScheduled ? "maybe_scheduled" : "failed", exitCode: exitCodeFor(err), scheduledAt, scheduledLocal: null, timeZone, reference: null, message: err.message });
     throw err;
   } finally {
     if (onBeforeClose && page) { try { await onBeforeClose(page); } catch {} }
