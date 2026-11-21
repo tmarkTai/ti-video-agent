@@ -93,3 +93,51 @@ export async function detectSpeech(wav, { noiseDb = -38, minSilence = 0.25, runn
   if (duration - pos > 1e-3) speech.push({ start: r6(pos), end: r6(duration) });
   return speech;
 }
+
+export const ALIGN_EARLY = 0.15;
+export const ALIGN_LATE = 0.3;
+export const MIN_WORD = 0.08;
+export const ALIGN_SNAP = 0.6;
+
+/**
+ * Chỉnh mốc từ cho khớp các đoạn có tiếng đo từ âm thanh (hàm thuần, không cần model). Mỗi từ thuộc đoạn trùm nhiều nhất
+ * (không trùm đoạn nào -> đoạn gần nhất). Nhóm từ liên tiếp cùng đoạn bị lệch sớm hơn đoạn quá 0,15 s thì dịch cả nhóm
+ * (giữ nhịp giữa các từ) cho khớp; từ không được kết thúc quá 0,3 s sau đoạn; từ đơn điệu, dài tối thiểu 0,08 s.
+ * Luôn trả đủ số từ.
+ */
+export function alignWordsToSpeech(words, speech) {
+  if (!words?.length || !speech?.length) return words ?? [];
+  const out = words.map((x) => ({ ...x }));
+  const owner = out.map((x) => {
+    let best = -1, bestOv = 0;
+    speech.forEach((iv, i) => {
+      const ov = Math.min(x.end, iv.end) - Math.max(x.start, iv.start);
+      if (ov > bestOv) { bestOv = ov; best = i; }
+    });
+    if (best >= 0) return best;
+    const c = (x.start + x.end) / 2;
+    const dist = (iv) => (c < iv.start ? iv.start - c : c > iv.end ? c - iv.end : 0);
+    return speech.reduce((b, iv, i) => (dist(iv) < dist(speech[b]) ? i : b), 0);
+  });
+  for (let g = 0; g < out.length;) {
+    let h = g;
+    while (h + 1 < out.length && owner[h + 1] === owner[g]) h++;
+    const iv = speech[owner[g]];
+    const lowest = iv.start - ALIGN_EARLY;
+    if (out[g].start < lowest) {
+      const d = lowest - out[g].start;
+      for (let i = g; i <= h; i++) { out[i].start += d; out[i].end += d; }
+    }
+    const late = out[g].start - iv.start; // từ đầu đoạn tiếng trễ so với lúc bắt đầu tiếng: kéo về
+    if (late > 0.05 && late <= ALIGN_SNAP) out[g].start = iv.start;
+    for (let i = g; i <= h; i++) out[i].end = Math.min(out[i].end, iv.end + ALIGN_LATE);
+    g = h + 1;
+  }
+  for (let i = 0; i < out.length; i++) {
+    if (i > 0) out[i].start = Math.max(out[i].start, out[i - 1].start);
+    out[i].end = Math.max(out[i].end, out[i].start + MIN_WORD);
+    out[i].start = r6(out[i].start);
+    out[i].end = r6(out[i].end);
+  }
+  return out;
+}

@@ -145,3 +145,44 @@ test("cut-plan CLI: inbox không có voice.wav -> mã thoát 3 và thông báo t
   assert.equal(usage.status, 2);
   assert.match(usage.stderr, /3/);
 });
+
+import { alignWordsToSpeech } from "../scripts/lib/silence.mjs";
+
+test("alignWordsToSpeech: từ sớm đều 1 s được kéo vào đoạn có tiếng của chúng", () => {
+  const speech = [{ start: 2, end: 5 }];
+  const words = [0, 1, 2, 3, 4].map((i) => w(1 + i * 0.5, 1.4 + i * 0.5, "t" + i)); // lẽ ra bắt đầu ở 2
+  const r = alignWordsToSpeech(words, speech);
+  assert.equal(r.length, words.length);
+  assert.ok(r[0].start >= 2 - 0.15 - 1e-9, `từ đầu ${r[0].start}`);
+  assert.ok(r.every((x) => x.end <= 5 + 0.3 + 1e-9));
+  for (let i = 1; i < r.length; i++) assert.ok(r[i].start >= r[i - 1].start);
+  near(r[1].start - r[0].start, 0.5, 1e-6); // giữ nhịp giữa các từ
+});
+
+test("alignWordsToSpeech: không bao giờ bỏ từ đầu cụm; từ độ dài 0 được tối thiểu 0,08 s", () => {
+  const speech = [{ start: 1, end: 2 }, { start: 4, end: 5 }];
+  const words = [w(4.0, 4.0, "Chắc"), w(4.2, 4.5, "là")];
+  const r = alignWordsToSpeech(words, speech);
+  assert.deepEqual(r.map((x) => x.text), ["Chắc", "là"]);
+  assert.ok(r[0].end - r[0].start >= 0.08 - 1e-9);
+});
+
+test("alignWordsToSpeech: từ nằm giữa hai đoạn thì thuộc đoạn trùm nhiều hơn; từ đã đúng chỗ thì giữ nguyên", () => {
+  const speech = [{ start: 1, end: 2 }, { start: 2.2, end: 4 }];
+  const r = alignWordsToSpeech([w(1.02, 1.8, "a"), w(1.9, 2.9, "b")], speech); // b: trùm 0.1 đoạn 1, 0.7 đoạn 2
+  near(r[0].start, 1.02); near(r[0].end, 1.8);
+  assert.ok(r[1].end <= 4.3 + 1e-9 && r[1].start >= 2.2 - 0.15 - 1e-9, `b = ${r[1].start}-${r[1].end}`);
+});
+
+test("alignWordsToSpeech: không có đoạn tiếng -> trả nguyên", () => {
+  const words = [w(1, 1.2)];
+  assert.deepEqual(alignWordsToSpeech(words, []), words);
+});
+
+test("alignWordsToSpeech: từ đầu một đoạn tiếng bị trễ <= 0,6 s thì kéo về lúc bắt đầu tiếng; trễ hơn thì giữ", () => {
+  const speech = [{ start: 2.3, end: 6 }];
+  const r = alignWordsToSpeech([w(2.8, 3.1, "Mắc"), w(3.2, 3.5, "cười")], speech);
+  near(r[0].start, 2.3); near(r[1].start, 3.2);
+  const far = alignWordsToSpeech([w(3.5, 3.8, "x")], speech);
+  near(far[0].start, 3.5);
+});

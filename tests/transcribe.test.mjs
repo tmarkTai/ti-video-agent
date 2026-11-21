@@ -91,7 +91,7 @@ test("transcribe: luôn chép từ audio.wav gốc (không dùng giọng đã t�
   const whisper = async (wav, opts) => { calls.push({ wav, prompt: opts.prompt }); return { transcription: [] }; };
   await transcribe(dir, { config: { ...cfg, vocabulary: "canh chua, Ti" }, whisper });
   assert.ok(calls.every((c) => c.wav === join(dir, "audio.wav")));
-  assert.deepEqual(calls.map((c) => c.prompt), ["", "canh chua, Ti"]);
+  assert.deepEqual([...new Set(calls.map((c) => c.prompt))], ["", "canh chua, Ti"]);
 });
 
 test("transcribe: prompt làm sụp lời (ít từ hơn hẳn) -> giữ bản không prompt; không có vocabulary thì chạy một lần", async () => {
@@ -102,9 +102,9 @@ test("transcribe: prompt làm sụp lời (ít từ hơn hẳn) -> giữ bản k
   assert.equal(out.segments[0].words.length, 10);
   const none = await transcribe(dir, { config: { ...cfg, vocabulary: "x" }, whisper: async (_w, o) => (o.prompt ? few : { transcription: [] }) });
   assert.equal(none.segments.length, 0, "bản không prompt rỗng thì giữ rỗng");
-  let n = 0;
-  await transcribe(dir, { config: { ...cfg, vocabulary: "" }, whisper: async () => { n++; return many; } });
-  assert.equal(n, 1);
+  const prompts = [];
+  await transcribe(dir, { config: { ...cfg, vocabulary: "" }, whisper: async (_w, o) => { prompts.push(o.prompt); return many; } });
+  assert.deepEqual([...new Set(prompts)], [""], "không vocabulary thì không chạy lượt có prompt");
 });
 
 test("transcribe: đoạn dài thật có chứa câu ảo giác không bị bỏ; đoạn ngắn ảo giác vẫn bị bỏ", async () => {
@@ -210,4 +210,68 @@ test("echo: cùng một đoạn >= 4 từ lặp từ 3 lần trở lên (không 
   assert.equal(r.segments.length, 3);
   const two = cleanPromptRun({ ...t, segments: t.segments.slice(0, 3) }, "");
   assert.equal(two.segments.length, 3, "chỉ lặp 2 lần thì giữ nguyên");
+});
+
+import { buildWhisperArgs, dtwPresetFor, buildTranscript } from "../scripts/transcribe.mjs";
+
+test("dtwPresetFor: suy ra preset DTW từ tên file model", () => {
+  assert.equal(dtwPresetFor("/m/ggml-large-v3-turbo.bin"), "large.v3.turbo");
+  assert.equal(dtwPresetFor("/m/ggml-large-v3.bin"), "large.v3");
+  assert.equal(dtwPresetFor("/m/ggml-base.bin"), "base");
+  assert.equal(dtwPresetFor("/m/model-la.bin"), null);
+});
+
+test("buildWhisperArgs: bật DTW cần -nfa -dtw <preset>; không có preset thì không thêm", () => {
+  const a = buildWhisperArgs("/x/a.wav", "/m/ggml-large-v3-turbo.bin", "", "/o", { dtw: true });
+  const i = a.indexOf("-dtw");
+  assert.ok(i > 0 && a[i + 1] === "large.v3.turbo" && a.includes("-nfa"));
+  assert.ok(!buildWhisperArgs("/x/a.wav", "/m/ggml-large-v3-turbo.bin", "", "/o", { dtw: false }).includes("-dtw"));
+  assert.ok(!buildWhisperArgs("/x/a.wav", "/m/lạ.bin", "", "/o", { dtw: true }).includes("-dtw"));
+  assert.equal(buildWhisperArgs("/x/a.wav", "/m/ggml-base.bin", "gợi ý", "/o", {}).includes("--prompt"), true);
+});
+
+const dtok = (text, from, to, p, dtw) => ({ text, offsets: { from, to }, p, t_dtw: dtw });
+
+test("buildTranscript: có t_dtw -> timing 'dtw', mốc từ lấy từ t_dtw - 0,2 s; không có -> 'token'", () => {
+  const j = { transcription: [seg(0, 1000, " Mắc cười", [dtok("[_BEG_]", 0, 0, 0.7, -1), dtok(" M", 80, 440, 0.9, 280), dtok("ắc", 440, 900, 0.9, 288), dtok(" cười", 900, 1000, 0.9, 302)])] };
+  const t = buildTranscript(j);
+  assert.equal(t.timing, "dtw");
+  assert.equal(t.segments[0].words[0].text, "Mắc");
+  assert.equal(t.segments[0].words[0].start, 2.6, "t_dtw trừ 0,2 s (DTW trễ so với lúc bắt đầu phát âm)");
+  assert.equal(t.segments[0].words[1].start, 2.82);
+  assert.ok(t.segments[0].start <= 2.6, "đoạn phải bắt đầu không muộn hơn từ đầu, để lọc theo start không làm rơi chữ đầu câu");
+  assert.ok(t.segments[0].end >= t.segments[0].words.at(-1).end);
+  const t2 = buildTranscript({ transcription: [seg(0, 900, " Xin", [tok(" Xin", 0, 400, 0.9)])] });
+  assert.equal(t2.timing, "token");
+});
+
+test("transcribe: ghi timing; chạy DTW hỏng -> quay về mốc token", async () => {
+  const { dir, cfg } = await setup("sine");
+  const good = { transcription: [seg(0, 900, " Xin chào", [dtok(" Xin", 0, 400, 0.9, 10), dtok(" chào", 400, 900, 0.9, 50)])] };
+  const plainJson = { transcription: [seg(0, 900, " Xin chào", [tok(" Xin", 0, 400, 0.9), tok(" chào", 400, 900, 0.9)])] };
+  const out = await transcribe(dir, { config: cfg, whisper: async () => good, detect: async () => [] });
+  assert.equal(out.timing, "dtw");
+  assert.equal(JSON.parse(readFileSync(join(dir, "transcript.json"), "utf8")).timing, "dtw");
+  const calls = [];
+  const fb = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => { calls.push(!!o.dtw); if (o.dtw) throw new Error("dtw hỏng"); return plainJson; } });
+  assert.equal(fb.timing, "token");
+  assert.ok(calls.includes(true) && calls.includes(false));
+});
+
+test("transcribe: mốc từ được chỉnh theo đoạn có tiếng (từ sớm 1 s kéo về đúng chỗ)", async () => {
+  const { dir, cfg } = await setup("sine");
+  const early = { transcription: [seg(0, 1500, " Xin chào", [dtok(" Xin", 0, 400, 0.9, 100), dtok(" chào", 400, 900, 0.9, 140)])] };
+  const out = await transcribe(dir, { config: cfg, whisper: async () => early, detect: async () => [{ start: 2, end: 3 }] });
+  assert.ok(out.segments[0].words[0].start >= 1.85 - 1e-9);
+  assert.equal(out.segments[0].words.length, 2);
+});
+
+test("transcribe: bản DTW làm sụp lời (< 90% số từ của bản thường) -> dùng bản thường, timing token", async () => {
+  const { dir, cfg } = await setup("sine");
+  const words = (n, dtw) => ({ transcription: [seg(0, 2000, " " + "a ".repeat(n).trim(), Array.from({ length: n }, (_, i) => (dtw ? dtok : tok)(" a", i * 10, i * 10 + 9, 0.9, i)))] });
+  const out = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => (o.dtw ? words(3, true) : words(20, false)) });
+  assert.equal(out.timing, "token");
+  assert.equal(out.segments[0].words.length, 20);
+  const ok = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => (o.dtw ? words(19, true) : words(20, false)) });
+  assert.equal(ok.timing, "dtw");
 });

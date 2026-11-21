@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { run, parseArgs, isMain } from "./lib/media.mjs";
+import { detectSpeech, alignWordsToSpeech } from "./lib/silence.mjs";
 
 /** Câu whisper hay "nghe thấy" khi không có lời (đã bỏ dấu, chữ thường). */
 export const WHISPER_HALLUCINATIONS = [
@@ -34,7 +35,10 @@ export function isHallucination(text) {
 const isSpecial = (t) => /^\s*\[_[^\]]*\]\s*$/.test(t);
 
 /** Gộp token con thành từ: token bắt đầu bằng khoảng trắng mở từ mới; p của từ = min p các token. */
-export function mergeTokens(tokens) {
+/** t_dtw của whisper.cpp trễ so với lúc bắt đầu phát âm (đo trên 03_LaChateau: 0,2-0,5 s). */
+export const DTW_LEAD = 0.2;
+
+export function mergeTokens(tokens, { dtw = false } = {}) {
   const words = [];
   let cur = null;
   for (const t of tokens ?? []) {
@@ -43,14 +47,24 @@ export function mergeTokens(tokens) {
     const txt = t.text.trim();
     if (!txt) continue;
     const from = t.offsets.from / 1000, to = t.offsets.to / 1000;
+    const d = dtw && t.t_dtw >= 0 ? Math.max(0, Math.round((t.t_dtw / 100 - DTW_LEAD) * 1000) / 1000) : null; // t_dtw tính bằng centi giây
     if (startsWord) {
-      cur = { start: from, end: to, text: txt, p: t.p };
+      cur = { start: d ?? from, end: to, text: txt, p: t.p };
       words.push(cur);
     } else {
       cur.text += txt;
       cur.end = to;
       cur.p = Math.min(cur.p, t.p);
     }
+  }
+  if (dtw) {
+    // mốc DTW chỉ cho điểm bắt đầu: kết thúc = đầu từ kế (tối đa 1 s), từ cuối lấy mốc token; đơn điệu, tối thiểu 0,08 s
+    words.forEach((w, i) => {
+      if (i > 0) w.start = Math.max(w.start, words[i - 1].start);
+      const next = words[i + 1]?.start;
+      w.end = next !== undefined ? Math.min(next, w.start + 1) : w.end;
+      w.end = Math.max(w.end, w.start + 0.08);
+    });
   }
   return words;
 }
@@ -62,12 +76,11 @@ export async function meanVolumeDb(wav) {
   return m[1] === "-inf" ? -Infinity : Number(m[1]);
 }
 
-export async function runWhisper(wav, modelPath, prompt) {
+export async function runWhisper(wav, modelPath, prompt, { dtw = false } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), "whisper-"));
   try {
     const prefix = join(tmp, "out");
-    const promptArgs = prompt ? ["--prompt", prompt] : [];
-    await run("whisper-cli", ["-l", "vi", "-m", modelPath, ...promptArgs, "-ojf", "-of", prefix, wav]);
+    await run("whisper-cli", buildWhisperArgs(wav, modelPath, prompt, prefix, { dtw }), { timeout: 60 * 60 * 1000 });
     return JSON.parse(readFileSync(prefix + ".json", "utf8"));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -77,14 +90,46 @@ export async function runWhisper(wav, modelPath, prompt) {
 export function buildTranscript(whisperJson) {
   const segments = [];
   const lowConfidence = [];
+  const dtw = (whisperJson?.transcription ?? []).some((s) => (s.tokens ?? []).some((t) => t.t_dtw >= 0));
   for (const s of whisperJson?.transcription ?? []) {
     const text = String(s.text ?? "").trim();
     if (!text || isHallucination(text)) continue;
-    const words = mergeTokens(s.tokens);
-    segments.push({ start: s.offsets.from / 1000, end: s.offsets.to / 1000, text, words });
+    const words = mergeTokens(s.tokens, { dtw });
+    let start = s.offsets.from / 1000, end = s.offsets.to / 1000;
+    if (dtw && words.length) { start = words[0].start; end = words.at(-1).end; } // đoạn ôm trọn các từ: lọc theo start không làm rơi chữ đầu
+    segments.push({ start, end, text, words });
     for (const w of words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
   }
-  return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi" };
+  return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi", timing: dtw ? "dtw" : "token" };
+}
+
+const DTW_PRESETS = new Set(["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large.v1", "large.v2", "large.v3", "large.v3.turbo"]);
+
+/** Tên preset -dtw của whisper.cpp suy ra từ tên file model (ggml-large-v3-turbo.bin -> large.v3.turbo); không biết thì null. */
+export function dtwPresetFor(modelPath) {
+  const name = String(modelPath).split("/").pop().replace(/^ggml-/, "").replace(/\.bin$/, "").replace(/-q\d.*$/, "").replace(/-/g, ".");
+  return DTW_PRESETS.has(name) ? name : null;
+}
+
+export function buildWhisperArgs(wav, modelPath, prompt, outPrefix, { dtw = false } = {}) {
+  const preset = dtw ? dtwPresetFor(modelPath) : null;
+  return ["-l", "vi", "-m", modelPath, ...(prompt ? ["--prompt", prompt] : []),
+    ...(preset ? ["-nfa", "-dtw", preset] : []), "-ojf", "-of", outPrefix, wav];
+}
+
+/** Áp mốc theo đoạn có tiếng lên mọi từ của bản chép (đổi tại chỗ trên bản sao), cập nhật lowConfidence và mốc đoạn. */
+export function alignTranscript(t, speech) {
+  const flat = t.segments.flatMap((s) => s.words);
+  if (!flat.length || !speech?.length) return t;
+  const aligned = alignWordsToSpeech(flat, speech);
+  let k = 0;
+  const segments = t.segments.map((s) => {
+    const words = s.words.map(() => ({ ...flat[k], ...aligned[k++] }));
+    return { ...s, words, start: words.length ? Math.min(s.start, words[0].start) : s.start, end: words.length ? Math.max(s.end, words.at(-1).end) : s.end };
+  });
+  const lowConfidence = [];
+  for (const s of segments) for (const w of s.words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
+  return { ...t, segments, lowConfidence };
 }
 
 const wordCount = (t) => t.segments.reduce((a, s) => a + s.words.length, 0);
@@ -145,7 +190,7 @@ export function pickBetter(plain, withPrompt, vocabulary = "") {
   return b > a ? withPrompt : plain;
 }
 
-export async function transcribe(dir, { config, whisper } = {}) {
+export async function transcribe(dir, { config, whisper, detect } = {}) {
   dir = resolve(dir);
   const out = join(dir, "transcript.json");
   const empty = { segments: [], lowConfidence: [], text: "", language: "vi" };
@@ -161,11 +206,25 @@ export async function transcribe(dir, { config, whisper } = {}) {
   }
   if ((await meanVolumeDb(wav)) < SPEECH_MIN_MEAN_DB) return save(empty);
   const prompt = config?.vocabulary || "";
-  const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt));
-  const plain = buildTranscript(await call(wav, { prompt: "" }));
-  if (!prompt) return save(plain);
+  const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt, { dtw: o.dtw }));
+  // Mốc từ theo DTW chính xác hơn mốc token, nhưng -dtw buộc tắt flash attention (-nfa), và riêng việc đó làm whisper
+  // sụp lời ở một số clip (đo thật: 64 -> 0 từ, 818 -> 545 từ). Nên luôn chạy bản thường làm chuẩn; chỉ dùng bản DTW khi
+  // nó giữ >= 90% số từ, còn lại (hoặc DTW lỗi) giữ mốc token.
+  const once = async (p) => {
+    const ref = buildTranscript(await call(wav, { prompt: p, dtw: false }));
+    try {
+      const d = buildTranscript(await call(wav, { prompt: p, dtw: true }));
+      if (d.timing === "dtw" && wordCount(d) >= 0.9 * wordCount(ref)) return d;
+    } catch { /* DTW lỗi: giữ bản thường */ }
+    return ref;
+  };
+  const plain = await once("");
   // Gợi ý từ vựng đôi khi làm whisper sụp (mất lời, hoặc ảo giác theo câu gợi ý): chạy cả hai, giữ bản tốt hơn.
-  return save(pickBetter(plain, buildTranscript(await call(wav, { prompt })), prompt));
+  const chosen = prompt ? pickBetter(plain, await once(prompt), prompt) : plain;
+  // Chỉnh mốc theo đoạn có tiếng: dùng voice.wav (sạch hơn, cùng trục thời gian) nếu có.
+  const voice = join(dir, "voice.wav");
+  const speechOf = detect ?? (async () => { try { return await detectSpeech(existsSync(voice) ? voice : wav); } catch { return []; } });
+  return save(alignTranscript(chosen, await speechOf()));
 }
 
 if (isMain(import.meta.url)) {
