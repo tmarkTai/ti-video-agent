@@ -131,3 +131,40 @@ test("config: vocabulary mặc định rỗng, ghi đè được, docsDir mở r
   assert.ok(!c.docsDir.startsWith("~") && c.docsDir.endsWith("Docs"));
 });
 
+
+import { pickBetter } from "../scripts/transcribe.mjs";
+const T = (words, low = 0, text) => {
+  const ws = Array.from({ length: words }, (_, i) => ({ start: i, end: i + 0.5, text: "w" + i, p: i < low ? 0.2 : 0.9 }));
+  return { segments: words ? [{ start: 0, end: words, text: text ?? ws.map((w) => w.text).join(" "), words: ws }] : [], lowConfidence: ws.filter((w) => w.p < 0.5), text: "", language: "vi" };
+};
+
+test("pickBetter: chênh <= 10% -> ít lowConfidence thắng; hoà hẳn -> bản có prompt", () => {
+  const plain = T(100, 5), prompt = T(105, 2);
+  assert.equal(pickBetter(plain, prompt).lowConfidence.length, 2);
+  const prompt2 = T(95, 9);
+  assert.equal(pickBetter(plain, prompt2).lowConfidence.length, 5);
+  const a = T(100, 4), b = T(100, 4);
+  const r = pickBetter(a, b);
+  assert.deepEqual(r.segments, b.segments);
+  assert.equal(r.lowConfidence.length, 4);
+});
+
+test("pickBetter: bản có prompt nhiều từ hơn hẳn thì thắng", () => {
+  assert.equal(pickBetter(T(50, 1), T(80, 10)).segments[0].words.length, 80);
+});
+
+test("pickBetter: bản prompt chỉ lặp lại từ vựng thì thua", () => {
+  const vocab = "Ti, bảo hiểm, chứng chỉ, đại lý";
+  const echo = T(300, 0, "bảo hiểm, chứng chỉ");
+  echo.segments[0].words = Array.from({ length: 300 }, (_, i) => ({ start: i, end: i + 1, text: "x", p: 0.9 }));
+  const plain = T(40, 3);
+  const r = pickBetter(plain, echo, vocab);
+  assert.equal(r.segments[0].words.length, 40);
+});
+
+test("pickBetter: đoạn lặp liền kề của bản prompt chỉ tính một lần", () => {
+  const p = T(60, 0, "lặp lại câu này");
+  const dup = { ...p, segments: [p.segments[0], { ...p.segments[0] }, { ...p.segments[0] }] };
+  const r = pickBetter(T(50, 5), dup);
+  assert.equal(r.segments.length, 1);
+});

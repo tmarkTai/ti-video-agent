@@ -8,15 +8,16 @@ export async function cutPlan(dir, mode = "gon", { runner = run } = {}) {
   if (!PRESETS[mode]) throw new Error(`Chế độ không hợp lệ: "${mode}" (chỉ nhận ${Object.keys(PRESETS).join(" hoặc ")}).`);
   const wav = join(resolve(dir), "voice.wav");
   if (!existsSync(wav)) throw new Error(`Chưa có ${wav}. Chạy clean-voice trước.`);
+  const duration = Math.round((await probe(wav)).duration * 1000) / 1000;
   const speech = await detectSpeech(wav, { runner });
-  const { keep, removedSeconds } = planCutsFromSpeech(speech, mode);
-  return { keep, removedSeconds, duration: Math.round((await probe(wav)).duration * 1000) / 1000 };
+  const { keep, removedSeconds } = planCutsFromSpeech(speech, mode, duration);
+  return { keep, removedSeconds, duration };
 }
 
 if (isMain(import.meta.url)) {
   const { flags, positional } = parseArgs(process.argv.slice(2));
   if (!positional[0] || typeof flags.mode !== "string") {
-    console.error("Cách dùng: cut-plan.mjs <thư mục inbox> --mode gon|tam_su [--config <path>]");
+    console.error("Cách dùng: cut-plan.mjs <thư mục inbox> --mode gon|tam_su");
     process.exit(2);
   }
   console.log(JSON.stringify(await cutPlan(positional[0], flags.mode)));

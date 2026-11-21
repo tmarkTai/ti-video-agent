@@ -109,3 +109,25 @@ test("remapTime snap: mốc rơi vào chỗ cắt dính vào chỗ nối, không
   near(remapTime(99, keep, { snap: true }), keep.reduce((a, k) => a + k.end - k.start, 0));
   assert.equal(remapTime(3, keep), null);
 });
+
+test("remapTime: biên chính xác", () => {
+  const keep = [{ start: 1, end: 2 }, { start: 2.5, end: 3 }];
+  assert.equal(remapTime(1, keep), 0);
+  assert.equal(remapTime(2, keep), 1);
+  assert.equal(remapTime(2.5, keep), 1);
+  assert.equal(remapTime(3, keep), 1.5);
+  assert.equal(remapTime(2.2, keep), null);
+  assert.equal(remapTime(2.2, keep, { snap: true }), 1);
+  assert.equal(remapTime(9, keep), null);
+  assert.equal(remapTime(9, keep, { snap: true }), 1.5);
+  assert.equal(remapTime(0.2, keep, { snap: true }), 0);
+  assert.equal(remapTime(5, [], { snap: true }), 0);
+  assert.equal(remapTime(5, []), null);
+});
+
+test("planCutsFromSpeech: đệm đuôi không vượt quá độ dài file", () => {
+  const r = planCutsFromSpeech([w(0, 1), w(3, 4)], "gon", 4.05);
+  assert.equal(r.keep.at(-1).end, 4.05);
+  const free = planCutsFromSpeech([w(0, 1), w(3, 4)], "gon");
+  near(free.keep.at(-1).end, 4.15);
+});

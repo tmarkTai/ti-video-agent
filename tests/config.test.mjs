@@ -57,3 +57,16 @@ test("loadConfig: phase không hợp lệ báo lỗi, null bị bỏ qua", () =>
   assert.equal(c.postTime, "19:30");
   assert.deepEqual(c.bannedTerms, []);
 });
+
+test("config: profileDir mặc định ~/VideoAgent/browser-profile và mở rộng ~", async () => {
+  const { loadConfig } = await import("../scripts/lib/config.mjs");
+  const { homedir } = await import("node:os");
+  const { makeEnv } = await import("./helpers.mjs");
+  const { writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const env = makeEnv();
+  assert.equal(loadConfig(env.configPath).profileDir, join(homedir(), "VideoAgent", "browser-profile"));
+  const p = join(env.root, "c3.json");
+  writeFileSync(p, JSON.stringify({ driveMedia: "/x", workDir: "/y", modelPath: "/z", profileDir: "~/prof" }));
+  assert.equal(loadConfig(p).profileDir, join(homedir(), "prof"));
+});

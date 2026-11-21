@@ -24,11 +24,11 @@ export function planCuts(words, opts = "gon") {
 }
 
 /** Như planCuts nhưng đầu vào là các đoạn có tiếng đo từ âm thanh (detectSpeech) thay vì mốc từng từ. */
-export function planCutsFromSpeech(speech, opts = "gon") {
-  return planIntervals(speech, opts);
+export function planCutsFromSpeech(speech, opts = "gon", duration = Infinity) {
+  return planIntervals(speech, opts, duration);
 }
 
-function planIntervals(words, opts) {
+function planIntervals(words, opts, duration = Infinity) {
   const o = typeof opts === "string" ? PRESETS[opts] : opts;
   if (!o || !(o.maxGap >= 0) || !(o.keepGap >= 0)) throw new Error(`Chế độ cắt không hợp lệ: ${JSON.stringify(opts)}`);
   if (!words?.length) return { keep: [], removedSeconds: 0 };
@@ -46,7 +46,8 @@ function planIntervals(words, opts) {
   }
   segs.push(cur);
   segs[0].start = Math.max(0, segs[0].start - PAD_BEFORE);
-  segs[segs.length - 1].end += PAD_AFTER;
+  const last = segs[segs.length - 1];
+  last.end = Math.min(last.end + PAD_AFTER, Math.max(duration, last.end)); // không vượt quá độ dài file
   // gộp đoạn quá ngắn với đoạn kề (ưu tiên đoạn trước)
   for (let i = 0; i < segs.length && segs.length > 1;) {
     if (segs[i].end - segs[i].start >= MIN_SEGMENT) { i++; continue; }
@@ -67,7 +68,7 @@ export function remapTime(t, keep, { snap = false } = {}) {
     if (snap && t < s.start) return r6(offset); // nằm trong đoạn cắt trước s: dính vào chỗ nối
     offset += s.end - s.start;
   }
-  return snap && keep.length ? r6(offset) : null;
+  return snap ? r6(offset) : null;
 }
 
 /** Đoạn có tiếng của một file wav: phần bù của các khoảng lặng ffmpeg silencedetect tìm thấy. */

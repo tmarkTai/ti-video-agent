@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, copyFileSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { join, basename } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { ingest } from "../scripts/ingest.mjs";
 import { cleanVoice, demucsArgs, VOICE_FILTER } from "../scripts/clean-voice.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
-import { probe } from "../scripts/lib/media.mjs";
+import { probe, run } from "../scripts/lib/media.mjs";
 import { makeEnv, makeVideo } from "./helpers.mjs";
 
 async function setup(kind) {
@@ -83,4 +83,40 @@ test("clean-voice: đã chép lời mà rỗng (ồn/nhạc, không có lời) -
 
 test("chuỗi lọc giọng đúng như thiết kế", () => {
   assert.match(VOICE_FILTER, /^highpass=f=80,afftdn=nr=8:nf=-35,acompressor=.*loudnorm=I=-14:TP=-1.5:LRA=9$/);
+});
+
+test("clean-voice: voice.wav là 48000 Hz mono", async () => {
+  const { dir, cfg } = await setup("sine");
+  await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]) });
+  const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", join(dir, "voice.wav")]);
+  assert.equal(stdout.trim(), "48000,1");
+});
+
+test("clean-voice: hỏng sau bước chép -> không có voice.wav, không còn .part; .part cũ bị dọn", async () => {
+  const { dir, cfg } = await setup("sine");
+  writeFileSync(join(dir, "voice.wav.part"), "rác");
+  await assert.rejects(cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]), afterCopy: () => { throw new Error("sập"); } }), /sập/);
+  assert.ok(!existsSync(join(dir, "voice.wav")));
+  assert.ok(!existsSync(join(dir, "voice.wav.part")));
+  writeFileSync(join(dir, "voice.wav.part"), "rác");
+  await cleanVoice(dir, { config: cfg, demucs: fakeDemucs([]) });
+  assert.ok(existsSync(join(dir, "voice.wav")) && !existsSync(join(dir, "voice.wav.part")));
+});
+
+test("clean-voice: no_speech xoá voice.wav cũ (chỉ file đó)", async () => {
+  const { dir, cfg } = await setup("sine");
+  writeFileSync(join(dir, "voice.wav"), "cũ");
+  writeFileSync(join(dir, "keep.txt"), "x");
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ segments: [] }));
+  assert.deepEqual(await cleanVoice(dir, { config: cfg, demucs: async () => {} }), { skipped: "no_speech" });
+  assert.ok(!existsSync(join(dir, "voice.wav")));
+  assert.ok(existsSync(join(dir, "keep.txt")) && existsSync(join(dir, "meta.json")));
+});
+
+test("clean-voice: demucs ném lỗi -> thư mục tạm bị xoá", async () => {
+  const { dir, cfg } = await setup("sine");
+  let outDir;
+  await assert.rejects(cleanVoice(dir, { config: cfg, demucs: async (_i, o) => { outDir = o; throw new Error("demucs hỏng"); } }), /demucs hỏng/);
+  assert.ok(!existsSync(dirname(outDir)));
+  assert.ok(!existsSync(join(dir, "voice.wav")));
 });

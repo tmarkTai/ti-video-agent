@@ -89,8 +89,25 @@ export function buildTranscript(whisperJson) {
 
 const wordCount = (t) => t.segments.reduce((a, s) => a + s.words.length, 0);
 
-/** Chọn bản nhiều từ hơn; nếu chênh <= 10% thì chọn bản ít từ độ tin cậy thấp hơn. */
-export function pickBetter(plain, withPrompt) {
+/** Bỏ khỏi bản chạy-có-prompt: đoạn chỉ lặp lại từ vựng gợi ý, và đoạn lặp liền kề y hệt (giữ một). */
+export function cleanPromptRun(t, vocabulary) {
+  const vocab = normalizeText(vocabulary || "");
+  const segments = [];
+  let prev = null;
+  for (const s of t.segments) {
+    const n = normalizeText(s.text);
+    const drop = !n || (vocab && vocab.includes(n)) || n === prev;
+    prev = n;
+    if (!drop) segments.push(s);
+  }
+  const lowConfidence = [];
+  for (const s of segments) for (const w of s.words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
+  return { ...t, segments, lowConfidence, text: segments.map((s) => s.text).join(" ") };
+}
+
+/** Chọn bản nhiều từ hơn; chênh <= 10% thì chọn bản ít từ độ tin cậy thấp hơn (hoà hẳn -> bản có prompt). */
+export function pickBetter(plain, withPrompt, vocabulary = "") {
+  withPrompt = cleanPromptRun(withPrompt, vocabulary);
   const a = wordCount(plain), b = wordCount(withPrompt);
   if (a === 0) return plain; // không có lời thì gợi ý từ vựng chỉ có thể bịa ra lời
   if (Math.abs(a - b) <= 0.1 * Math.max(a, b)) {
@@ -119,7 +136,7 @@ export async function transcribe(dir, { config, whisper } = {}) {
   const plain = buildTranscript(await call(wav, { prompt: "" }));
   if (!prompt) return save(plain);
   // Gợi ý từ vựng đôi khi làm whisper sụp (mất lời, hoặc ảo giác theo câu gợi ý): chạy cả hai, giữ bản tốt hơn.
-  return save(pickBetter(plain, buildTranscript(await call(wav, { prompt }))));
+  return save(pickBetter(plain, buildTranscript(await call(wav, { prompt })), prompt));
 }
 
 if (isMain(import.meta.url)) {

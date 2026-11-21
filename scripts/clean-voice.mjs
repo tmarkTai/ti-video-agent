@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync, mkdtempSync, rmSync, copyFileSync } from "node:fs";
+import { readFileSync, existsSync, statSync, mkdtempSync, rmSync, copyFileSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, basename, extname } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
@@ -32,17 +32,21 @@ function sourceOf(dir, meta) {
   return join(dir, "audio.wav"); // dự phòng: 16 kHz, chất lượng thấp hơn
 }
 
-export async function cleanVoice(dir, { config, demucs = runDemucs } = {}) {
+export async function cleanVoice(dir, { config, demucs = runDemucs, afterCopy } = {}) {
   dir = resolve(dir);
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
-  if (!meta.hasAudio) return { skipped: "no_speech" };
+  const voice = join(dir, "voice.wav");
+  const part = voice + ".part";
+  rmSync(part, { force: true }); // dư từ lần chạy hỏng
+  // Không có lời: xoá voice.wav cũ (nếu có) để cut-plan không dùng nhầm.
+  const noSpeech = () => { rmSync(voice, { force: true }); return { skipped: "no_speech" }; };
+  if (!meta.hasAudio) return noSpeech();
   // Đã chép lời mà không có lời nào (nhạc/ồn to nhưng không có tiếng nói) -> không tách giọng.
   const tr = join(dir, "transcript.json");
   if (existsSync(tr)) {
-    try { if (JSON.parse(readFileSync(tr, "utf8")).segments?.length === 0) return { skipped: "no_speech" }; } catch { /* bỏ qua */ }
+    try { if (JSON.parse(readFileSync(tr, "utf8")).segments?.length === 0) return noSpeech(); } catch { /* bỏ qua */ }
   }
   const src = sourceOf(dir, meta);
-  const voice = join(dir, "voice.wav");
   if (existsSync(voice) && statSync(voice).mtimeMs > statSync(src).mtimeMs) {
     return { skipped: "up_to_date", voice };
   }
@@ -50,14 +54,17 @@ export async function cleanVoice(dir, { config, demucs = runDemucs } = {}) {
   try {
     const raw = join(tmp, "raw.wav");
     await ffmpeg(["-i", src, "-vn", "-ac", "1", "-ar", "48000", raw]);
-    if ((await meanVolumeDb(raw)) < SPEECH_MIN_MEAN_DB) return { skipped: "no_speech" };
+    if ((await meanVolumeDb(raw)) < SPEECH_MIN_MEAN_DB) return noSpeech();
     const outDir = join(tmp, "demucs");
     const vocals = await demucs(raw, outDir);
     const tmpVoice = join(tmp, "voice.wav");
     await ffmpeg(["-i", vocals, "-af", VOICE_FILTER, "-ac", "1", "-ar", "48000", tmpVoice]);
-    copyFileSync(tmpVoice, voice);
+    copyFileSync(tmpVoice, part);
+    if (afterCopy) await afterCopy(part);
+    renameSync(part, voice); // ghi nguyên tử: voice.wav không bao giờ dở dang
     return { voice };
   } finally {
+    rmSync(part, { force: true });
     rmSync(tmp, { recursive: true, force: true });
   }
 }
