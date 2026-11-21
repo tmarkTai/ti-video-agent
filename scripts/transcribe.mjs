@@ -1,0 +1,107 @@
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { loadConfig } from "./lib/config.mjs";
+import { run, parseArgs, isMain } from "./lib/media.mjs";
+
+/** Câu whisper hay "nghe thấy" khi không có lời (đã bỏ dấu, chữ thường). */
+export const WHISPER_HALLUCINATIONS = [
+  "subscribe cho kenh",
+  "dang ky kenh",
+  "dang ki kenh",
+  "ghien mi go",
+  "cam on cac ban da theo doi",
+  "hen gap lai cac ban trong nhung video tiep theo",
+];
+export const SPEECH_MIN_MEAN_DB = -45;
+export const LOW_CONFIDENCE_P = 0.5;
+
+export function normalizeText(s) {
+  return String(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "d")
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function isHallucination(text) {
+  const n = normalizeText(text);
+  return WHISPER_HALLUCINATIONS.some((h) => n.includes(h));
+}
+
+const isSpecial = (t) => /^\s*\[_[^\]]*\]\s*$/.test(t);
+
+/** Gộp token con thành từ: token bắt đầu bằng khoảng trắng mở từ mới; p của từ = min p các token. */
+export function mergeTokens(tokens) {
+  const words = [];
+  let cur = null;
+  for (const t of tokens ?? []) {
+    if (isSpecial(t.text)) continue;
+    const startsWord = /^\s/.test(t.text) || !cur;
+    const txt = t.text.trim();
+    if (!txt) continue;
+    const from = t.offsets.from / 1000, to = t.offsets.to / 1000;
+    if (startsWord) {
+      cur = { start: from, end: to, text: txt, p: t.p };
+      words.push(cur);
+    } else {
+      cur.text += txt;
+      cur.end = to;
+      cur.p = Math.min(cur.p, t.p);
+    }
+  }
+  return words;
+}
+
+export async function meanVolumeDb(wav) {
+  const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", wav, "-af", "volumedetect", "-f", "null", "-"]);
+  const m = /mean_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(stderr);
+  if (!m) return -Infinity;
+  return m[1] === "-inf" ? -Infinity : Number(m[1]);
+}
+
+export async function runWhisper(wav, modelPath) {
+  const tmp = mkdtempSync(join(tmpdir(), "whisper-"));
+  try {
+    const prefix = join(tmp, "out");
+    await run("whisper-cli", ["-l", "vi", "-m", modelPath, "-ojf", "-of", prefix, wav]);
+    return JSON.parse(readFileSync(prefix + ".json", "utf8"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+export function buildTranscript(whisperJson) {
+  const segments = [];
+  const lowConfidence = [];
+  for (const s of whisperJson?.transcription ?? []) {
+    const text = String(s.text ?? "").trim();
+    if (!text || isHallucination(text)) continue;
+    const words = mergeTokens(s.tokens);
+    segments.push({ start: s.offsets.from / 1000, end: s.offsets.to / 1000, text, words });
+    for (const w of words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
+  }
+  return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi" };
+}
+
+export async function transcribe(dir, { config, whisper } = {}) {
+  dir = resolve(dir);
+  const out = join(dir, "transcript.json");
+  const empty = { segments: [], lowConfidence: [], text: "", language: "vi" };
+  const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
+  const save = (t) => { writeFileSync(out, JSON.stringify(t, null, 2) + "\n"); return t; };
+  if (!meta.hasAudio) return save(empty);
+  const wav = join(dir, "audio.wav");
+  if (!existsSync(wav)) {
+    const src = join(dir, "proxy.mp4");
+    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "16000", wav]);
+  }
+  if ((await meanVolumeDb(wav)) < SPEECH_MIN_MEAN_DB) return save(empty);
+  const call = whisper ?? ((w) => runWhisper(w, config.modelPath));
+  return save(buildTranscript(await call(wav)));
+}
+
+if (isMain(import.meta.url)) {
+  const { flags, positional } = parseArgs(process.argv.slice(2));
+  if (!positional[0]) { console.error("Cách dùng: transcribe.mjs <thư mục inbox> [--config <path>]"); process.exit(2); }
+  const config = loadConfig(typeof flags.config === "string" ? flags.config : undefined);
+  const t = await transcribe(positional[0], { config });
+  console.log(JSON.stringify({ segments: t.segments.length, text: t.text.slice(0, 80) }));
+}
