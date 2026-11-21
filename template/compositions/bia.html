@@ -1,0 +1,391 @@
+<!doctype html>
+<html
+  lang="vi"
+  data-composition-variables='[
+    {"id":"tieu_de","type":"string","label":"Tiêu đề bìa (đã chia dòng bằng |, cụm nhấn trong [ ])","default":"Ai mà nghe|một thằng|[U40 khóc?]"},
+    {"id":"nhan","type":"string","label":"Nhãn chuỗi (trống = không hiện)","default":"Ti · Ngày 1"},
+    {"id":"kieu","type":"enum","label":"Kiểu bìa","default":"toi","options":[
+      {"value":"toi","label":"Cảnh trong clip, làm tối gần đen (tâm sự)"},
+      {"value":"canh","label":"Cảnh trong clip, làm tối vừa (hành trình)"},
+      {"value":"nen","label":"Nền phẳng màu kênh (clip không có cảnh quay)"}
+    ]},
+    {"id":"anh","type":"string","label":"Ảnh nền đã làm tối (kiểu canh)","default":""},
+    {"id":"tu_the","type":"enum","label":"Tư thế người que","default":"cui_dau","options":[
+      {"value":"dung_ke","label":"Đứng kể"},
+      {"value":"chi_tay","label":"Chỉ tay"},
+      {"value":"vay","label":"Vẫy tay"},
+      {"value":"gai_dau","label":"Gãi đầu"},
+      {"value":"gio_tay","label":"Giơ tay mừng"},
+      {"value":"ngoi","label":"Ngồi gục"},
+      {"value":"cui_dau","label":"Cúi đầu"},
+      {"value":"nhin_len","label":"Nhìn lên"},
+      {"value":"di_bo","label":"Đi bộ"},
+      {"value":"om_dau","label":"Ôm đầu"},
+      {"value":"giang_tay","label":"Giang tay"},
+      {"value":"cam_dien_thoai","label":"Cầm điện thoại"}
+    ]},
+    {"id":"do_vat","type":"string","label":"Đồ vật cạnh người que (chỉ kiểu nen; trống = không có)","default":""},
+    {"id":"cao","type":"number","label":"Chiều cao người que từ đỉnh đầu tới chân (px)","default":645,"min":430,"max":900,"step":5},
+    {"id":"chan_y","type":"number","label":"Bàn chân ở y (px)","default":1500,"min":1300,"max":1680,"step":10},
+    {"id":"tam_x","type":"number","label":"Tâm người que theo x (px)","default":750,"min":400,"max":900,"step":10}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ảnh bìa</title>
+  </head>
+  <body>
+    <!--
+      Ảnh bìa 1080×1920 — một khung tĩnh. Dùng ở hai chỗ:
+        1. tools/tao-bia.mjs chụp thành file JPG (mở trang này trong Chrome không đầu);
+        2. nap-cat đặt làm khung hình 0 của clip khi cat.json có cover.asFirstFrame = true.
+      Bố cục (theo nghiên cứu kênh, mục D1):
+        nền          toi/canh: ảnh cảnh trong clip ĐÃ làm tối sẵn (tao-bia làm); nen: màu nền kênh
+        nhãn chuỗi   x 96, y 330–390 (khung trắng, chữ mực, ExtraBold 44)
+        tiêu đề      bắt đầu y 440, trong x 96–900, y ≤ 1250; Black 150 → 110 px cho vừa; viền mực 8 px
+        cụm nhấn     khối màu nhấn bo 18 px, đệm 12/24 px, chữ màu nền (không viền)
+        người que    cao 645 px (đỉnh đầu → chân, tư thế nào cũng vậy), chân ở y 1500, tâm x 750;
+                     nếu chạm khối chữ: hạ chân dần tới y 1580, rồi mới thu nhỏ (tới 430). Kiểu nen: thêm một đồ vật bên trái người que
+                     (tư thế ngoi tự có ghế).
+      Kết quả đo ghi vào window.__bia (tao-bia đọc để báo cáo và kiểm).
+    -->
+    <template id="bia-template">
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          font-family: var(--font);
+          background: var(--mau-nen);
+        }
+        .bia-anh {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: none;
+        }
+        .bia-nhan {
+          position: absolute;
+          left: 96px;
+          top: 330px;
+          height: 60px;
+          padding: 0 26px;
+          border-radius: 30px;
+          background: var(--mau-chu);
+          color: var(--mau-nen);
+          font-weight: 800;
+          font-size: 44px;
+          line-height: 60px;
+          white-space: nowrap;
+        }
+        .bia-td {
+          position: absolute;
+          left: 96px;
+          top: 440px;
+          width: 804px;
+        }
+        .bia-lop {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+          font-weight: 900;
+          font-size: 150px;
+          line-height: 1.05;
+          letter-spacing: -0.01em;
+        }
+        .bia-dong {
+          white-space: nowrap;
+        }
+        .bia-dong > span {
+          display: inline-block; /* đo được bề ngang từng dòng */
+        }
+        /* lớp 1: chỉ khối nhấn (chữ trong suốt) — vẽ TRƯỚC, nên không đè chân chữ của dòng trên */
+        .bia-hop {
+          color: transparent;
+        }
+        .bia-hop .bia-cum {
+          background: var(--mau-nhan);
+          border-radius: 18px;
+          padding: 12px 24px;
+          margin: -12px 0;
+        }
+        /* lớp 2: chữ */
+        .bia-chu {
+          color: var(--mau-chu);
+          -webkit-text-stroke: 16px var(--mau-nen); /* = viền 8 px phía ngoài (nét vẽ dưới chữ) */
+          paint-order: stroke fill;
+        }
+        .bia-chu .bia-cum {
+          color: var(--mau-nen);
+          -webkit-text-stroke: 0;
+          padding: 12px 24px;
+          margin: -12px 0;
+        }
+        .bia-nguoi {
+          position: absolute;
+          /* viền kem + bóng mờ như lớp người que trong clip */
+          filter: drop-shadow(5px 0 0 var(--mau-chu)) drop-shadow(-5px 0 0 var(--mau-chu))
+            drop-shadow(0 5px 0 var(--mau-chu)) drop-shadow(0 -5px 0 var(--mau-chu))
+            drop-shadow(0 10px 16px rgba(0, 0, 0, 0.4));
+        }
+        .bia-dovat {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 1080px;
+          height: 1920px;
+          overflow: visible;
+        }
+        .bia-lib {
+          display: none;
+        }
+        .bia-nguoi .sm-pose {
+          display: block;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+        }
+      </style>
+
+      <div id="root" data-composition-id="bia" data-width="1080" data-height="1920">
+        <img class="bia-anh" alt="" />
+        <div class="bia-nhan"></div>
+        <div class="bia-td">
+          <div class="bia-lop bia-hop"></div>
+          <div class="bia-lop bia-chu"></div>
+        </div>
+        <svg class="bia-dovat" viewBox="0 0 1080 1920"></svg>
+        <div class="bia-nguoi">
+        <!-- NGUOI-QUE:BAT-DAU -->
+        <svg class="sm-pose" data-pose="dung_ke" viewBox="0 0 400 600" aria-label="Người que — Đứng kể"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L258 318" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="258" data-ey="318"><path d="M258 318 L300 262" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="262" r="11" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 172 Q200 180 216 172" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="chi_tay" viewBox="0 0 400 600" aria-label="Người que — Chỉ tay"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L272 214" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="272" data-ey="214"><path d="M272 214 L338 166" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="166" r="10" style="fill: var(--mau-nen)"/><path d="M338 166 L366 146" fill="none" style="stroke: var(--mau-nen)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M182 170 Q200 184 218 170" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="vay" viewBox="0 0 400 600" aria-label="Người que — Vẫy tay"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L274 232" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="274" data-ey="232"><path d="M274 232 L300 150" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="146" r="14" style="fill: var(--mau-nen)"/><path class="sm-lot" d="M330 120 Q342 136 334 156" fill="none" style="stroke: var(--mau-nen)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M330 120 Q342 136 334 156" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="sm-lot" d="M350 106 Q368 134 354 166" fill="none" style="stroke: var(--mau-nen)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 106 Q368 134 354 166" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M178 166 Q200 200 222 166 Z" style="fill: var(--mau-nen); stroke: var(--mau-nen)" stroke-width="5" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="gai_dau" viewBox="0 0 400 600" aria-label="Người que — Gãi đầu"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L150 304 L188 350" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="188" cy="350" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L292 262" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="292" data-ey="262"><path d="M292 262 L262 84" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="262" cy="82" r="11" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 176 Q192 170 200 176 Q208 182 216 176" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-fx"><path class="sm-lot" d="M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80" fill="none" style="stroke: var(--mau-nen)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M304 40 C304 14 344 14 344 40 C344 58 324 60 324 80" fill="none" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="324" cy="100" r="9" style="fill: var(--mau-nen)"/><circle cx="324" cy="100" r="5" style="fill: var(--mau-nhan)"/></g></g></svg>
+        <svg class="sm-pose" data-pose="gio_tay" viewBox="0 0 400 600" aria-label="Người que — Giơ tay mừng"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L130 200 L104 112" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="110" r="12" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L270 200" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="270" data-ey="200"><path d="M270 200 L296 112" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="296" cy="110" r="12" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M178 166 Q200 200 222 166 Z" style="fill: var(--mau-nen); stroke: var(--mau-nen)" stroke-width="5" stroke-linejoin="round"/></g><g class="sm-fx"><path class="sm-lot" d="M80 74 L58 52" fill="none" style="stroke: var(--mau-nen)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 74 L58 52" fill="none" style="stroke: var(--mau-nhan)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path class="sm-lot" d="M72 112 L42 112" fill="none" style="stroke: var(--mau-nen)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 112 L42 112" fill="none" style="stroke: var(--mau-nhan)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path class="sm-lot" d="M320 74 L342 52" fill="none" style="stroke: var(--mau-nen)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 74 L342 52" fill="none" style="stroke: var(--mau-nhan)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path class="sm-lot" d="M328 112 L358 112" fill="none" style="stroke: var(--mau-nen)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M328 112 L358 112" fill="none" style="stroke: var(--mau-nhan)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>
+        <svg class="sm-pose" data-pose="ngoi" viewBox="0 0 400 600" aria-label="Người que — Ngồi gục"><g class="sm-fig"><g class="sm-legs"><path d="M190 480 L290 470 L298 554 L324 558" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M190 484 L276 482 L272 554 L296 558" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M190 478 Q194 404 232 340" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M228 358 L264 438 L258 506" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="258" cy="508" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M228 358 L280 430" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="280" data-ey="430"><path d="M280 430 L276 500" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="276" cy="502" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(32 142) rotate(24 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="177" cy="139" r="5.5" style="fill: var(--mau-nen)"/><circle cx="229" cy="139" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M186 180 Q200 170 214 180" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="cui_dau" viewBox="0 0 400 600" aria-label="Người que — Cúi đầu"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 254 L170 328 L164 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="164" cy="400" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 254 L230 328" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="230" data-ey="328"><path d="M230 328 L236 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="236" cy="400" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(4 26) rotate(0 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="139" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="139" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M186 180 Q200 170 214 180" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="nhin_len" viewBox="0 0 400 600" aria-label="Người que — Nhìn lên"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 316 L148 384" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="148" cy="386" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L240 316" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="240" data-ey="316"><path d="M240 316 L252 384" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="252" cy="386" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(0 -4) rotate(-10 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="177" cy="121" r="5.5" style="fill: var(--mau-nen)"/><circle cx="229" cy="121" r="5.5" style="fill: var(--mau-nen)"/></g><circle cx="200" cy="176" r="9" fill="none" style="stroke: var(--mau-nen)" stroke-width="6"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="di_bo" viewBox="0 0 400 600" aria-label="Người que — Đi bộ"><g class="sm-fig"><g class="sm-legs"><g class="sm-leg-l" transform="rotate(18 200 398)"><path d="M200 398 L200 556 L226 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-leg-r" transform="rotate(-18 200 398)"><path d="M200 398 L200 556 L226 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><g class="sm-swing-l" transform="rotate(-16 200 252)"><path d="M200 252 L196 326 L202 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="202" cy="394" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-arm-r"><g class="sm-swing-r" transform="rotate(16 200 252)"><path d="M200 252 L204 326" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="204" data-ey="326"><path d="M204 326 L198 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="198" cy="394" r="10" style="fill: var(--mau-nen)"/></g></g></g><g class="sm-head"><g transform="translate(6 0) rotate(0 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 172 Q200 180 216 172" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="om_dau" viewBox="0 0 400 600" aria-label="Người que — Ôm đầu"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L118 198 L146 98" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="146" cy="96" r="11" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L282 198" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="282" data-ey="198"><path d="M282 198 L254 98" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="254" cy="96" r="11" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(0 4) rotate(0 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="132" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="132" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 176 Q192 170 200 176 Q208 182 216 176" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="giang_tay" viewBox="0 0 400 600" aria-label="Người que — Giang tay"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 248 L150 318 L88 290" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="86" cy="290" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 248 L250 318" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="250" data-ey="318"><path d="M250 318 L312 290" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="314" cy="290" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(0 0) rotate(8 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="174" cy="130" r="5.5" style="fill: var(--mau-nen)"/><circle cx="226" cy="130" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 172 Q200 180 216 172" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <svg class="sm-pose" data-pose="cam_dien_thoai" viewBox="0 0 400 600" aria-label="Người que — Cầm điện thoại"><g class="sm-fig"><g class="sm-legs"><path d="M200 398 L160 556 L136 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 398 L240 556 L264 560" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-torso"><path d="M200 198 L200 398" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sm-arm-l"><path d="M200 252 L160 322 L152 392" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="152" cy="392" r="10" style="fill: var(--mau-nen)"/></g><g class="sm-arm-r"><path d="M200 252 L258 338" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-fore-r" data-ex="258" data-ey="338"><path d="M258 338 L264 270" fill="none" style="stroke: var(--mau-nen)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><rect x="244" y="196" width="46" height="78" rx="9" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="8"/><circle cx="278" cy="210" r="5" style="fill: var(--mau-nhan)"/><circle cx="264" cy="272" r="10" style="fill: var(--mau-nen)"/></g></g><g class="sm-head"><g transform="translate(4 6) rotate(10 200 198)"><path d="M196 64 C186 26 226 12 238 38" fill="none" style="stroke: var(--mau-nen)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="130" r="68" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="12"/><circle cx="172" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><circle cx="228" cy="128" r="20" style="fill: var(--mau-chu); stroke: var(--mau-nen)" stroke-width="7"/><path d="M192 126 Q200 119 208 126" fill="none" style="stroke: var(--mau-nen)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g class="sm-mat"><circle cx="180" cy="137" r="5.5" style="fill: var(--mau-nen)"/><circle cx="232" cy="137" r="5.5" style="fill: var(--mau-nen)"/></g><path d="M184 172 Q200 180 216 172" fill="none" style="stroke: var(--mau-nen)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>
+        <!-- NGUOI-QUE:KET-THUC -->
+        </div>
+        <svg class="bia-lib" aria-hidden="true">
+          <!-- DO-VAT:BAT-DAU -->
+          <g data-prop="ghe" data-box="-110 -330 48 0"><path d="M-96 -84 L40 -84" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-96 -84 L-108 -320" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-88 -84 L-88 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 -84 L32 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-88 -38 L32 -38" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="ban" data-box="-190 -230 190 0"><path d="M-184 -220 L184 -220" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-150 -220 L-150 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 -220 L150 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="dien_thoai" data-box="-66 -232 66 0"><rect x="-58" y="-226" width="116" height="220" rx="20" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-16 -202 L16 -202" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-34 -160 L30 -160" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-34 -130 L12 -130" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="-196" r="9" style="fill: var(--mau-nhan)"/></g>
+          <g data-prop="hoa_don" data-box="-104 -300 104 0"><path d="M-96 -292 L96 -292 L96 -26 L72 -8 L48 -26 L24 -8 L0 -26 L-24 -8 L-48 -26 L-72 -8 L-96 -26 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-64 -248 L40 -248" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-64 -210 L64 -210" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-64 -178 L20 -178" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-64 -146 L52 -146" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-64 -104 L64 -104" fill="none" style="stroke: var(--mau-chu)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 -68 L64 -68" fill="none" style="stroke: var(--mau-nhan)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="vi_tien_rong" data-box="-136 -196 160 0"><rect x="-128" y="-186" width="256" height="180" rx="24" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-100 -186 L-100 -6" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="40" y="-128" width="112" height="66" rx="18" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="82" cy="-95" r="11" style="fill: var(--mau-nhan)"/></g>
+          <g data-prop="canh_cua" data-box="-166 -528 166 0"><path d="M-120 0 L-120 -520 L120 -520 L120 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-84 -480 L84 -480 L84 -290 L-84 -290 Z" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-160 0 L160 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="84" cy="-238" r="13" style="fill: var(--mau-nhan)"/></g>
+          <g data-prop="dong_ho" data-box="-112 -228 112 0"><circle cx="0" cy="-114" r="104" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -204 L0 -186" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -24 L0 -42" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-90 -114 L-72 -114" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 -114 L72 -114" fill="none" style="stroke: var(--mau-chu)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -114 L0 -174" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -114 L46 -94" fill="none" style="stroke: var(--mau-nhan)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="-114" r="9" style="fill: var(--mau-chu)"/></g>
+          <g data-prop="den_duong" data-box="-52 -846 172 0"><path d="M-44 0 L44 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 0 L0 -790 Q0 -836 52 -836 L92 -836" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 -836 L124 -836 L110 -802 L78 -802 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 -770 L40 -620" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M94 -770 L94 -610" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M104 -770 L148 -620" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="trai_tim_nut" data-box="-128 -226 128 0"><path d="M0 -12 C-60 -60 -120 -100 -120 -150 C-120 -196 -80 -220 -48 -216 C-24 -214 -8 -198 0 -180 C8 -198 24 -214 48 -216 C80 -220 120 -196 120 -150 C120 -100 60 -60 0 -12 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -180 L-16 -142 L14 -112 L-10 -74 L4 -40" fill="none" style="stroke: var(--mau-nhan)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="dau_hoi" data-box="-56 -232 58 0"><path d="M-42 -168 C-42 -232 52 -232 50 -170 C48 -130 0 -126 0 -80" fill="none" style="stroke: var(--mau-chu)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="-24" r="13" style="fill: var(--mau-nhan)"/></g>
+          <g data-prop="bong_den" data-box="-112 -304 112 0"><path d="M-40 -62 C-40 -100 -76 -122 -76 -172 C-76 -222 -40 -250 0 -250 C40 -250 76 -222 76 -172 C76 -122 40 -100 40 -62 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-34 -40 L34 -40" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-24 -14 L24 -14" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20 -102 L-10 -142 L10 -112 L20 -152" fill="none" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -270 L0 -296" fill="none" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-86 -238 L-104 -256" fill="none" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M86 -238 L104 -256" fill="none" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="mui_ten_len" data-box="-76 -306 76 0"><path d="M0 -10 L0 -290" fill="none" style="stroke: var(--mau-nhan)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M-66 -222 L0 -294 L66 -222" fill="none" style="stroke: var(--mau-nhan)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="mui_ten_xuong" data-box="-76 -306 76 0"><path d="M0 -296 L0 -16" fill="none" style="stroke: var(--mau-nhan)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M-66 -84 L0 -12 L66 -84" fill="none" style="stroke: var(--mau-nhan)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="nha" data-box="-170 -326 170 0"><path d="M-130 0 L-130 -180 L130 -180 L130 0 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-162 -168 L0 -318 L162 -168" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 0 L-30 -100 L30 -100 L30 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><rect fill="none" x="60" y="-150" width="44" height="44" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="gia_dinh" data-box="-200 -296 200 0"><path d="M-126 -212 L-126 -103" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-126 -103 L-160 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-126 -103 L-92 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-183 -109 L-126 -189 L-69 -109" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-126" cy="-249" r="37" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 -196 L20 -95" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 -95 L-12 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 -95 L52 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-33 -101 L20 -175 L73 -101" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="-230" r="34" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M140 -126 L140 -61" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M140 -61 L120 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M140 -61 L160 0" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M106 -64 L140 -112 L174 -64" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="-148" r="22" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="sach" data-box="-150 -176 150 0"><path d="M0 -24 Q-70 -54 -140 -34 L-140 -150 Q-70 -170 0 -140 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -24 Q70 -54 140 -34 L140 -150 Q70 -170 0 -140 Z" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-118 -118 Q-70 -134 -22 -116" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-118 -88 Q-70 -104 -22 -86" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 -116 Q70 -134 118 -118" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 -86 Q70 -104 118 -88" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M84 -150 L84 -100 L94 -112 L104 -100 L104 -154" fill="none" style="stroke: var(--mau-nhan)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="to_giay_thi" data-box="-118 -330 118 0"><rect x="-112" y="-324" width="224" height="318" rx="6" style="fill: var(--mau-nen); stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-84 -290 L30 -290" fill="none" style="stroke: var(--mau-chu)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M-84 -262 L-14 -262" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect fill="none" x="-84" y="-227" width="26" height="26" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -214 L70 -214" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect fill="none" x="-84" y="-183" width="26" height="26" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -170 L52 -170" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect fill="none" x="-84" y="-139" width="26" height="26" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -126 L34 -126" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect fill="none" x="-84" y="-95" width="26" height="26" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -82 L16 -82" fill="none" style="stroke: var(--mau-chu)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle fill="none" cx="70" cy="-272" r="24" style="stroke: var(--mau-nhan)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="mua" data-box="-300 -520 300 0"><path d="M-260 -500 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-150 -470 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-40 -510 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 -480 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 -505 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-210 -340 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-90 -360 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 -330 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 -350 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M260 -320 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-260 -170 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-140 -190 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20 -150 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M110 -180 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M230 -160 l-20 58" fill="none" style="stroke: var(--mau-chu)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g data-prop="cau_thang" data-box="-206 -306 206 0"><path d="M-200 0 L-120 0 L-120 -75 L-40 -75 L-40 -150 L40 -150 L40 -225 L120 -225 L120 -300 L200 -300" fill="none" style="stroke: var(--mau-chu)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <!-- DO-VAT:KET-THUC -->
+        </svg>
+      </div>
+
+      <script>
+        (function () {
+          var v = window.__hyperframes.getVariables();
+          var Z = { x0: 96, x1: 900, y0: 420, y1: 1250 }; // vùng chữ an toàn
+          var FS_MAX = 150, FS_MIN = 110, CAO_MIN = 430, KHE = 24;
+          var raw = String(v.tieu_de || "");
+          var lines = raw.split("|").map(function (s) { return s.trim(); }).filter(Boolean);
+          var kieu = v.kieu === "canh" || v.kieu === "nen" ? v.kieu : "toi";
+          var cao0 = Number(v.cao) || 645;
+          var chanY0 = Number(v.chan_y) || 1500;
+          var chanY = chanY0;
+          var CHAN_MAX = chanY0 + 80; // được hạ chân tối đa 80 px trước khi phải thu nhỏ
+          var tamX = Number(v.tam_x) || 750;
+          var doVat = kieu === "nen" ? String(v.do_vat || "") : "";
+
+          // nền
+          var img = document.querySelector(".bia-anh");
+          if (kieu !== "nen" && v.anh) {
+            img.src = v.anh;
+            img.style.display = "block";
+          }
+          // nhãn chuỗi
+          var nhan = document.querySelector(".bia-nhan");
+          if (v.nhan) nhan.textContent = v.nhan;
+          else nhan.style.display = "none";
+
+          // tiêu đề: hai lớp cùng cấu trúc
+          function fill(layer) {
+            lines.forEach(function (ln) {
+              var d = document.createElement("div");
+              d.className = "bia-dong";
+              var s = document.createElement("span");
+              var a = ln.indexOf("["), b = ln.indexOf("]");
+              if (a >= 0 && b > a) {
+                s.appendChild(document.createTextNode(ln.slice(0, a)));
+                var c = document.createElement("span");
+                c.className = "bia-cum";
+                c.textContent = ln.slice(a + 1, b);
+                s.appendChild(c);
+                s.appendChild(document.createTextNode(ln.slice(b + 1)));
+              } else s.textContent = ln;
+              d.appendChild(s);
+              layer.appendChild(d);
+            });
+          }
+          var hop = document.querySelector(".bia-hop");
+          var chu = document.querySelector(".bia-chu");
+          fill(hop);
+          fill(chu);
+
+          // người que: chỉ giữ tư thế được chọn
+          var svgs = document.querySelectorAll(".bia-nguoi .sm-pose");
+          var svg = null;
+          Array.prototype.forEach.call(svgs, function (s) {
+            if (s.getAttribute("data-pose") === v.tu_the) svg = s;
+          });
+          if (!svg) svg = svgs[0];
+          Array.prototype.forEach.call(svgs, function (s) {
+            if (s !== svg) s.parentNode.removeChild(s);
+          });
+          var nguoi = document.querySelector(".bia-nguoi");
+
+          function rectOf(els) {
+            var r = null;
+            Array.prototype.forEach.call(els, function (el) {
+              var b = el.getBoundingClientRect();
+              if (!b.width && !b.height) return;
+              if (!r) r = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
+              else {
+                r.x0 = Math.min(r.x0, b.left); r.y0 = Math.min(r.y0, b.top);
+                r.x1 = Math.max(r.x1, b.right); r.y1 = Math.max(r.y1, b.bottom);
+              }
+            });
+            return r;
+          }
+          var hit = function (a, b) { return a && b && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1; };
+          var round = function (r) { return r && { x0: Math.round(r.x0), y0: Math.round(r.y0), x1: Math.round(r.x1), y1: Math.round(r.y1) }; };
+
+          // cao = đỉnh đầu → chân (px); khung SVG 400×600, chân ở y 560
+          var bb0 = svg.querySelector(".sm-fig").getBBox();
+          var dovatSvg = document.querySelector(".bia-dovat");
+          var NS = "http://www.w3.org/2000/svg";
+          function libProp(name) {
+            return document.querySelector('.bia-lib [data-prop="' + name + '"]');
+          }
+          function addProp(name, x, y, scale) {
+            var src = libProp(name);
+            if (!src) return null;
+            var g = document.createElementNS(NS, "g");
+            g.setAttribute("transform", "translate(" + x + " " + y + ") scale(" + scale + ")");
+            g.innerHTML = src.innerHTML;
+            Array.prototype.forEach.call(g.querySelectorAll("[stroke-width]"), function (n) {
+              n.setAttribute("stroke-width", Number(n.getAttribute("stroke-width")));
+            });
+            dovatSvg.appendChild(g);
+            var b = src.getAttribute("data-box").split(" ").map(Number);
+            return { x0: x + b[0] * scale, y0: y + b[1] * scale, x1: x + b[2] * scale, y1: y + b[3] * scale };
+          }
+          function placeFigure(cao) {
+            var k = cao / (560 - bb0.y);
+            var w = 400 * k;
+            // canh giữa phần người thật sự vẽ (tư thế ngồi lệch phải trong khung 400) theo tamX
+            var dx = (200 - (bb0.x + bb0.width / 2)) * k;
+            var left = tamX - w / 2 + dx, top = chanY - 560 * k, pad = 8;
+            nguoi.style.width = w + "px";
+            nguoi.style.height = 600 * k + "px";
+            nguoi.style.left = left + "px";
+            nguoi.style.top = top + "px";
+            var box = { x0: left + bb0.x * k - pad, y0: top + bb0.y * k - pad, x1: left + (bb0.x + bb0.width) * k + pad, y1: top + (bb0.y + bb0.height) * k + pad };
+            // đồ vật (vẽ lại mỗi lần đổi cỡ)
+            while (dovatSvg.firstChild) dovatSvg.removeChild(dovatSvg.firstChild);
+            var props = [];
+            var leftEdge = box.x0;
+            if (v.tu_the === "ngoi") {
+              var ghe = addProp("ghe", left + w / 2, chanY, k);
+              if (ghe) props.push(ghe), (leftEdge = Math.min(leftEdge, ghe.x0));
+            }
+            if (doVat && libProp(doVat)) {
+              var b = libProp(doVat).getAttribute("data-box").split(" ").map(Number);
+              var s = 0.6 * k;
+              var x = leftEdge - 36 - b[2] * s; // mép phải đồ vật cách người/ghế 36 px
+              props.push(addProp(doVat, x, chanY, s));
+            }
+            box.props = props;
+            return box;
+          }
+          function figHit(fig, r) {
+            if (hit(fig, r)) return true;
+            return (fig.props || []).some(function (p) { return p && hit(p, r); });
+          }
+
+          function build() {
+            // 1. cỡ chữ lớn nhất (150 → 110) mà mọi dòng nằm gọn trong x 96–900 và đáy ≤ 1250
+            var fs = FS_MAX, title;
+            for (; fs >= FS_MIN; fs -= 2) {
+              hop.style.fontSize = chu.style.fontSize = fs + "px";
+              title = rectOf(hop.querySelectorAll(".bia-dong > span"));
+              var t2 = rectOf(chu.querySelectorAll(".bia-dong > span"));
+              if (t2) title = { x0: Math.min(title.x0, t2.x0), y0: Math.min(title.y0, t2.y0), x1: Math.max(title.x1, t2.x1), y1: Math.max(title.y1, t2.y1) };
+              if (title.x1 <= Z.x1 && title.y1 <= Z.y1) break;
+            }
+            var vua = fs >= FS_MIN;
+            if (!vua) fs = FS_MIN;
+            // khối chữ có cả viền 8 px
+            var khoi = { x0: title.x0 - 8, y0: title.y0 - 8, x1: title.x1 + 8, y1: title.y1 + 8 };
+
+            // 2. người que: hạ chân dần (tới +80 px), rồi mới thu nhỏ (chân giữ nguyên) cho tới khi không chạm khối chữ
+            var cao = cao0, fig = placeFigure(cao);
+            var gian = { x0: khoi.x0 - KHE, y0: khoi.y0 - KHE, x1: khoi.x1 + KHE, y1: khoi.y1 + KHE };
+            while (figHit(fig, gian) && chanY < CHAN_MAX) {
+              chanY = Math.min(CHAN_MAX, chanY + 10);
+              fig = placeFigure(cao);
+            }
+            while (figHit(fig, gian) && cao > CAO_MIN) {
+              cao = Math.max(CAO_MIN, cao - 15);
+              fig = placeFigure(cao);
+            }
+            var nhanR = v.nhan ? rectOf([nhan]) : null;
+            var checks = {
+              vua_chu: vua,
+              chu_trong_vung: title.x0 >= Z.x0 - 0.5 && title.x1 <= Z.x1 + 0.5 && title.y0 >= Z.y0 - 0.5 && title.y1 <= Z.y1 + 0.5,
+              nhan_dung_cho: !nhanR || (nhanR.x0 >= Z.x0 - 0.5 && nhanR.y0 >= 329.5 && nhanR.y1 <= 390.5 && nhanR.x1 <= Z.x1),
+              nguoi_khong_de_chu: !figHit(fig, khoi),
+              nguoi_trong_khung: [fig].concat(fig.props || []).every(function (r) { return !r || (r.x0 >= 0 && r.x1 <= 1080 && r.y0 >= 0 && r.y1 <= 1920); }),
+            };
+            window.__bia = {
+              lines: lines,
+              fontSize: fs,
+              figureHeight: cao,
+              figureShrunk: cao < cao0,
+              feetY: chanY,
+              titleBox: round(title),
+              figureBox: round(fig),
+              propBoxes: (fig.props || []).map(round),
+              labelBox: round(nhanR),
+              checks: checks,
+              ready: true,
+            };
+            window.__timelines = window.__timelines || {};
+            if (window.gsap) window.__timelines["bia"] = gsap.timeline({ paused: true });
+          }
+
+          var waits = [document.fonts.ready, document.fonts.load('900 150px "Be Vietnam Pro"', "Đâu"), document.fonts.load('800 44px "Be Vietnam Pro"', "Ngày")];
+          if (kieu !== "nen" && v.anh) waits.push(img.decode ? img.decode().catch(function () {}) : Promise.resolve());
+          Promise.all(waits).then(build, build);
+        })();
+      </script>
+    </template>
+  </body>
+</html>

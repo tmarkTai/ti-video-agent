@@ -65,6 +65,7 @@ ghi đè phụ đề.
 | 3 | Nhân vật người que | `cat.json → stickman` (+ 1 cái vẫy tay ở thẻ kết) | `index.html`: `nq-N` (`compositions/stickman.html`) |
 | 4 | Phụ đề (một track duy nhất) | `nap-phu-de` | `compositions/captions.html` |
 | 5 | Cảnh người que (nền màu kênh, hoặc đè cảnh quay) | `cat.json → scenes` | `index.html`: `canh-nen-N` (`compositions/canh-nen.html`) |
+| 6 | Ảnh bìa làm khung hình 0 (đúng 1 khung) | `cat.json → cover.asFirstFrame` | `index.html`: `bia` (`compositions/bia.html`) |
 | 10 | Lời đọc `media/loi.wav` | `cat.json → voice` | `index.html`: `<audio id="loi">` |
 | 11 | Nhạc nền `media/nhac.mp3` (tuỳ chọn) | `cat.json → music` | `index.html`: `<audio id="nhac">` |
 
@@ -75,7 +76,8 @@ ghi đè phụ đề.
 3. cảnh người que (`scenes`);
 4. thẻ;
 5. người que;
-6. phụ đề.
+6. phụ đề;
+7. ảnh bìa (chỉ khung 0).
 
 Cảnh quay và khối che nằm chung trong khung `#khung-quay` (khung này không có thời gian) nên zoom
 cùng nhau.
@@ -223,10 +225,11 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `title` | không | `text` không chứa `[` `]`. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
+| `title` | không | `end` bỏ trống = `start` + **2.8 s** (nghiên cứu kênh: thẻ tiêu đề giữ 2.5–3 s, phụ đề chỉ hiện sau khi thẻ tắt). `text` không chứa `[` `]`. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
 | `stat` | không | `value` là số; `source` **bắt buộc**. Không bắt buộc: `unit`, `label`, `prefix` (chữ trước số), `decimals` (0–2) |
 | `endcard` | không | Hiện từ `start` tới hết clip. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`) |
 | `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)) |
+| `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa |
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
 
@@ -256,33 +259,39 @@ chiều cao khung nên ngồi thường đặt 1000–1150. `figure.side`: `left
 ### Cú pháp
 
 ```json
+"captions": { "day_phu_de": 1300, "co_chu": 76 },
 "scenes": [
   { "start": 0, "end": 13.3, "bg": "nen", "transition": "cut",
-    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "fade" },
+    "figure": { "pose": "ngoi", "side": "left", "height": 1150, "floor": 1480, "enter": "fade" },
     "props": [
-      { "name": "ghe",     "x": 330, "y": 1061, "enter": "none" },
-      { "name": "hoa_don", "x": 800, "y": 880, "scale": 0.75, "enter": "draw", "at": 0.4 }
+      { "name": "ghe",     "x": 330, "y": 1480, "enter": "none" },
+      { "name": "hoa_don", "x": 800, "y": 1180, "scale": 0.7, "enter": "draw", "at": 0.4 }
     ] },
-  { "start": 13.3, "end": 16.3, "bg": "nen",
-    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "none" },
+  { "start": 13.3, "end": 16.2, "bg": "nen",
+    "figure": { "pose": "ngoi", "side": "left", "height": 1150, "floor": 1480, "enter": "none" },
     "props": [
-      { "name": "ghe",           "x": 330, "y": 1061, "enter": "none" },
-      { "name": "vi_tien_rong",  "x": 790, "y": 1050, "scale": 0.65, "at": 0.1 },
-      { "name": "mui_ten_xuong", "x": 805, "y": 780,  "scale": 0.7,  "at": 1.6 }
+      { "name": "ghe",           "x": 330, "y": 1480, "enter": "none" },
+      { "name": "hoa_don",       "x": 800, "y": 1180, "scale": 0.7, "enter": "none",
+        "leave": { "at": 0, "kind": "fade" } },
+      { "name": "vi_tien_rong",  "x": 800, "y": 1470, "scale": 0.6,  "at": 0.3 },
+      { "name": "mui_ten_xuong", "x": 815, "y": 1200, "scale": 0.65, "at": 1.6 }
     ] },
-  { "start": 16.3, "end": 21, "bg": "nen",
-    "figure": { "pose": "ngoi", "side": "left", "height": 1100, "enter": "none" },
+  { "start": 16.2, "end": 21, "bg": "nen",
+    "figure": { "pose": "ngoi", "side": "left", "height": 1150, "floor": 1480, "enter": "none" },
     "props": [
-      { "name": "ghe",      "x": 330, "y": 1061, "enter": "none" },
-      { "name": "gia_dinh", "x": 800, "y": 1050, "scale": 0.62, "enter": "fade", "at": 0.1,
-        "leave": { "at": 1.9, "kind": "ghost" } }
+      { "name": "ghe",      "x": 330, "y": 1480, "enter": "none" },
+      { "name": "gia_dinh", "x": 820, "y": 1470, "scale": 0.6, "enter": "none",
+        "leave": { "at": 2.0, "kind": "ghost" } }
     ] }
 ]
 ```
 
-(Ví dụ trên là clip "tâm sự" 21 s: người que ngồi gục trên ghế; hoá đơn tự vẽ ra; tới "tài chính
-thì âm" thì ví rỗng + mũi tên xuống màu nhấn; tới "gia đình thì gần như không" thì ba người nhỏ mờ
-dần thành nét mảnh. Không cần `video`.)
+(Ví dụ trên là clip "tâm sự" 21 s: phụ đề đặt cao (`day_phu_de` 1300 → dải ~y 489–632) để
+người que ngồi lớn ở nửa dưới (sàn 1480), đồ vật ở cột phải. Hoá đơn tự vẽ ra; tới "tài chính
+thì âm" hoá đơn được giữ sang cảnh sau (`enter: "none"`) rồi mờ đi 0.6 s trong lúc ví rỗng tự vẽ
+và mũi tên xuống hiện ra — không bị mất đột ngột ở chỗ cắt; tới "gia đình thì gần như không" ba
+người nhỏ hiện sẵn, giữ rõ 2 s rồi mới mờ thành nét mảnh. Ghế (`ghe`) có mặt ngồi ngắn để ống
+chân người que `ngoi` không cắt qua chân ghế. Không cần `video`.)
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
@@ -337,6 +346,84 @@ và chớp mắt (theo timeline, tua tới đâu cũng đúng).
   và cùng `x, y, scale`; người que để `enter: "none"`.
 - Không đặt `stickman[]` trùng thời gian một cảnh nền (sẽ có hai người que; `nap-cat` cảnh báo).
 
+## Ảnh bìa
+
+Mỗi clip có một ảnh bìa 1080×1920 (JPG chất lượng 90) cùng một kiểu, để lưới hồ sơ đọc như một bộ
+truyện. Bìa vẽ bằng `compositions/bia.html` — cùng phông, cùng màu kênh, cùng người que với clip.
+
+```bash
+# tâm sự: khung trong clip làm tối gần đen
+node tools/tao-bia.mjs --title "Ai mà nghe|một thằng|[U40 khóc?]" --kieu toi --tap 1 --pose cui_dau \
+     --src media/canh-1.mp4 --at 3.2 --banned ~/VideoAgent/config.json --out bia.jpg
+# hành trình: khung trong clip làm tối vừa
+node tools/tao-bia.mjs --title "Thi xong:|mình [ẩu]|thiệt." --kieu canh --tap 12 --pose gai_dau --still khung.jpg --out bia.jpg
+# clip chỉ có người que (không có cảnh quay): nền phẳng + người que + 1 đồ vật
+node tools/tao-bia.mjs --title "Tài chính|thì [âm]" --kieu nen --pose ngoi --prop vi_tien_rong --out bia.jpg
+# lấy mọi thứ từ cat.json → cover (và ghi media/bia-nen.jpg nếu cover.asFirstFrame)
+node tools/tao-bia.mjs --cat data/cat.json --out bia.jpg --json
+```
+
+`--json` in `{out, variant, lines, fontSize, figureHeight, feetY, checks, brightness, contrast, label, boxes}`.
+Mã thoát 2 = bị từ chối (in lý do); không có file ra.
+
+**Ba kiểu**
+
+| `--kieu` | Dùng cho | Nền |
+| --- | --- | --- |
+| `toi` | clip tâm sự | khung trong clip, độ sáng **20 %**, nhạt màu 0.8, mờ nhẹ (sigma 6) — gần đen, thấp thoáng cảnh thật |
+| `canh` | clip hành trình | khung trong clip, độ sáng **38 %**, nhạt màu 0.85, mờ nhẹ (sigma 4) |
+| `nen` | **chỉ** clip không có cảnh quay | màu nền kênh; người que + một đồ vật (`--prop`) bên trái; tư thế `ngoi` tự có ghế. Với `--cat`, lấy tư thế + đồ vật của cảnh người que đầu tiên |
+
+Khung hình: `--still <ảnh>` hoặc `--src <video> --at <giây>` (ffmpeg cắt cho đầy khung 9:16). Chọn
+khung không có mặt người gần, biển số, chữ/biển hiệu đọc được. Lớp mờ nhẹ giúp chữ nhỏ ở xa không
+đọc được, nhưng không thay được việc chọn khung.
+
+**Chắn tương phản.** Sau khi làm tối, công cụ đo vùng chữ (x 96–900, y 330–1250; phân vị 95 % độ sáng)
+và so với `mau_chu`. Dưới 4.5:1 thì làm tối thêm từng 2 % tới sàn (toi 10 %, canh 20 %); vẫn không đạt thì
+từ chối. Độ sáng thật sự đã dùng ghi ở `brightness`. (Với chữ trắng, khung trắng toát làm tối 38 % vẫn
+đạt ~6:1 — rào chắn chủ yếu cắn khi kênh đổi `mau_chu` sang màu kém sáng.)
+
+**Bố cục (khung 1080×1920)**
+
+| Phần | Vị trí | Luật |
+| --- | --- | --- |
+| Lưới hồ sơ thấy | y 240–1680 (3:4 ở giữa) | — |
+| Nhãn chuỗi | x 96, y 330–390 | khung trắng (`mau_chu`), chữ mực (`mau_nen`), ExtraBold 44. Chữ = `ten_nhan_vat · nhan_tap` (`{n}` = `--tap`). **Không có `--tap` thì không có nhãn** |
+| Tiêu đề | bắt đầu y 440, trong x 96–900, đáy ≤ 1250 | Be Vietnam Pro Black **150 → 110 px** (tự thu cho vừa), giãn dòng 1.05, `mau_chu` viền `mau_nen` 8 px |
+| Cụm nhấn | trong tiêu đề | **đúng một** cụm trong `[ ]`, 1–3 chữ (nên 1–2): khối `mau_nhan` bo 18 px, đệm 12/24 px, chữ `mau_nen` không viền. Khối vẽ dưới mọi chữ nên không che chân chữ dòng trên |
+| Người que | tâm x 750, chân y 1500, cao **645 px** (đỉnh đầu → chân) | nét mực viền kem như trong clip. Chạm khối chữ (+24 px) → hạ chân dần tới y 1580, rồi thu nhỏ dần tới 430 px; vẫn chạm → từ chối |
+
+**Luật chữ tiêu đề** (`tools/bia-chu.mjs`): tối đa **7 chữ**, tối đa **3 dòng**, mỗi dòng tối đa
+**3 chữ**. `"|"` ép xuống dòng; không có `"|"` thì công cụ tự ngắt (ưu tiên ngắt sau dấu câu, các dòng dài
+gần bằng nhau, không để cụm nhấn bị ngắt). Câu nào quá rộng ở 110 px thì bị từ chối — thêm `"|"` khác.
+
+**Không bao giờ lên bìa:** phụ đề đang chạy, mặt người, tên công ty / sản phẩm, số tiền thu nhập, chữ
+"tuyển". Tiêu đề được quét bằng bộ quét từ cấm của repo (`scripts/lib/flags.mjs`, tìm ngược lên từ
+khuôn, hoặc `TI_REPO=<repo>`), với danh sách `--banned` (file cấu hình có `bannedTerms`, hoặc mảng JSON)
++ `tu_cam` trong `kenh.json` (nếu có) + "tuyển". Không tìm thấy bộ quét thì công cụ từ chối làm bìa.
+
+**`cat.json → cover`**
+
+```json
+"cover": { "title": "Thi xong:|mình [ẩu]|thiệt.", "kieu": "canh", "pose": "gai_dau",
+           "still": { "src": "media/canh-2.mp4", "at": 3 }, "asFirstFrame": true }
+```
+
+| Trường | Luật |
+| --- | --- |
+| `title` | như `--title` |
+| `kieu` | `toi` (mặc định), `canh`, `nen` (cảnh báo nếu clip có cảnh quay) |
+| `pose`, `prop` | tên tư thế / đồ vật (sai → lỗi kèm danh sách). `prop` chỉ dùng cho `nen` |
+| `still` | `"media/khung.jpg"` hoặc `{ "src": "media/x.mp4", "at": 3 }` — bắt buộc với `toi`/`canh` |
+| `asFirstFrame` | `true` = khung hình 0 của clip là ảnh bìa (một khung, nằm trên mọi lớp). Theo nghiên cứu kênh: khung 0 là bìa, **lời bắt đầu ngay từ 0 s**, thẻ tiêu đề giữ 2.5–3 s (mặc định 2.8 s). Với `toi`/`canh` cần chạy `tao-bia --cat` trước để có `media/bia-nen.jpg`; thiếu file thì `nap-cat` báo lỗi |
+
+Số tập lấy từ `cat.json → tap`. `nap-cat` kiểm `cover` (và quét từ cấm nếu tìm được bộ quét).
+
+**Cách chụp.** `tao-bia` mở `compositions/bia.html` trong Chrome không đầu của HyperFrames
+(`npx hyperframes browser path`, tự tải nếu chưa có) qua `playwright-core` — dependency của repo, có sau
+`npm ci` ở thư mục gốc repo. Không dùng `hyperframes snapshot` vì cần đọc lại số đo trong trang (cỡ chữ,
+hộp chữ, hộp người que) để kiểm và báo cáo.
+
 ## Nhận diện kênh — `data/kenh.json`
 
 ```json
@@ -351,6 +438,7 @@ và chớp mắt (theo timeline, tua tới đâu cũng đúng).
 | `loi_keu_goi` | thẻ kết, chữ lớn trên dải màu nhấn |
 | `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
+| `tu_cam` (không bắt buộc) | mảng từ không được lên ảnh bìa (tên công ty, sản phẩm…), cộng với `--banned` của `tao-bia` |
 
 ### Màu kênh (không bắt buộc)
 

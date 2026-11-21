@@ -62,7 +62,7 @@
         position: absolute;
         inset: 0;
       }
-      /* Thứ tự lớp: cảnh quay < che < cảnh người que < thẻ < người que < phụ đề */
+      /* Thứ tự lớp: cảnh quay < che < cảnh người que < thẻ < người que < phụ đề < ảnh bìa (khung 0) */
       #khung-quay {
         z-index: 1;
       }
@@ -80,6 +80,9 @@
       }
       #root > .lop-phu-de {
         z-index: 40;
+      }
+      #root > .lop-bia {
+        z-index: 50;
       }
     </style>
   </head>
@@ -274,6 +277,8 @@
         data-height="1920"
       ></div>
       <!-- CAT:KET-THUC phu-de -->
+      <!-- CAT:BAT-DAU bia -->
+      <!-- CAT:KET-THUC bia -->
       <!-- CAT:BAT-DAU am-thanh -->
       <audio
         id="loi"

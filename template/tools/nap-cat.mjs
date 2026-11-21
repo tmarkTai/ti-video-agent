@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { breakTitle, loadScanner, validateCover } from "./bia-chu.mjs";
 import { POSE_NAMES, POSE_TOP, PROPS, PROP_NAMES } from "./hinh-nguoi-que.mjs";
 
 export const W = 1080;
@@ -18,7 +19,13 @@ export const H = 1920;
 export const POSES = POSE_NAMES;
 export const SIDES = ["left", "right", "center"];
 export const COVER_KINDS = ["hinh", "dau"];
-export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, voice: 10, music: 11 };
+export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, voice: 10, music: 11 };
+// thẻ tiêu đề mở clip: mặc định 2.8 s (nghiên cứu kênh: 2.5–3 s) khi title.end bỏ trống
+export const TITLE_DEFAULT_SECONDS = 2.8;
+// ảnh bìa làm khung đầu: đúng một khung (30 fps)
+export const COVER_FRAME_SECONDS = 1 / 30;
+export const COVER_BG = "media/bia-nen.jpg";
+export const titleEnd = (t) => (t && isNum(t.end) ? t.end : t && isNum(t.start) ? t.start + TITLE_DEFAULT_SECONDS : t && t.end);
 export const SCENE_BG = ["nen", "video"];
 export const FIGURE_ENTER = ["none", "walk_in", "pop", "fade"];
 export const PROP_ENTER = ["draw", "pop", "fade", "none"];
@@ -259,7 +266,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   // thẻ
   if (cut.title != null) {
     const t = cut.title;
-    if (range("title", t.start, t.end)) {
+    if (range("title", t.start, titleEnd(t))) {
       if (typeof t.text !== "string" || !t.text.trim()) err("title.text không được trống.");
       else if (/[\[\]]/.test(t.text)) err("title.text không được chứa dấu [ ] (dùng title.highlight để nhấn).");
       else if (t.highlight && !t.text.includes(t.highlight)) warnings.push(`title.highlight "${t.highlight}" không có trong câu tiêu đề — bỏ qua phần nhấn.`);
@@ -284,6 +291,27 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (c.co_chu != null && (!isNum(c.co_chu) || c.co_chu < 56 || c.co_chu > 96)) err("captions.co_chu phải trong khoảng 56..96.");
   }
   if (cut.tap != null && !(isNum(cut.tap) || typeof cut.tap === "string")) err("tap phải là số hoặc chữ.");
+  // ảnh bìa
+  if (cut.cover != null) {
+    const c = cut.cover;
+    if (typeof c !== "object" || Array.isArray(c)) err("cover phải là object {title, kieu, pose?, prop?, still?, asFirstFrame?}.");
+    else {
+      const cv = validateCover({ ...c, tap: cut.tap }, { scanText: opt.scanText || null, banned: (kenh && kenh.tu_cam) || [] });
+      cv.errors.forEach((m) => err("cover." + m));
+      cv.warnings.forEach((m) => warnings.push("cover: " + m));
+      const kieu = c.kieu || "toi";
+      if (c.still != null && (kieu === "toi" || kieu === "canh")) {
+        const src = typeof c.still === "string" ? c.still : c.still && c.still.src;
+        if (typeof src === "string" && src && !exists(src)) err(`cover.still: không thấy file ${src}.`);
+      }
+      if (kieu === "nen" && Array.isArray(cut.video) && cut.video.length) warnings.push("cover: kiểu nen chỉ dành cho clip không có cảnh quay — clip này có cảnh quay, nên dùng toi hoặc canh.");
+      if (c.asFirstFrame != null && typeof c.asFirstFrame !== "boolean") err("cover.asFirstFrame phải là true hoặc false.");
+      if (c.asFirstFrame === true) {
+        if (kieu !== "nen" && !exists(COVER_BG)) err(`cover.asFirstFrame: chưa có ${COVER_BG} — chạy \`node tools/tao-bia.mjs --cat data/cat.json --out bia.jpg\` trước (công cụ ghi ảnh nền đã làm tối).`);
+        if (cut.voice && cut.voice.start) warnings.push("cover.asFirstFrame: lời nên bắt đầu từ 0 s (voice.start đang khác 0).");
+      }
+    }
+  }
   if (kenh && typeof kenh !== "object") err("kenh.json phải là một object JSON.");
   else if (kenh) {
     let colorsOk = true;
@@ -449,7 +477,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         cls: "lop-the",
         src: "compositions/title.html",
         start: t.start,
-        end: t.end,
+        end: titleEnd(t),
         track: TRACK.card,
         kind: "graphics",
         vars: { tieu_de: text, nhan: episodeLabel(kenh, cut.tap) },
@@ -497,6 +525,34 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
     );
   }
   out["the"] = cards.map((l) => indent(l, 6)).join("\n");
+
+  // ảnh bìa làm khung hình 0 (đúng một khung, nằm trên mọi lớp)
+  out["bia"] = "";
+  if (cut.cover && cut.cover.asFirstFrame === true) {
+    const c = cut.cover;
+    const kieu = c.kieu || "toi";
+    const sc = (cut.scenes || []).find((x) => x && (x.bg || "nen") === "nen" && x.figure);
+    out["bia"] = indent(
+      host({
+        id: "bia",
+        cls: "lop-bia",
+        src: "compositions/bia.html",
+        start: 0,
+        end: COVER_FRAME_SECONDS,
+        track: TRACK.thumb,
+        kind: "graphics",
+        vars: {
+          tieu_de: breakTitle(c.title).lines.join("|"),
+          nhan: cut.tap != null ? episodeLabel(kenh, cut.tap) : "",
+          kieu,
+          anh: kieu === "nen" ? "" : COVER_BG,
+          tu_the: c.pose || (kieu === "nen" && sc ? sc.figure.pose : "cui_dau"),
+          do_vat: kieu === "nen" ? c.prop || (sc && ((sc.props || []).find((p) => p && p.name !== "ghe") || {}).name) || "" : "",
+        },
+      }),
+      6,
+    );
+  }
 
   const figs = (cut.stickman || []).map((s) => ({ ...s }));
   if (cut.endcard && cut.endcard.stickman !== false) {
@@ -616,7 +672,10 @@ export function applyBlocks(html, built) {
     const re = isJs
       ? new RegExp(`(// CAT:BAT-DAU ${name}\\n)[\\s\\S]*?(\\n[ \\t]*// CAT:KET-THUC ${name})`)
       : new RegExp(`(<!-- CAT:BAT-DAU ${name} -->)[\\s\\S]*?(\\n[ \\t]*<!-- CAT:KET-THUC ${name} -->)`);
-    if (!re.test(s)) throw new Error(`Không thấy dấu CAT:BAT-DAU/KET-THUC "${name}" trong index.html`);
+    if (!re.test(s)) {
+      if (!body) continue; // index.html cũ chưa có dấu của khối mới, mà khối đó trống → bỏ qua
+      throw new Error(`Không thấy dấu CAT:BAT-DAU/KET-THUC "${name}" trong index.html (chép lại index.html từ khuôn mới).`);
+    }
     s = s.replace(re, (_m, a, b) => (isJs ? a + body + b : a + (body ? "\n" + body : "") + b));
   }
   const rootRe = /(<div\s+id="root"[\s\S]*?data-duration=")[^"]*(")/;
@@ -626,7 +685,7 @@ export function applyBlocks(html, built) {
 }
 
 // ---------------- dòng lệnh ----------------
-function main(argv) {
+async function main(argv) {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
   if (argv.includes("-h") || argv.includes("--help")) {
     console.log("Cách dùng: node tools/nap-cat.mjs [data/cat.json] [--kenh data/kenh.json] [--kiem]");
@@ -658,7 +717,10 @@ function main(argv) {
     return 2;
   }
   const exists = (p) => existsSync(resolve(ROOT, p));
-  const { errors, warnings } = validateCut(cut, kenh, { exists });
+  // từ cấm trên bìa: dùng bộ quét của repo nếu tìm thấy (tao-bia thì bắt buộc)
+  const scanner = cut && cut.cover ? await loadScanner(ROOT) : null;
+  if (cut && cut.cover && !scanner) console.warn("Cảnh báo: không tìm thấy scripts/lib/flags.mjs của repo — chưa quét từ cấm trong cover.title (tao-bia sẽ quét).");
+  const { errors, warnings } = validateCut(cut, kenh, { exists, scanText: scanner && scanner.scanText });
   warnings.forEach((w) => console.warn("Cảnh báo: " + w));
   if (errors.length) {
     console.error("Dữ liệu cắt chưa đúng, chưa ghi gì:");
@@ -680,5 +742,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+  main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

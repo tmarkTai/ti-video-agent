@@ -256,13 +256,14 @@ function miniPerson(p, cx, h) {
 export const PROPS = {
   ghe: {
     ten: "Ghế",
-    box: [-110, -330, 80, 0],
+    box: [-110, -330, 48, 0],
     draw: (p) =>
-      p.line("M-96 -84 L72 -84", W, "chu") +
+      // mặt ghế ngắn phía trước (tới x 36) để ống chân của tư thế "ngoi" (x ≈ 72–98) nằm hẳn ngoài ghế
+      p.line("M-96 -84 L40 -84", W, "chu") +
       p.line("M-96 -84 L-108 -320", W, "chu") +
       p.line("M-88 -84 L-88 0", W, "chu") +
-      p.line("M64 -84 L64 0", W, "chu") +
-      p.line("M-88 -38 L64 -38", 8, "chu"),
+      p.line("M32 -84 L32 0", W, "chu") +
+      p.line("M-88 -38 L32 -38", 8, "chu"),
   },
   ban: {
     ten: "Bàn",

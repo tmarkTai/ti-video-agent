@@ -5,6 +5,7 @@
 //        compositions/stickman.html   — người que đè lên cảnh quay
 //        compositions/canh-nen.html   — cảnh người que (nền màu kênh hoặc đè cảnh quay) + đồ vật
 //        compositions/cover.html      — icon đầu dùng che mặt
+//        compositions/bia.html        — ảnh bìa (người que + đồ vật)
 //   3. vẽ ảnh tổng hợp docs/nguoi-que-va-do-vat.svg (xem nhanh mọi tư thế và đồ vật)
 // Chạy lại bao nhiêu lần cũng cho cùng kết quả.  node tools/ve-nguoi-que.mjs
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,6 +59,7 @@ const poseBlocks = Object.keys(TEN)
   .join("\n");
 inject("stickman.html", "NGUOI-QUE", poseBlocks);
 inject("canh-nen.html", "NGUOI-QUE", poseBlocks);
+inject("bia.html", "NGUOI-QUE", poseBlocks);
 inject(
   "cover.html",
   "NGUOI-QUE",
@@ -67,6 +69,7 @@ const propBlocks = Object.entries(PROPS)
   .map(([k, v]) => `          <g data-prop="${k}" data-box="${v.box.join(" ")}">${v.draw(VAR_P)}</g>`)
   .join("\n");
 inject("canh-nen.html", "DO-VAT", propBlocks);
+inject("bia.html", "DO-VAT", propBlocks);
 
 // ---- 3. Ảnh tổng hợp cho README ----
 const DARK = painter("hex", { nen: HEX.chu, chu: HEX.nen, nhan: HEX.nhan }); // người que nét sáng trên nền tối

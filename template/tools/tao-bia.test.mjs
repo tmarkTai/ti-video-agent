@@ -1,0 +1,159 @@
+// Tự kiểm ảnh bìa: node --test tools/*.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { breakTitle, loadScanner, scanTitle } from "./bia-chu.mjs";
+import { applyBlocks, buildBlocks, validateCut } from "./nap-cat.mjs";
+import { darken, darkenForContrast, renderCover, validateCover, zoneLuminance } from "./tao-bia.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TMP = mkdtempSync(join(tmpdir(), "tao-bia-test-"));
+const KENH = { ten_nhan_vat: "Ti", nhan_tap: "Ngày {n}", mau_chu: "#FFFFFF", mau_nen: "#15171C", mau_nhan: "#E87722" };
+const W = 1080, H = 1920;
+const solid = (v) => Buffer.alloc(W * H * 3, v);
+const jpegSize = (p) => execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,codec_name", "-of", "csv=p=0", p], { encoding: "utf8" }).trim();
+
+test("ngắt dòng: tự ngắt tối đa 3 chữ/dòng, ưu tiên sau dấu câu, không cắt cụm nhấn", () => {
+  assert.deepEqual(breakTitle("Ai mà nghe một thằng [U40 khóc?]").lines, ["Ai mà nghe", "một thằng", "[U40 khóc?]"]);
+  assert.deepEqual(breakTitle("Thi xong: mình [ẩu] thiệt.").lines, ["Thi xong:", "mình [ẩu] thiệt."]);
+  assert.deepEqual(breakTitle("Có tiền đâu mà [sợ mất]").lines, ["Có tiền đâu", "mà [sợ mất]"]);
+  // 7 chữ → 3 dòng, không dòng nào quá 3 chữ
+  const r = breakTitle("một hai ba bốn năm [sáu] bảy");
+  assert.equal(r.lines.length, 3);
+  r.lines.forEach((l) => assert.ok(l.replace(/[\[\]]/g, "").split(" ").length <= 3, l));
+  // cụm nhấn hai chữ không bị tách
+  const s = breakTitle("ba bốn [năm sáu] bảy");
+  assert.ok(s.lines.some((l) => l.includes("[năm sáu]")), JSON.stringify(s.lines));
+});
+
+test('ngắt dòng ép bằng "|" được giữ nguyên; dòng > 3 chữ hoặc > 3 dòng bị từ chối', () => {
+  assert.deepEqual(breakTitle("Ai mà nghe|một thằng|[U40 khóc?]").lines, ["Ai mà nghe", "một thằng", "[U40 khóc?]"]);
+  assert.deepEqual(breakTitle("Thi xong:|mình [ẩu]|thiệt.").lines, ["Thi xong:", "mình [ẩu]", "thiệt."]);
+  assert.match(breakTitle("một hai ba bốn|[năm]").errors.join(), /dòng 1 .* 4 chữ/);
+  assert.match(breakTitle("a|b|c|[d]").errors.join(), /4 dòng/);
+  assert.match(breakTitle("a||[b]").errors.join(), /dòng trống/);
+  assert.match(breakTitle("a [b|c]").errors.join(), /bên trong cụm nhấn/);
+});
+
+test("quá 7 chữ bị từ chối", () => {
+  assert.match(breakTitle("một hai ba bốn năm sáu bảy [tám]").errors.join(), /8 chữ — tối đa 7/);
+  assert.deepEqual(breakTitle("một hai ba bốn năm sáu [bảy]").errors, []);
+});
+
+test("phải có đúng MỘT cụm nhấn", () => {
+  assert.match(breakTitle("không nhấn gì").errors.join(), /đúng MỘT cụm nhấn/);
+  assert.match(breakTitle("[hai] cụm [nhấn]").errors.join(), /đúng MỘT cụm nhấn/);
+  assert.match(breakTitle("cụm [] trống").errors.join(), /trống/);
+  assert.match(breakTitle("[một hai ba bốn] năm").errors.join(), /tối đa 3/);
+});
+
+test("từ cấm trên bìa bị từ chối (tên công ty, thu nhập, \"tuyển\")", async () => {
+  const sc = await loadScanner(ROOT);
+  assert.ok(sc, "cần scripts/lib/flags.mjs của repo");
+  assert.deepEqual(scanTitle(sc.scanText, "Ai mà nghe|[U40 khóc?]", ["FWD"]), []);
+  assert.ok(scanTitle(sc.scanText, "Vào [FWD] rồi", ["FWD"]).length);
+  assert.ok(scanTitle(sc.scanText, "Đang [tuyển] người", []).length); // luôn cấm
+  assert.ok(scanTitle(sc.scanText, "Tháng đầu [30 triệu]", []).length);
+  const v = validateCover({ title: "Đang [tuyển] người", kieu: "nen" }, { scanText: sc.scanText });
+  assert.match(v.errors.join(), /không được lên bìa/);
+});
+
+test("kiểm dữ liệu bìa: kiểu, tư thế, đồ vật, khung hình", () => {
+  const ok = (c) => validateCover({ title: "Ai mà [nghe]", ...c }).errors;
+  assert.deepEqual(ok({ kieu: "nen", pose: "ngoi", prop: "vi_tien_rong" }), []);
+  assert.match(ok({ kieu: "den" }).join(), /kieu "den" không có/);
+  assert.match(ok({ kieu: "toi" }).join(), /cần một khung hình/);
+  assert.match(ok({ kieu: "canh", still: { src: "a.mp4" } }).join(), /still phải là/);
+  assert.match(ok({ kieu: "nen", pose: "bay" }).join(), /Tư thế hợp lệ: .*cui_dau/);
+  assert.match(ok({ kieu: "nen", prop: "xe" }).join(), /Đồ vật hợp lệ: .*vi_tien_rong/);
+});
+
+test("chắn tương phản: làm tối thêm từng bước, quá sáng thì từ chối", () => {
+  // chữ trắng trên khung trắng đã làm tối còn 38 % vẫn đạt (~6:1) — rào chắn chỉ cắn khi màu chữ kém sáng
+  assert.ok(darkenForContrast(solid(255), "canh", "#FFFFFF").contrast >= 4.5);
+  // chữ xám nhạt trên khung trắng: mức đầu chưa đạt → làm tối thêm từng bước 2 %
+  const r = darkenForContrast(solid(255), "canh", "#CCCCCC");
+  assert.ok(r.brightness < 0.38 && r.brightness >= 0.2, String(r.brightness));
+  assert.ok(r.contrast >= 4.5);
+  assert.ok(r.steps.length > 1);
+  // chữ xám đậm: tới sàn 20 % vẫn không đạt → từ chối
+  assert.throws(() => darkenForContrast(solid(255), "canh", "#888888"), /quá sáng ở vùng chữ/);
+  // ảnh tối: đạt ngay ở mức đầu
+  const d = darkenForContrast(solid(60), "toi", "#FFFFFF");
+  assert.equal(d.brightness, 0.2);
+  // đo đúng vùng chữ: điểm sáng ngoài vùng không tính
+  const img = darken(solid(0), 1, 1);
+  for (let y = 1500; y < 1900; y++) for (let x = 0; x < 1080; x++) img.fill(255, (y * W + x) * 3, (y * W + x) * 3 + 3);
+  assert.ok(zoneLuminance(img) < 0.01);
+});
+
+test("ba kiểu bìa đều ra JPEG 1080×1920; người que không đè chữ", { timeout: 120000 }, async () => {
+  const still = join(TMP, "khung.jpg");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920", "-frames:v", "1", still]);
+  const { readFrame, writeJpeg } = await import("./tao-bia.mjs");
+  for (const kieu of ["toi", "canh"]) {
+    const bg = darkenForContrast(readFrame(still, ROOT, 4), kieu, "#FFFFFF");
+    const anh = join(TMP, `nen-${kieu}.jpg`);
+    writeJpeg(bg.rgb, anh);
+    const out = join(TMP, `bia-${kieu}.jpg`);
+    const info = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[U40 khóc?]", nhan: "Ti · Ngày 1", kieu, anh: "file://" + anh, tu_the: "cui_dau" }, KENH, out);
+    assert.equal(jpegSize(out), "mjpeg,1080,1920");
+    assert.ok(Object.values(info.checks).every(Boolean), JSON.stringify(info.checks));
+    assert.ok(info.fontSize >= 110 && info.fontSize <= 150);
+  }
+  const out = join(TMP, "bia-nen.jpg");
+  const info = await renderCover({ tieu_de: "Tài chính|thì [âm]", nhan: "", kieu: "nen", tu_the: "ngoi", do_vat: "vi_tien_rong" }, KENH, out);
+  assert.equal(jpegSize(out), "mjpeg,1080,1920");
+  assert.equal(info.propBoxes.length, 2); // ghế (tự có với tư thế ngồi) + ví
+  assert.ok(info.checks.nguoi_khong_de_chu && info.checks.chu_trong_vung);
+  assert.equal(info.labelBox, null);
+  // tiêu đề 3 dòng dài: người que phải hạ chân / thu nhỏ để không chạm chữ
+  const tall = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[U40 khóc?]", nhan: "Ti · Ngày 1", kieu: "nen", tu_the: "gio_tay", chan_y: 1300 }, KENH, join(TMP, "b3.jpg"));
+  assert.ok(tall.figureShrunk || tall.feetY > 1300, JSON.stringify(tall));
+  assert.ok(tall.checks.nguoi_khong_de_chu, JSON.stringify(tall));
+});
+
+test("dòng lệnh: từ cấm → mã 2, không tạo file", () => {
+  const out = join(TMP, "cam.jpg");
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--title", "Vào [FWD] rồi", "--kieu", "nen", "--banned", '["FWD"]', "--out", out], { encoding: "utf8" });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /không được lên bìa/);
+  assert.throws(() => readFileSync(out));
+});
+
+// ---------------- cat.json → cover ----------------
+const SKELETON = readFileSync(join(ROOT, "index.html"), "utf8");
+const cut = () => ({
+  duration: 10,
+  tap: 3,
+  video: [{ src: "media/a.mp4", in: 0, out: 10, at: 0 }],
+  title: { text: "Bắt đầu lại", start: 0 },
+  cover: { title: "Thi xong:|mình [ẩu]|thiệt.", kieu: "canh", pose: "gai_dau", still: { src: "media/a.mp4", at: 2 }, asFirstFrame: true },
+});
+
+test("cat.json cover: kiểm dữ liệu, khung 0 là ảnh bìa, thẻ tiêu đề mặc định 2.8 s", () => {
+  assert.deepEqual(validateCut(cut(), KENH).errors, []);
+  const html = applyBlocks(SKELETON, buildBlocks(cut(), KENH));
+  const bia = html.match(/<!-- CAT:BAT-DAU bia -->([\s\S]*?)<!-- CAT:KET-THUC bia -->/)[1];
+  assert.match(bia, /compositions\/bia\.html/);
+  assert.match(bia, /data-start="0"/);
+  assert.match(bia, /data-duration="0.033"/);
+  assert.match(bia, /"anh":"media\/bia-nen.jpg"/);
+  assert.match(bia, /"nhan":"Ti · Ngày 3"/);
+  assert.match(html, /id="title"[\s\S]*?data-duration="2.8"/);
+  // thiếu ảnh nền đã làm tối → báo chạy tao-bia trước
+  const miss = validateCut(cut(), KENH, { exists: (p) => p !== "media/bia-nen.jpg" }).errors;
+  assert.ok(miss.some((m) => /tao-bia/.test(m)), JSON.stringify(miss));
+  // lỗi tiêu đề bìa đi qua nap-cat
+  const bad = cut();
+  bad.cover.title = "không nhấn";
+  assert.ok(validateCut(bad, KENH).errors.some((m) => /cover\.title/.test(m)));
+  // không có cover → khối bìa rỗng
+  const none = cut();
+  delete none.cover;
+  assert.match(applyBlocks(SKELETON, buildBlocks(none, KENH)), /<!-- CAT:BAT-DAU bia -->\n\s*<!-- CAT:KET-THUC bia -->/);
+});
