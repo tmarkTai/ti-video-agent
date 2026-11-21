@@ -3,7 +3,9 @@ export const STATUSES = ["Ý tưởng","Chờ duyệt kế hoạch","Đã duyệ
 const ERROR = "Lỗi";
 const EXTRA = {
   "Đang dựng": ["Sẵn sàng"],
-  "Chờ anh": ["Đang dựng", "Ý tưởng"],
+  "Chờ anh": ["Đang dựng", "Ý tưởng", "Đã hẹn giờ TikTok", "Đã hẹn giờ Facebook"],
+  "Sẵn sàng": ["Chờ anh"],
+  "Đã hẹn giờ TikTok": ["Chờ anh"],
 };
 
 /** prev: trạng thái lưu trước khi vào "Lỗi". */

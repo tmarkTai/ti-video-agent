@@ -47,3 +47,12 @@ test("nextAction theo trạng thái", () => {
   assert.deepEqual(r("Đã hẹn giờ TikTok"), { role: "dang-bai", action: "schedule_facebook" });
   for (const s of ["Chờ duyệt kế hoạch", "Chờ anh", "Đã hẹn giờ Facebook", "Đã đăng", "Lỗi"]) assert.equal(r(s), null, s);
 });
+
+test("canTransition: bước đăng bài có thể kết thúc ở Chờ anh", () => {
+  assert.equal(canTransition("Sẵn sàng", "Chờ anh"), true);
+  assert.equal(canTransition("Đã hẹn giờ TikTok", "Chờ anh"), true);
+  assert.equal(canTransition("Chờ anh", "Sẵn sàng"), true);
+  assert.equal(canTransition("Chờ anh", "Đã hẹn giờ TikTok"), true);
+  assert.equal(canTransition("Chờ anh", "Đã hẹn giờ Facebook"), true);
+  assert.equal(canTransition("Có clip thô", "Chờ anh"), false);
+});
