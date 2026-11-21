@@ -16,8 +16,8 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 | Clip mẫu | `<driveMedia>/Video mẫu/` |
 | Clip cuối | `<driveMedia>/Xuất ra/<YYYY-MM-DD>_<mã>_<tên-ngắn>/` chứa `clip.mp4`, `caption.txt`, `cover.jpg` |
 | Hộp nhập | `<workDir>/_inbox/<tên file không đuôi>/` chứa `proxy.mp4` hoặc `audio.wav`, `voice.wav`, `voice16k.wav`, `frames/`, `meta.json`, `transcript.json` |
-| Dự án clip | `<workDir>/<mã>/` là bản sao của `template/`, thêm `clip.json`, `review.json`, `posted.json` |
-| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo), `nhac/tam_su.mp3` và `nhac/gon.mp3` (nhạc nền không lời theo chế độ cắt; thiếu thì dựng không nhạc) |
+| Dự án clip | `<workDir>/<mã>/` là bản sao của `template/`, thêm `clip.json`, `review.json`, `posted.json`. Dựng viết `data/cat.json` (danh sách cắt, che, người que, tiêu đề, thẻ số liệu; xem `template/README.md`) rồi chạy `tools/nap-cat.mjs` và `tools/nap-phu-de.mjs`; không sửa tay `index.html` |
+| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), `kenh.json` (nhận diện kênh: `ten_kenh`, `nhan_tap`, `loi_keu_goi`, `dong_phu_endcard`, `ten_nhan_vat`, màu `mau_nhan`, `mau_chu`, `mau_nen`; Dựng chép đè lên `data/kenh.json` của dự án clip), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo), `nhac/tam_su.mp3` và `nhac/gon.mp3` (nhạc nền không lời theo chế độ cắt; thiếu thì dựng không nhạc) |
 | Mô tả nguồn | `<workDir>/_inbox/<tên>/canh.json` do Phân cảnh ghi: `{summary, said, usable:[{start,end,note}], risks:[{flag,start,end,box,note}]}` |
 | Bản nháp | `<workDir>/<mã>/renders/nhap.mp4` |
 | Hồ sơ trình duyệt TikTok | `<profileDir>` (mặc định `~/VideoAgent/browser-profile`), chỉ chủ kênh đăng nhập |
@@ -111,4 +111,6 @@ Che vùng nhạy cảm bằng hình đặc (`cover` trong `template/`), không d
 
 - **Facebook:** Composio `FACEBOOK_PUBLISH_PAGE_REEL`, luôn truyền `video_state: "SCHEDULED"` (mặc định của công cụ là đăng ngay).
 - **TikTok:** `node scripts/tiktok-upload.mjs` điều khiển một trình duyệt riêng dùng hồ sơ `<profileDir>`. Chủ kênh đăng nhập một lần bằng `node scripts/tiktok-login.mjs`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải). Không có nhạc trend; nhạc nền của kênh được chèn lúc dựng, nhỏ hơn giọng khoảng 18–20 dB.
-- Mã thoát của `tiktok-upload.mjs`: 0 xong, 2 cần đăng nhập, 3 sai tài khoản, 4 không nhận ra giao diện, 5 giờ hẹn ngoài khoảng cho phép. Mã khác 0 thì dừng, báo chủ kênh, không thử lại trong cùng lần chạy.
+- Mã thoát của `tiktok-upload.mjs`: 0 xong; 1 tham số, file hoặc caption không hợp lệ; 2 cần đăng nhập; 3 sai tài khoản; 4 không nhận ra giao diện (chưa bấm xác nhận); 5 giờ hẹn sai hoặc ngoài khoảng cho phép; 6 đã bấm xác nhận nhưng không chắc kết quả (`maybeScheduled: true`).
+- Mã khác 0 thì dừng, báo chủ kênh, không thử lại trong cùng lần chạy. **Mã 6: bài có thể đã được hẹn. Không bao giờ chạy lại; chuyển dòng sang `Chờ anh` với cờ 8 để chủ kênh kiểm tay trên TikTok.**
+- Đầu ra thành công: `{ok:true, scheduledAt (UTC), scheduledLocal, timeZone, reference, screenshot}`. Thất bại: `{ok:false, exitCode, maybeScheduled, message, debugDir, screenshot}`.
