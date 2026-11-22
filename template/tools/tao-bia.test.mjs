@@ -210,7 +210,7 @@ test("dòng lệnh: màu kênh sai dạng → mã 2 trước khi dựng trang", 
 
 // ---------------- Task 20 ----------------
 test("B8 nền nhấn chạm dấu của dòng trên (\"Điện\"): tự giãn khoảng dòng đó tới khi hở; không có dấu chạm thì giữ khoảng dòng", { timeout: 120000 }, async () => {
-  // 2612-02: dấu nặng dưới chữ "Điện" chạm nền cam của chữ "hết", mọi phép kiểm vẫn báo đạt
+  // 0912-02: dấu nặng dưới chữ "Điện" chạm nền cam của chữ "hết", mọi phép kiểm vẫn báo đạt
   const info = await renderCover({ tieu_de: "Điện thoại|[hết]|dung lượng", nhan: "Bin · Ngày 5", kieu: "nen", tu_the: "gai_dau", do_vat: "dien_thoai" }, KENH, join(TMP, "b8.jpg"));
   assert.ok(info.chamLucDau.some((c) => c.dong === 1 && c.chu === "ệ"), "phải phát hiện dấu nặng của ệ ở khoảng dòng gốc: " + JSON.stringify(info.chamLucDau));
   assert.ok(info.gianDong.some((g) => g.dong === 2 && g.px > 0), "phải tự giãn khoảng giữa dòng 1 và dòng nhấn: " + JSON.stringify(info.gianDong));
@@ -235,7 +235,7 @@ test("B8 mỗi khoảng dòng giãn không quá 0,5 em, và chỉ báo phần gi
 });
 
 test("D5 dòng tràn vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu so với tối đa", { timeout: 120000 }, async () => {
-  // 2612-05: "Làm …,|người ta|[bảo gì]?" bị từ chối mà không nói dòng nào tràn
+  // 0912-05: "Làm …,|người ta|[bảo gì]?" bị từ chối mà không nói dòng nào tràn
   const shot = join(TMP, "d5.jpg");
   const info = await renderCover({ tieu_de: "Thất nghiệp rồi,|người ta|[bảo gì]?", nhan: "Bin · Ngày 8", kieu: "nen", tu_the: "gai_dau", do_vat: "gia_dinh" }, KENH, shot);
   assert.equal(info.checks.vua_chu, false);

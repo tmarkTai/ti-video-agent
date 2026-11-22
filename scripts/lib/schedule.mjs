@@ -64,7 +64,7 @@ export function tapTheoSoClip(soClip, moc) {
 }
 
 /**
- * E6 (chủ kênh chốt): `kenh.json.moc_ngay` = {dem_theo: "ngay_dang", ngay_0, tong?, tong_tu_ngay?}: đăng mỗi ngày từ `ngay_0`
+ * E6: `kenh.json.moc_ngay` = {dem_theo: "ngay_dang", ngay_0, tong?, tong_tu_ngay?}: đăng mỗi ngày từ `ngay_0`
  * (Ngày 0), nên N = Ngày đăng − ngay_0 (số ngày). Từ `tong_tu_ngay` trở đi (và khi có `tong`) tap là chuỗi "N/tong" để nhãn
  * thành "Ngày N/90" trong khi `nhan_tap` vẫn là "Ngày {n}"; trước đó tap là số N. Trước ngay_0, ngày sai dạng hay kiểu khác → null.
  */

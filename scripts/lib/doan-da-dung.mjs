@@ -18,7 +18,7 @@ export const CHONG_TOI_THIEU = 0.05;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const fail = (m, exitCode = 1, extra = {}) => Object.assign(new Error(m), { exitCode, ...extra });
 
-/** Mã gốc của một mã dự án: "2611-01-fb" → "2611-01". */
+/** Mã gốc của một mã dự án: "0911-01-fb" → "0911-01". */
 export const maGoc = (code) => String(code ?? "").replace(/-fb$/, "");
 
 export function docSo(workDir) {

@@ -44,7 +44,7 @@ export function assignedCodes(v) {
  * Trả {changed, assigned (mảng), previous?}.
  */
 export function assignFootage(dir, { code, reassign, now = Date.now } = {}) {
-  if (typeof code !== "string" || !CODE_RE.test(code)) throw fail(`Mã clip không hợp lệ: ${JSON.stringify(code)} (dạng YYMM-NN, ví dụ 2612-01)`);
+  if (typeof code !== "string" || !CODE_RE.test(code)) throw fail(`Mã clip không hợp lệ: ${JSON.stringify(code)} (dạng YYMM-NN, ví dụ 0912-01)`);
   const f = join(dir, "canh.json");
   readCanh(dir); // báo lỗi sớm (thiếu/hỏng) trước khi lấy khoá
   let lock;

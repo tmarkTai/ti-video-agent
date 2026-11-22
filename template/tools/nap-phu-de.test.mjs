@@ -166,7 +166,7 @@ test("A6/B4 CLI: --gap, đọc title.end từ data/cat.json của dự án; in c
 });
 
 test("D1 luật hiện ≥ 0,4 s không làm nhóm chồng lên nhóm sau: kẹp theo nhóm kế là bước cuối", () => {
-  // 2612-04: nhóm ngắn đứng sát nhóm sau bị kéo dài 0,4 s rồi chồng lên nhóm sau (6 chỗ)
+  // 0912-04: nhóm ngắn đứng sát nhóm sau bị kéo dài 0,4 s rồi chồng lên nhóm sau (6 chỗ)
   const ws = [W("Vâng", 3.0, 3.1), W("ạ.", 3.1, 3.15), W("Mình", 3.3, 3.5), W("kể", 3.5, 3.7), W("tiếp.", 3.7, 4.0), W("Ừ", 6.0, 6.05), W("nhé.", 6.05, 6.1)];
   const sp = spans(buildCaptions({ segments: [seg(ws)] }).lines);
   assert.equal(sp.length, 3);

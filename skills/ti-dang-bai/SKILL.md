@@ -11,7 +11,7 @@ Em đưa một clip đã duyệt tới hai nền tảng:
 
 - **TikTok, mặc định (`tiktokMode` = `thu_cong`):** em **không** đăng. Em chuẩn bị **gói đăng** trong thư mục `Xuất ra` của clip để chủ kênh tự hẹn giờ trong TikTok Studio. Đây là quyết định của chủ kênh: Điều khoản của TikTok cấm tự động hoá tài khoản bằng script.
 - **TikTok, `tiktokMode` = `trinh_duyet`** (chủ kênh tự chọn lúc cài đặt, tự chịu rủi ro vì trái Điều khoản của TikTok): `scripts/tiktok-upload.mjs` điều khiển trình duyệt riêng. Chỉ khi đó mới đọc và làm theo `references/trinh-duyet.md`.
-- **TikTok, `tiktokMode` = `chrome`** (chủ kênh chốt 22/11/2026: "Nhẹ thì Chrome, nặng thì tay"): `clip.mp4` ≤ `chromeUploadMaxBytes` (mặc định 10 000 000 byte) → em hẹn giờ trên TikTok Studio web bằng công cụ Claude in Chrome, theo `references/chrome.md`; nặng hơn → đúng đường `thu_cong` (chủ kênh đăng tay). Không bao giờ nén hay mã hoá lại clip cho lọt ngưỡng. `ROUTE` (khối Đầu vào) quyết định, không tự so dung lượng.
+- **TikTok, `tiktokMode` = `chrome`** (chế độ lai: nhẹ thì Chrome, nặng thì tay; chủ kênh chọn ở `ti-setup`): `clip.mp4` ≤ `chromeUploadMaxBytes` (mặc định 10 000 000 byte) → em hẹn giờ trên TikTok Studio web bằng công cụ Claude in Chrome, theo `references/chrome.md`; nặng hơn → đúng đường `thu_cong` (chủ kênh đăng tay). Không bao giờ nén hay mã hoá lại clip cho lọt ngưỡng. `ROUTE` (khối Đầu vào) quyết định, không tự so dung lượng.
 - **Facebook Page:** hẹn giờ Reel qua Composio, ở giờ riêng của Facebook, **không chờ** chủ kênh xác nhận TikTok.
 
 Một clip chỉ được hẹn **một lần** trên mỗi nền tảng. Tải trùng, đăng ngay thay vì hẹn giờ đều không sửa lại được, nên mọi bước kiểm dưới đây chạy **mỗi lần**. Có điều kiện nào chưa đạt thì không tải, không giao gói; trả lý do cho Điều phối.
@@ -27,7 +27,7 @@ Em không ghi Sheet, không gửi thông báo. Em ghi `dang-tiktok.txt`, `posted
 ```bash
 REPO="$(cd "$(readlink ~/.claude/skills/ti-dang-bai)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MAXUP='+c.maxUploadsPerRun+'; FBDELAY='+c.fbDelayDays+'; MODE='+JSON.stringify(c.tiktokMode||'thu_cong'))")"
-MA="2612-01"; P="$WORK/$MA"
+MA="0912-01"; P="$WORK/$MA"
 F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"   # thư mục gói: "Clip NN - <mã>_…" hay dạng cũ "YYYY-MM-DD_<mã>_…", luôn lấy theo File cuối
 CUT=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write((c.nhay_cam??[]).some(h=>h.quyet_facebook!=null&&h.quyet_facebook!==h.quyet)?"1":"")' "$P/clip.json")
 if [ -n "$CUT" ]; then FF="$OUT/clip-facebook.mp4"; PF="$WORK/$MA-fb"; else FF="$F"; PF="$P"; fi   # file và dự án đăng Facebook (mục 4)
@@ -212,7 +212,7 @@ Lệnh tự ghi `postedAt` (giờ lên sóng muộn nhất) khi cả hai khoá �
 Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `ROUTE` = `thu_cong`):
 
 ```json
-{"role":"dang-bai","code":"2612-01","ok":true,"next":"Chờ anh","flags":[],
+{"role":"dang-bai","code":"0912-01","ok":true,"next":"Chờ anh","flags":[],
  "outputs":{"Chờ vì":"tu_dang_tiktok","Hẹn Facebook":"2026-12-03 12:00","Link Facebook":"https://www.facebook.com/reel/…"},
  "needs_owner":"Anh đã hẹn giờ clip này trên TikTok chưa? Gói đăng: <OUT>/dang-tiktok.txt, giờ hẹn 2026-12-02 20:00. Duyệt = đã hẹn hoặc đã đăng (dán link vào Ghi chú nếu có), Sửa = chưa, nhắc lại sau, Bỏ = không đăng TikTok clip này",
  "log":"gói đăng đủ 5 file; facebook scheduled …"}

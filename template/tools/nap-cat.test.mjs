@@ -331,7 +331,7 @@ const nen = (start, end, extra = {}) => ({ start, end, bg: "nen", figure: { pose
 
 test("A7 đồ vật đã leave không tính là đè đồ vật hiện sau giây leave", () => {
   const cut = (props) => ({ duration: 4, voice: null, scenes: [nen(0, 4, { figure: null, props })] });
-  // hoá đơn rời cảnh ngay từ giây 0, ví hiện ở 0,5 s đúng chỗ đó (2611-01: báo che nhau 82 %)
+  // hoá đơn rời cảnh ngay từ giây 0, ví hiện ở 0,5 s đúng chỗ đó (0911-01: báo che nhau 82 %)
   let r = validateCut(cut([{ name: "hoa_don", x: 760, y: 1000, leave: { at: 0 } }, { name: "vi_tien_rong", x: 760, y: 1000, at: 0.5 }]), KENH);
   assert.deepEqual(r.errors, [], JSON.stringify(r.errors));
   // mờ thành bóng ở 1 s, đồ vật kia hiện ở 2 s → không tính
@@ -374,7 +374,7 @@ test("B7 hộp thẻ tiêu đề ước đúng như Chrome (±6 px)", async () =
 });
 
 test("B7 --kiem bắt thẻ tiêu đề đè người que (cảnh nền và stickman)", () => {
-  // 2611-02: phụ đề cao, người que nhìn lên ở giữa, sàn 1480, dưới thẻ tiêu đề 0–2,95 s
+  // 0911-02: phụ đề cao, người que nhìn lên ở giữa, sàn 1480, dưới thẻ tiêu đề 0–2,95 s
   const cut = (first) => ({
     duration: 8,
     tap: 4,
@@ -385,7 +385,7 @@ test("B7 --kiem bắt thẻ tiêu đề đè người que (cảnh nền và stic
   });
   const bad = validateCut(cut({ start: 0, end: 2.95, bg: "nen", figure: { pose: "nhin_len", side: "center", floor: 1480 }, props: [] }), KENH_TAP).errors;
   assert.ok(bad.some((m) => /scenes #1: .*thẻ tiêu đề/.test(m)), bad.join("\n"));
-  // cảnh trống dưới thẻ (cách đã sửa ở 2611-02) → sạch
+  // cảnh trống dưới thẻ (cách đã sửa ở 0911-02) → sạch
   assert.deepEqual(validateCut(cut({ start: 0, end: 2.95, bg: "nen", figure: null, props: [] }), KENH_TAP).errors, []);
   // đồ vật cao dưới thẻ tiêu đề, hiện trong lúc thẻ còn → lỗi; hiện sau title.end → không
   const prop = (at) => cut({ start: 0, end: 2.95, bg: "nen", figure: null, props: [{ name: "den_duong", x: 300, y: 1450, at }] });
@@ -398,7 +398,7 @@ test("B7 --kiem bắt thẻ tiêu đề đè người que (cảnh nền và stic
 });
 
 test("A19 không để hở hình trước thẻ kết: cảnh cuối phải kéo tới endcard.start (hở > 0,05 s → lỗi)", () => {
-  // 2611-01: cảnh quay hết ở 55,43, thẻ kết từ 55,61, phần giữa chỉ là nền trống
+  // 0911-01: cảnh quay hết ở 55,43, thẻ kết từ 55,61, phần giữa chỉ là nền trống
   const cut = (videoEnd) => ({
     duration: 12,
     voice: null,
@@ -417,7 +417,7 @@ test("A19 không để hở hình trước thẻ kết: cảnh cuối phải ké
 });
 
 test("D2 --kiem bắt đồ vật tràn mép khung", () => {
-  // 2612-05: gia_dinh scale 1.2 tràn mép phải; đã sửa thành scale 0.75, x 760
+  // 0912-05: gia_dinh scale 1.2 tràn mép phải; đã sửa thành scale 0.75, x 760
   const cut = (p) => ({ duration: 4, voice: null, captions: { day_phu_de: 1300, co_chu: 64 }, scenes: [nen(0, 4, { figure: { pose: "gai_dau", side: "left", floor: 1480 }, props: [p] })] });
   const errs = validateCut(cut({ name: "gia_dinh", x: 860, y: 1480, scale: 1.2 }), KENH).errors;
   assert.ok(errs.some((m) => /gia_dinh.*tràn mép phải/.test(m)), errs.join("\n"));

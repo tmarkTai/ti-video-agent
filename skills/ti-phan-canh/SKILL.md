@@ -185,8 +185,8 @@ Xoá `<workDir>/_phan-canh/<tên>/` của mọi thư mục đã xong.
 Một mảng JSON, mỗi mã (hoặc câu chuyện luồng 2, câu hỏi, thư mục lỗi) một phần tử:
 
 ```json
-[{"role":"phan-canh","code":"2612-01","ok":true,"next":"Có clip thô","flags":[4,7],
-  "outputs":{"clip":"<workDir>/2612-01/clip.json","nguyen_lieu":[{"code":"2612-01","stt":2,"trang_thai":"Nên làm lại","file":"02_IMG_0002","nhan_xet":"Nên làm lại: tiếng xe gần bằng giọng (chênh 9 dB)"}]},"needs_owner":"2612-01#2 cần thu lại: <Yêu cầu>. Lần này tiếng xe gần bằng giọng",
+[{"role":"phan-canh","code":"0912-01","ok":true,"next":"Có clip thô","flags":[4,7],
+  "outputs":{"clip":"<workDir>/0912-01/clip.json","nguyen_lieu":[{"code":"0912-01","stt":2,"trang_thai":"Nên làm lại","file":"02_IMG_0002","nhan_xet":"Nên làm lại: tiếng xe gần bằng giọng (chênh 9 dB)"}]},"needs_owner":"0912-01#2 cần thu lại: <Yêu cầu>. Lần này tiếng xe gần bằng giọng",
   "log":"3 file vào 01 Ngày đầu đi học (20-11); biển số 11,5–18,7 s"}]
 ```
 

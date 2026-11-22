@@ -49,7 +49,7 @@ node --input-type=module -e 'const [repo,f,gd]=process.argv.slice(1);const fs=aw
 - Giai đoạn `lo_dien`: vẫn viết lại; câu nào bắt buộc giữ thì giữ và trả cờ 1 để chủ kênh duyệt.
 - `bannedTerms: TRỐNG` → máy không bắt được tên công ty, tên sản phẩm. Vẫn làm, tự tránh mọi tên thương hiệu có trong hồ sơ, và ghi "bannedTerms trống" vào `needs_owner`.
 - Máy chỉ bắt số tiền và vài từ. Em tự loại thêm: lời hứa kết quả ("đảm bảo", "sẽ đổi đời", "ai cũng làm được", "thu nhập ổn định"), khoe thu nhập bằng chữ ("kiếm khá lắm"), rủ mua sản phẩm, so sánh với đối thủ.
-- **Giai đoạn `an_danh`: không có lời mời nào.** Mọi lời mời tham gia, tuyển, "làm cùng Ti" (hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc là cờ 1, **kể cả khi `thuong_mai` = `true`** và kể cả khi hồ sơ (câu "xem xong muốn họ làm gì") hay chủ kênh đã nói muốn mời. Em không viết lời mời vào lời, tiêu đề, caption, hashtag, bìa, chữ trên hình; câu mời có sẵn trong lời chủ kênh thì bỏ câu đó (ghi lý do vào `log`).
+- **Giai đoạn `an_danh`: không có lời mời nào.** Mọi lời mời tham gia, tuyển, "làm cùng <tên nhân vật>" (`kenh.json.ten_nhan_vat`, hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc là cờ 1, **kể cả khi `thuong_mai` = `true`** và kể cả khi hồ sơ (câu "xem xong muốn họ làm gì") hay chủ kênh đã nói muốn mời. Em không viết lời mời vào lời, tiêu đề, caption, hashtag, bìa, chữ trên hình; câu mời có sẵn trong lời chủ kênh thì bỏ câu đó (ghi lý do vào `log`).
 
 ## Quét từ nhạy cảm với nền tảng (cờ 9)
 
@@ -302,9 +302,9 @@ Mã 1 (`khong_doi_duoc` không rỗng: giây không chạm đoạn lời nào, v
 Đúng dạng chung của mọi vai (mảng nếu nhiều mã):
 
 ```json
-{"role":"bien-kich","code":"2612-04","ok":true,"next":"Chờ anh","flags":[6],
- "outputs":{"clip":"<workDir>/2612-04/clip.json"},
- "needs_owner":"Luồng 2: … Cần chủ kênh xác nhận: 1) … 2) …","log":"luong_2: mã mới 2612-04, 48 s lời"}
+{"role":"bien-kich","code":"0912-04","ok":true,"next":"Chờ anh","flags":[6],
+ "outputs":{"clip":"<workDir>/0912-04/clip.json"},
+ "needs_owner":"Luồng 2: … Cần chủ kênh xác nhận: 1) … 2) …","log":"luong_2: mã mới 0912-04, 48 s lời"}
 ```
 
 Dòng nguyên liệu (`write_plan`), ví dụ:

@@ -8,7 +8,7 @@ export const SAMPLE_RATE = 48000;
 export const CROSSFADE_SECONDS = 0.01;
 export const EDGE_FADE_SECONDS = 0.005;
 export const MIN_PIECE_SECONDS = 0.1;
-/** Chuẩn độ to của lời đã cắt (`media/loi.wav`): −16 LUFS. Đo trên loi.wav của hai clip đã duyệt (2612-01, 2611-01): −16,4. */
+/** Chuẩn độ to của lời đã cắt (`media/loi.wav`): −16 LUFS. Đo trên clip mẫu: −16,4. */
 export const VOICE_LUFS = -16;
 const LOUDNORM = `loudnorm=I=${VOICE_LUFS}:TP=-2:LRA=11`;
 /** Ngưỡng "lặng" khi đo khoảng nghỉ sẵn có ở mép đoạn: cùng ngưỡng với detectSpeech (−38 dBFS), cửa sổ 10 ms. */

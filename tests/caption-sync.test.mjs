@@ -122,7 +122,7 @@ test("không có nhóm phụ đề nào -> lỗi (không được coi là khớp
 import { pickOnsetSpots } from "../scripts/lib/caption-sync.mjs";
 
 test("A5/B3 lời nói liền (một đoạn tiếng): nhóm giữa đoạn KHÔNG bị báo trễ; chỉ đo ở đầu đoạn tiếng", async () => {
-  // ca 2611-02: nhóm thứ hai bắt đầu 0,6 s sau onset nhưng vẫn giữa câu nói liền -> trước đây báo "tre 0,60" sai
+  // ca 0911-02: nhóm thứ hai bắt đầu 0,6 s sau onset nhưng vẫn giữa câu nói liền -> trước đây báo "tre 0,60" sai
   const P = project([[0.5, 6]], [0.52, 1.1, 2.5, 4, 5.5]);
   const r = await checkCaptionSync(P);
   assert.ok(!r.spots.some((x) => x.state === "tre"), JSON.stringify(r.spots));

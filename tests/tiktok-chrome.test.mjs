@@ -22,8 +22,8 @@ function setup({ bytes = 1000, mode = "chrome", maxBytes, review = true } = {}) 
   const root = mkdtempSync(join(tmpdir(), "va-chrome-"));
   roots.push(root);
   const workDir = join(root, "work");
-  const out = join(root, "Xuat ra", "Clip 05 - 2612-01_thu");
-  const P = join(workDir, "2612-01");
+  const out = join(root, "Xuat ra", "Clip 05 - 0912-01_thu");
+  const P = join(workDir, "0912-01");
   mkdirSync(out, { recursive: true });
   mkdirSync(P, { recursive: true });
   const clip = Buffer.alloc(bytes, 7);

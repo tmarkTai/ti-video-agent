@@ -215,7 +215,7 @@ function baseCfg() {
   return { root, config: { workDir: join(root, "work"), profileDir: join(root, "profile") } };
 }
 
-function writeInputs(root, { mb = 1, name = "2612-01.mp4", caption = "Nồi canh chua này nấu sao cho ngon? #nauan #congthuc" } = {}) {
+function writeInputs(root, { mb = 1, name = "0912-01.mp4", caption = "Nồi canh chua này nấu sao cho ngon? #nauan #congthuc" } = {}) {
   const file = join(root, name);
   writeFileSync(file, "");
   truncateSync(file, mb * 1024 * 1024);
@@ -377,9 +377,9 @@ function debugFiles(config) {
 }
 
 test("trình duyệt: tải file 30 MB giả lập, caption có dấu và hashtag, đặt giờ hẹn, bấm xác nhận đúng 1 lần", { skip: skipBrowser }, async () => {
-  const { log, err, res, inputs, config } = await runFake("state=ok&account=kenh_mau", { inputs: { mb: 30, name: "2612-01_ban-cuoi.mp4" } });
+  const { log, err, res, inputs, config } = await runFake("state=ok&account=kenh_mau", { inputs: { mb: 30, name: "0912-01_ban-cuoi.mp4" } });
   assert.equal(err, undefined, err?.stack);
-  assert.equal(log.fileName, "2612-01_ban-cuoi.mp4");
+  assert.equal(log.fileName, "0912-01_ban-cuoi.mp4");
   assert.equal(log.fileSize, 30 * 1024 * 1024);
   assert.equal(log.caption.normalize("NFC"), inputs.caption);
   assert.equal(log.scheduleEnabled, true);

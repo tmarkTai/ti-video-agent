@@ -176,7 +176,7 @@ Lời giao việc gồm đúng các phần sau:
 Mọi vai trả cùng một dạng (Phân cảnh và Biên kịch `write_plan` trả mảng các khối này):
 
 ```json
-{"role":"kiem-duyet","code":"2612-01","ok":true,"next":"Chờ anh","flags":[4],
+{"role":"kiem-duyet","code":"0912-01","ok":true,"next":"Chờ anh","flags":[4],
  "outputs":{"Chờ vì":"kiem_duyet"},
  "needs_owner":"Biển số xe giây 12 chưa che kín. Duyệt = đăng nguyên như vậy, Sửa = dựng lại","log":"…"}
 ```
@@ -203,8 +203,8 @@ Sau đợt giao việc, đọc lại Sheet và lặp bước 3–5 cho dòng v�
 Mọi `needs_owner` mới trong lần chạy (dòng vừa dừng, dòng hỏi mới ở tab `Nguyên liệu`, dòng không dừng được) và mọi dòng vừa vào `Lỗi`: gộp một tin theo mục "Báo chủ kênh":
 
 ```
-[Chờ anh] 2612-03 <Tiêu đề>: <Câu hỏi>. Xem: <đường dẫn xem-nhanh.mp4>
-[Lỗi] 2612-05: <Lý do>
+[Chờ anh] 0912-03 <Tiêu đề>: <Câu hỏi>. Xem: <đường dẫn xem-nhanh.mp4>
+[Lỗi] 0912-05: <Lý do>
 [Hỏi] hoi#<STT>: <Cần gì>. <Yêu cầu>
 ```
 

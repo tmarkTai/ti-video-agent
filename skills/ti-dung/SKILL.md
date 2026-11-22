@@ -28,7 +28,7 @@ Em không ghi Sheet, không gửi thông báo, không đổi trạng thái. Em *
 ```bash
 REPO="$(cd "$(readlink ~/.claude/skills/ti-dung)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MEDIA='+JSON.stringify(c.driveMedia)+'; DOCS='+JSON.stringify(c.docsDir))")"
-MA="2612-01"; P="$WORK/$MA"
+MA="0912-01"; P="$WORK/$MA"
 TPL="$DOCS/template"; [ -d "$TPL" ] || TPL="$REPO/template"
 export VIDEO_AGENT_REPO="$REPO"   # công cụ của khuôn tìm bộ quét từ cấm; mọi lời gọi tao-bia/nap-cat vẫn ghi --repo "$REPO"
 ```
@@ -363,7 +363,7 @@ npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và c
 | Thẻ kết báo `line_unread` | Khung `snapshot --at` ở cuối clip thấy đủ chữ thì bỏ qua, ghi `log` |
 | Khối che đến muộn, đi sớm | Khung `snapshot --at` ở hai đầu mỗi khối: nội dung đã bị che kín |
 | Cảnh người que rối | `references/nguoi-que.md` (bảng "Kiểm") |
-| Tiếng vỡ hoặc nhạc át lời | Chuẩn độ to duy nhất: **lời `media/loi.wav` −16 LUFS** (`cut-voice` chuẩn hoá và in `lufs`; −17 đến −15 là đạt; hai clip đã duyệt đo −16,4). Bản xuất với nhạc `level_db` −19: `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12` ra Integrated khoảng −13,4 LUFS (−14,5 đến −12,5), True peak ≤ −1 dBFS. Lệch thì xem lại lời hoặc `level_db`, không tự chỉnh mức của khuôn. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
+| Tiếng vỡ hoặc nhạc át lời | Chuẩn độ to duy nhất: **lời `media/loi.wav` −16 LUFS** (`cut-voice` chuẩn hoá và in `lufs`; −17 đến −15 là đạt; đo trên clip mẫu: −16,4). Bản xuất với nhạc `level_db` −19: `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12` ra Integrated khoảng −13,4 LUFS (−14,5 đến −12,5), True peak ≤ −1 dBFS. Lệch thì xem lại lời hoặc `level_db`, không tự chỉnh mức của khuôn. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
 | Giây đầu chết | Từ đầu tiên trong `phu-de.may.json` bắt đầu ≤ 0,3 s; khung 0,2 s có hình đang chạy và thẻ tiêu đề |
 | Độ dài lệch mục tiêu | `tam_su` 40–60 s, `hanh_trinh` 45–80 s [đo được trên kênh tương tự + giả thuyết]: dài hơn thì chỉ ghi `log`, không tự cắt ý. **Ngắn hơn 40 s** (bản nháp, mọi `loai`) → không chỉ ghi `log`: vẫn xuất nháp và bản cuối, rồi trả `needs_owner` = "Clip <mã> chỉ dài <D> s (dưới 40 s). Duyệt = đăng bản ngắn này, Sửa = thu thêm lời (ghi vào Ghi chú cần nói thêm gì)", `outputs["Chờ vì"]` = `clip_ngan`, `next` = `Chờ anh` (Điều phối hỏi chủ kênh trước Kiểm duyệt). `Nhật ký` của mã (trong lời giao việc) đã có `anh_quyet` `Duyệt` với `clip_ngan` → không hỏi lại |
 
@@ -446,8 +446,8 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 ## 12. Trả cho Điều phối
 
 ```json
-{"role":"dung","code":"2612-01","ok":true,"next":"Đang dựng","flags":[],
- "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/Clip 05 - 2612-03_ten-ngan/clip.mp4","canh_bao":[]},
+{"role":"dung","code":"0912-01","ok":true,"next":"Đang dựng","flags":[],
+ "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/Clip 05 - 0912-03_ten-ngan/clip.mp4","canh_bao":[]},
  "needs_owner":null,
  "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; che mặt người lạ 12,3–14,0 s; dấu dự án …"}
 ```

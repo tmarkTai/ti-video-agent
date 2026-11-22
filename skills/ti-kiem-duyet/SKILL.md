@@ -119,7 +119,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 | Cờ | Phép thử | Cờ khi |
 |---|---|---|
-| 1 | Bước 3, cộng chữ và logo nhìn thấy trong khung (biển hiệu, áo, màn hình, giấy) nhắc tên công ty, sản phẩm, thu nhập, lời hứa kết quả. `giai_doan` = `an_danh`: đọc từng câu của lời, phụ đề, caption, chữ trên hình, bìa tìm mọi lời mời tham gia, tuyển, "làm cùng Ti" (hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc | Bất kỳ chỗ dính nào, kể cả chữ trên hình. Lời mời ở giai đoạn `an_danh`: luôn cờ 1, **kể cả khi `thuong_mai` = `true`** |
+| 1 | Bước 3, cộng chữ và logo nhìn thấy trong khung (biển hiệu, áo, màn hình, giấy) nhắc tên công ty, sản phẩm, thu nhập, lời hứa kết quả. `giai_doan` = `an_danh`: đọc từng câu của lời, phụ đề, caption, chữ trên hình, bìa tìm mọi lời mời tham gia, tuyển, "làm cùng <tên nhân vật>" (`kenh.json.ten_nhan_vat`, hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc | Bất kỳ chỗ dính nào, kể cả chữ trên hình. Lời mời ở giai đoạn `an_danh`: luôn cờ 1, **kể cả khi `thuong_mai` = `true`** |
 | 2 | Mọi khung: tài liệu nội bộ, đề thi, slide, màn hình hệ thống | Còn thấy được bất kỳ phần nào, dù không đọc được chữ |
 | 3 | `giai_doan` = `an_danh`: mọi khung, tìm mặt chủ kênh, kể cả nghiêng, mắt, nửa mặt, phản chiếu (gương, kính, màn hình tắt, cửa kính), ảnh trên màn hình. So với ảnh trong `<docsDir>/mat-chu-kenh/`; không có thư mục đó thì **mọi** mặt người lớn thấy rõ trong khung kiểu tự quay coi là có thể là chủ kênh | Thấy ở bất kỳ khung nào, dù một khung (không chắc: thêm cờ 8) |
 | 4 | Mọi khung: số tài khoản, số thẻ, mã QR (kể cả một phần), mã vạch, biển số xe, giấy tờ tuỳ thân, mặt người lạ ở cận cảnh | Đọc được, quét được, hay nhận ra được người |
@@ -186,7 +186,7 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
 - Trả đúng một khối JSON dạng chung của mọi vai:
 
 ```json
-{"role":"kiem-duyet","code":"2612-01","ok":true,"next":"Chờ anh","flags":[4],
+{"role":"kiem-duyet","code":"0912-01","ok":true,"next":"Chờ anh","flags":[4],
  "outputs":{"Chờ vì":"kiem_duyet"},
  "needs_owner":"Cờ 4: biển số xe giây 12 chưa che kín. Duyệt = đăng đúng bản này với cờ đó, Sửa = dựng lại theo ghi chú, Bỏ = bỏ clip",
  "log":"nháp: đã xem 7/7 tờ; cuối: nhanh; 1 cờ; review sha256 …"}

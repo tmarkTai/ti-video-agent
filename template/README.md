@@ -509,7 +509,7 @@ hộp chữ, hộp người que) để kiểm và báo cáo.
 | `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
 | `tu_cam` (không bắt buộc) | mảng từ không được lên ảnh bìa (tên công ty, sản phẩm…), cộng với `--banned` của `tao-bia` |
-| `captions` (không bắt buộc) | vị trí phụ đề chủ kênh đã duyệt. Theo kiểu hình: `{"canh": {"day_phu_de": 692, "co_chu": 76}, "nguoi_que": {"day_phu_de": 1300, "co_chu": 64}}` — `canh` cho clip có cảnh quay (kể cả trộn cảnh người que), `nguoi_que` cho clip chỉ có cảnh người que. Dạng phẳng cũ `{"day_phu_de", "co_chu"}` vẫn đọc được, dùng cho mọi clip. `nap-cat` cảnh báo khi `cat.json.captions` khác vị trí đã duyệt; sai dạng thì thoát mã 2 |
+| `captions` (không bắt buộc) | vị trí phụ đề chủ kênh đã duyệt. Theo kiểu hình, ví dụ dạng ghi (giá trị là của từng kênh, không phải giá trị đã duyệt sẵn): `{"canh": {"day_phu_de": 692, "co_chu": 76}, "nguoi_que": {"day_phu_de": 1300, "co_chu": 64}}` — `canh` cho clip có cảnh quay (kể cả trộn cảnh người que), `nguoi_que` cho clip chỉ có cảnh người que. Dạng phẳng cũ `{"day_phu_de", "co_chu"}` vẫn đọc được, dùng cho mọi clip. `nap-cat` cảnh báo khi `cat.json.captions` khác vị trí đã duyệt; sai dạng thì thoát mã 2 |
 
 Các trường chữ phải là chữ (`"…"`), `tu_cam` phải là mảng chữ; sai kiểu thì `nap-cat` / `tao-bia` thoát mã 2.
 
