@@ -98,7 +98,7 @@ node -e 'for (const s of require(process.argv[1]).scenes) if (s.use!=="audio") c
 while read -r N; do cp -c "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4" 2>/dev/null || cp "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4"; done
 ```
 
-**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh (`scenes[].bo` = `[{start, end}]`, giây của **file gốc** trong inbox, không phải giây timeline), chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. **Điểm cắt tự về chỗ lặng:** mốc cảnh và mốc `bo` lấy từ giờ từng chữ của máy chép (lệch 0,1–0,8 s), nên `cut-voice` dời mỗi mép đoạn về khoảng lặng gần nhất trong ±0,25 s theo dạng sóng `voice.wav` (không cắt giữa chữ, không lọt đuôi chữ kề; mép của `bo` chỉ dời ra xa câu bị bỏ), và `cut-plan` rút mọi khoảng gần như lặng dài hơn 1,5 s (tiếng thở, lách cách nhỏ) về khoảng nghỉ của chế độ. Không tự đặt lại điểm cắt bằng tay theo dạng sóng; chỉ nghe lại các mép lệnh in ra là `GIỮA TIẾNG`. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
+**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh (`scenes[].bo` = `[{start, end}]`, giây của **file gốc** trong inbox, không phải giây timeline), chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. **Điểm cắt tự về chỗ lặng:** mốc cảnh và mốc `bo` lấy từ giờ từng chữ của máy chép (lệch 0,1–0,8 s), nên `cut-voice` dời mỗi mép đoạn về khoảng lặng gần nhất trong ±0,25 s theo dạng sóng `voice.wav` (không cắt giữa chữ, không lọt đuôi chữ kề; mép của `bo` chỉ dời ra xa câu bị bỏ), và `cut-plan` rút mọi khoảng gần như lặng dài hơn 1,5 s (tiếng thở, lách cách nhỏ) về khoảng nghỉ của chế độ. Không tự đặt lại điểm cắt bằng tay theo dạng sóng; chỉ nghe lại các mép lệnh in ra là `GIỮA TIẾNG`. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause`, `snap`, `rutLang` đã ghi ở đó (thiếu = tắt: `joinPause` 0, không dời mép `--no-snap`, không rút lặng `--no-cap`, vì dự án dựng trước khi có các luật này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi cách cắt của clip đã duyệt. Dự án mới bật cả hai và ghi `snap: true`, `rutLang: true`. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
 
 ```bash
 node --input-type=module - "$P" "$WORK" "$REPO" <<'JS'
@@ -108,11 +108,13 @@ const [P, WORK, REPO, giu] = process.argv.slice(2);
 const { wordsForRanges } = await import(`${REPO}/scripts/lib/loi.mjs`);
 const run = (...a) => JSON.parse(execFileSync("node", a, { encoding: "utf8" }));
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), keep = [];
-const daGhi = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).joinPause ?? 0 : null);
-const pause = daGhi(`${P}/data/loi-cat.json`) ?? (clip.goc ? daGhi(`${WORK}/${clip.goc}/data/loi-cat.json`) : null) ?? (clip.loai === "tam_su" ? 0.4 : 0.24);
+const doc = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null);
+const cu = doc(`${P}/data/loi-cat.json`) ?? (clip.goc ? doc(`${WORK}/${clip.goc}/data/loi-cat.json`) : null);   // bản cắt Facebook theo <mã>
+const pause = cu ? cu.joinPause ?? 0 : (clip.loai === "tam_su" ? 0.4 : 0.24);
+const snap = cu ? cu.snap === true : true, rutLang = cu ? cu.rutLang === true : true;   // dự án dựng trước khi có luật: giữ cách cắt cũ
 const rut = [];
 for (const [i, s] of clip.scenes.entries()) if (s.use !== "video") {
-  const plan = run(`${REPO}/scripts/cut-plan.mjs`, `${WORK}/_inbox/${s.inbox}`, "--mode", clip.cutMode);
+  const plan = run(`${REPO}/scripts/cut-plan.mjs`, `${WORK}/_inbox/${s.inbox}`, "--mode", clip.cutMode, ...(rutLang ? [] : ["--no-cap"]));
   for (const c of plan.capped ?? []) if (c.end > s.start && c.start < s.end) rut.push(`${s.inbox} ${c.start}–${c.end}`);
   for (const k of plan.keep) {
     const a = Math.max(k.start, s.start), b = Math.min(k.end, s.end);
@@ -121,7 +123,7 @@ for (const [i, s] of clip.scenes.entries()) if (s.use !== "video") {
 }
 if (!keep.length) throw new Error("KHÔNG CÓ LỜI trong các cảnh audio/both");
 writeFileSync(`${P}/data/loi-giu.json`, JSON.stringify(keep));
-const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`, "--join-pause", String(pause));
+const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`, "--join-pause", String(pause), ...(snap ? [] : ["--no-snap"]));
 const ranges = cut.pieces.map((p) => ({ scene: p.scene, inbox: p.inbox, use: clip.scenes[p.scene].use, in: p.in, out: p.out, at: p.at, ...(p.pauseAfter ? { pauseAfter: p.pauseAfter } : {}) }));
 const timing = new Set(), transcripts = {};
 for (const inbox of [...new Set(ranges.map((r) => r.inbox))]) {
@@ -129,14 +131,14 @@ for (const inbox of [...new Set(ranges.map((r) => r.inbox))]) {
 }
 const { segments, dropped, unplaced, unplacedCount } = wordsForRanges(transcripts, ranges);
 const old = existsSync(`${P}/data/loi-cat.json`) ? JSON.parse(readFileSync(`${P}/data/loi-cat.json`, "utf8")) : null;
-writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, joinPause: pause, ranges }, null, 1));
+writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, joinPause: pause, snap, rutLang, ranges }, null, 1));
 writeFileSync(`${P}/data/phu-de.may.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 if (!existsSync(`${P}/data/phu-de.json`) || (giu !== "giu" && JSON.stringify(old?.ranges) !== JSON.stringify(ranges))) writeFileSync(`${P}/data/phu-de.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 else console.log("Giữ data/phu-de.json (có thể đã sửa tay)");
 const video = clip.scenes.filter((s) => s.use !== "audio").reduce((n, s) => n + s.end - s.start, 0);
 console.log(`Lời ${cut.duration.toFixed(2)} s, ${cut.lufs} LUFS, ${ranges.length} đoạn, nghỉ chỗ nối ${pause} s (chèn ${ranges.filter((r) => r.pauseAfter).length} chỗ), timing ${[...timing].join("+")}, hình/lời ${(video / cut.duration).toFixed(2)}`);
 if (rut.length) console.log(`RÚT KHOẢNG GẦN NHƯ LẶNG > 1,5 s: ${rut.join("; ")}`);
-console.log(`Điểm cắt dời về chỗ lặng: ${cut.snap?.moved ?? 0} mép`);
+console.log(snap ? `Điểm cắt dời về chỗ lặng: ${cut.snap?.moved ?? 0} mép` : "Dự án dựng trước luật dời mép / rút lặng: giữ cách cắt cũ (--no-snap, --no-cap)");
 if (cut.snap?.khong_lang?.length) console.log(`GIỮA TIẾNG (không tìm được chỗ lặng trong ±0,25 s, nghe lại): ${cut.snap.khong_lang.map((x) => `${x.inbox ?? keep[0].inbox} ${x.t}s`).join("; ")}`);
 if (dropped.length) console.log(`TỪ RƠI Ở MÉP ĐOẠN (dưới 50 % nằm trong đoạn giữ): ${dropped.map((d) => `"${d.text}" ${d.inbox} ${d.start}s (${Math.round(d.phan * 100)} %)`).join("; ")}`);
 const nUnp = Object.values(unplacedCount).reduce((a, b) => a + b, 0);

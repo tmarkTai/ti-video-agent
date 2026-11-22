@@ -270,3 +270,17 @@ test("E3 capLongPauses (hàm thuần): chỉ rút khoảng gần như lặng dà
   const short = capLongPauses([{ start: 0, end: 5 }], Array.from({ length: 500 }, (_, k) => (k < 100 || k >= 220 ? -12 : -45)), { threshold: -34, maxPause: 1.5, keepGap: 0.7 });
   assert.deepEqual(short.keep, [{ start: 0, end: 5 }], "khoảng 1,2 s ≤ 1,5 s: giữ nguyên");
 });
+
+test("Fix I3: cutPlan {cap:false} và CLI --no-cap giữ cách cắt cũ (không rút khoảng gần như lặng)", async () => {
+  const d = mkdtempSync(join(tmpdir(), "sil-"));
+  writeWav16(join(d, "voice.wav"), breathy, 5);
+  const co = await cutPlan(d, "tam_su");
+  const khong = await cutPlan(d, "tam_su", { cap: false });
+  assert.ok(co.capped.length >= 1);
+  assert.deepEqual(khong.capped, []);
+  assert.ok(khong.keep.length < co.keep.length || khong.removedSeconds < co.removedSeconds, "không rút thì giữ nhiều hơn");
+  const cli = JSON.parse(execFileSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "cut-plan.mjs"), d, "--mode", "tam_su", "--no-cap"], { encoding: "utf8" }));
+  assert.deepEqual(cli.keep, khong.keep);
+  assert.equal(cli.cap, false);
+  assert.equal(co.cap, true);
+});
