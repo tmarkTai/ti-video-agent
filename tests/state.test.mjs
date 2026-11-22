@@ -100,9 +100,16 @@ test("canTransition: mọi trạng thái đi được tới Lỗi", () => {
 });
 
 test("canTransition: đường vào Chờ anh", () => {
-  for (const s of ["Đã duyệt", "Có clip thô", "Đang dựng", "Sẵn sàng", "Đã hẹn giờ TikTok", "Đã hẹn giờ Facebook"]) assert.equal(canTransition(s, "Chờ anh"), true, s);
+  for (const s of ["Chờ duyệt kế hoạch", "Đã duyệt", "Có clip thô", "Đang dựng", "Sẵn sàng", "Đã hẹn giờ TikTok", "Đã hẹn giờ Facebook"]) assert.equal(canTransition(s, "Chờ anh"), true, s);
   assert.equal(canTransition("Ý tưởng", "Chờ anh"), false);
   assert.equal(canTransition("Đã đăng", "Chờ anh"), false);
+});
+
+test("canTransition: Chờ duyệt kế hoạch -> Chờ anh (bỏ nguyên liệu, cờ 9 lúc sửa kế hoạch) rồi về lại", () => {
+  assert.equal(canTransition("Chờ duyệt kế hoạch", "Chờ anh"), true);
+  assert.equal(canTransition("Chờ anh", "Chờ duyệt kế hoạch", "Chờ duyệt kế hoạch"), true);
+  assert.equal(canTransition("Chờ anh", "Sẵn sàng", "Chờ duyệt kế hoạch"), false);
+  assert.equal(reachesPostingWithoutReview(), false);
 });
 
 test("TRANSITIONS là dữ liệu đầy đủ và khớp canTransition", () => {

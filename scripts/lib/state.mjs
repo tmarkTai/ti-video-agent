@@ -11,7 +11,7 @@ const ERROR = "Lỗi";
  */
 export const TRANSITIONS = {
   "Ý tưởng": ["Chờ duyệt kế hoạch", ERROR],
-  "Chờ duyệt kế hoạch": ["Đã duyệt", "Ý tưởng", ERROR],
+  "Chờ duyệt kế hoạch": ["Đã duyệt", "Ý tưởng", WAIT, ERROR],
   "Đã duyệt": ["Có clip thô", WAIT, ERROR],
   "Có clip thô": ["Đang dựng", WAIT, ERROR],
   "Đang dựng": [WAIT, "Sẵn sàng", ERROR],
