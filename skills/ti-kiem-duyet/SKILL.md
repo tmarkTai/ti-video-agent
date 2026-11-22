@@ -63,7 +63,7 @@ console.error(T.length+" chuỗi, "+n+" chỗ dính, bannedTerms: "+(c.bannedTer
 ' "REPO" "<P>" "<thư mục của F>/caption.txt"
 ```
 
-Mỗi dòng in ra là một cờ 1. `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
+Mỗi dòng in ra là một cờ 1 (gồm nhóm giai đoạn của danh sách từ, ví dụ "thu nhập", lời mời làm cùng, số liệu % khi `an_danh`, nếu danh sách có nhóm đó). `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
 
 **Từ nhạy cảm với nền tảng (cờ 9).** Quét lời của chính file đang kiểm, phụ đề, và chữ của gói đăng bằng `sensitive-scan` (danh sách ở `config.sensitiveList`; hợp đồng mục "Từ nhạy cảm với nền tảng"), rồi đối chiếu với `clip.json.nhay_cam` (quyết của chủ kênh) theo `pattern` + `source`, không theo giờ (giờ của lời đã dời sau khi cắt):
 
@@ -92,7 +92,7 @@ JS
 
 - Hit dừng clip theo `action` (`canh_bao`, `de_nghi_che`, mọi tier); `chi_ghi_chu` → dòng `log`, chỉ ghi vào `log`. Đối chiếu bằng `classifyReviewHits` (`scripts/lib/sensitive.mjs`): mỗi pattern, lời và phụ đề đếm riêng theo thứ tự thời gian; chỉ bấy nhiêu lần bằng số mục `giu` của pattern đó được `giữ`.
 - `CỜ 9` → cờ 9. **Mọi** phần tử cờ 9 đều có `source` (`transcript`, `caption` hay `text`): Điều phối tách cờ của lời với cờ của chữ theo trường này. Hit của lời hay phụ đề: phần tử `flags` ghi thêm `pattern`, `source`, `at` = giây đầu, `end` = giây cuối (giây timeline của file đang kiểm), `note` = cụm, nguồn, lý do; Biên kịch dùng chúng để ghi quyết khi chủ kênh trả lời `Sửa`. Hit **chữ** (`source` `text`: tiêu đề, caption, `caption.txt`, hashtag, bìa, và mọi chữ trên hình: `hinh[].text`, thẻ tiêu đề, thẻ số liệu, thẻ kết, chữ lớn trong `data-variable-values`) luôn là `CỜ 9`, phần tử `flags` ghi `pattern`, `source` = `text` (không có `at`/`end`), `note` ghi "giao Biên kịch viết lại <chỗ>" (chữ của `kenh.json`: "chủ kênh sửa kenh.json"); `giu` không bao giờ áp cho chữ, và đó không bao giờ là lỗi kỹ thuật của Dựng.
-- `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): lời hay phụ đề còn nhiều lần hơn số `giu`, mà chủ kênh đã quyết `che`/`cat` cho cụm đó.
+- `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): lời hay phụ đề còn nhiều lần hơn số `giu`, mà chủ kênh đã quyết `che`/`cat`/`thu_lai` cho cụm đó (kể cả mục `da_ap: true`, quyết đã áp bằng `bo`). Hit đã quyết `cat` hay `thu_lai` mà còn nghe được là lỗi dựng, **không** phải cờ 9: không hỏi lại chủ kênh.
 - `CỜ 8` (mã 2: thiếu `sensitiveList` hay còn PLACEHOLDER) → cờ 8 "chưa có danh sách từ nhạy cảm".
 
 ## Bước 4: Xem MỌI khung hình

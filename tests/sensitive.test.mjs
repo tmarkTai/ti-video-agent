@@ -296,3 +296,9 @@ test("m-2: hai pattern cùng chuẩn hoá về một chuỗi (\"đm\", \"đ.m\")
   assert.equal(r.counts.B, 1);
   assert.equal(scanText("đm thật", list).hits.length, 1);
 });
+
+test("M-6 classifyReviewHits: hit đã quyết thu_lai (hay cat, kể cả mục da_ap) mà còn nghe được → ky_thuat, không ra cờ 9", () => {
+  const h = (pattern, start) => ({ pattern, start, end: start + 0.5, source: "loi", action: "canh_bao", tier: "C" });
+  const r = classifyReviewHits([h("buông xuôi", 3), h("số ảo", 8)], [{ pattern: "buông xuôi", quyet: "thu_lai" }, { pattern: "số ảo", quyet: "cat", da_ap: true }]);
+  assert.deepEqual(r.map((x) => x.kind), ["ky_thuat", "ky_thuat"]);
+});

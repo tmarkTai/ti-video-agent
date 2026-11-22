@@ -61,3 +61,34 @@ test("scanText: chuẩn hoá NFC (NFD vẫn bị bắt)", () => {
   assert.equal(scanText("x", { bannedTerms: ["ĐỎ".normalize("NFD")] }).length, 0);
   assert.equal(scanText("đỏ".normalize("NFD"), { bannedTerms: ["đỏ"] }).length, 1);
 });
+
+// E8: nhóm giai đoạn ẩn danh lấy từ danh sách từ (mục có `giai_doan`), không viết cứng.
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadList } from "../scripts/lib/sensitive.mjs";
+const NHOM = { tier: "A", category: "an_danh_thu_nhap_moi_lam_cung_so_lieu", giai_doan: "an_danh", flag: 1, action: "canh_bao", patterns: ["thu nhập", "đồng hành cùng", "cùng làm nghề", "{so}%"] };
+const CAU = "Thu nhập tháng này ổn. Ai muốn đồng hành cùng em thì nhắn. 70% người mua không đọc hợp đồng, 30 phần trăm thì có.";
+
+test("E8 scanText: danh sách có nhóm giai_doan an_danh → bắt thêm thu nhập, lời mời làm cùng, số liệu %; mỗi hit có nhom", () => {
+  const hits = scanText(CAU, { phase: "an_danh", stageGroups: [NHOM] });
+  assert.deepEqual(hits.map((h) => h.match), ["Thu nhập", "đồng hành cùng", "70%", "30 phần trăm"]);
+  assert.ok(hits.every((h) => h.flag === 1 && h.nhom === NHOM.category));
+});
+
+test("E8 scanText: không có nhóm đó trong danh sách → không bắt gì thêm; giai đoạn khác → nhóm không áp; chưa rõ giai đoạn → vẫn áp", () => {
+  assert.deepEqual(scanText(CAU, {}), []);
+  assert.deepEqual(scanText(CAU, { phase: "an_danh", stageGroups: [] }), []);
+  assert.deepEqual(scanText(CAU, { phase: "lo_dien", stageGroups: [NHOM] }), []);
+  assert.equal(scanText(CAU, { stageGroups: [NHOM] }).length, 4);
+});
+
+test("E8 scanText đọc nhóm từ cfg.sensitiveList; quét nhạy cảm (cờ 9) bỏ qua mục có giai_doan; file hỏng/thiếu → không có nhóm", () => {
+  const d = mkdtempSync(join(tmpdir(), "va-e8-"));
+  const f = join(d, "list.json");
+  writeFileSync(f, JSON.stringify([{ tier: "C", category: "c", patterns: ["nợ"], action: "chi_ghi_chu" }, NHOM]));
+  assert.equal(scanText(CAU, { phase: "an_danh", sensitiveList: f }).length, 4);
+  const list = loadList(JSON.parse(JSON.stringify([{ tier: "C", category: "c", patterns: ["nợ"], action: "chi_ghi_chu" }, NHOM])));
+  assert.deepEqual(list.map((e) => e.category), ["c"]);
+  assert.deepEqual(scanText(CAU, { phase: "an_danh", sensitiveList: join(d, "khong-co.json") }), []);
+});
