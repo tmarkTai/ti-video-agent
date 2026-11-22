@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { detectSpeech } from "./silence.mjs";
+import { decode, SAMPLE_RATE } from "./cut-voice.mjs";
 
 export const TOLERANCE = 0.25;
 const ONSET_SLACK = 0.05;
@@ -11,7 +12,7 @@ export function parseCaptionGroups(html) {
     .map((m) => ({ s: Number(m[1]), e: m[2] === undefined ? null : Number(m[2]), text: m[3].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() }));
 }
 
-/** Chỉ số 5 điểm rải đều: đầu, 25%, 50%, 75%, cuối (bỏ trùng khi ít nhóm). */
+/** Chỉ số 5 điểm rải đều: đầu, 25%, 50%, 75%, cuối (bỏ trùng khi ít nhóm). Dùng cho điểm kiểm tay khi đo máy không đủ. */
 export function pickSpots(items) {
   if (!items.length) return [];
   return [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (items.length - 1))))];
@@ -21,6 +22,7 @@ export const LATE_REACH = 1.2; // mốc phụ đề trong tiếng, cách onset k
 export const MIN_COVERAGE = 0.5;
 
 /**
+ * (Cách đo cũ theo thứ tự nhóm, giữ để tương thích; checkCaptionSync dùng pickOnsetSpots.)
  * Độ lệch của mốc phụ đề `t` so với ONSET (lúc bắt đầu của mỗi đoạn có tiếng; detectSpeech tách đoạn ở khoảng lặng ≥ 0,25 s,
  * nên đầu mỗi đoạn là một onset, kể cả lúc nói lại sau khi ngừng):
  *  - nằm trong đoạn tiếng: offset = t − onset của đoạn. |offset| ≤ tolerance → "khop"; lớn hơn nhưng ≤ LATE_REACH → "tre";
@@ -45,21 +47,101 @@ export function offsetFor(t, speech, { tolerance = TOLERANCE } = {}) {
   return { offset, state: Math.abs(offset) <= tolerance ? "khop" : "tre" };
 }
 
+export const SPOTS = 5;
+export const TITLE_DEFAULT_SECONDS = 2.8;
+const r3 = (x) => Math.round(x * 1000) / 1000;
+
 /**
- * Kiểm phụ đề khớp tiếng ở 5 điểm: so giờ bắt đầu nhóm phụ đề với onset đo trên media/loi.wav (detectSpeech).
- * Điểm "khong_do_duoc" (giữa tiếng liền, xa mọi onset) không tính là khớp: `coverage` = tỷ lệ điểm đo được. ok = không điểm đo được nào
- * sớm/trễ quá 0,25 s VÀ coverage ≥ 0,5. Trả {ok, tolerance, coverage, measurable, maxAbsOffset, spots:[{index,start,text,offset,state}], groups}.
- * maxAbsOffset là trên các điểm đo được (null nếu không có điểm nào).
+ * Điểm đo theo ĐẦU ĐOẠN TIẾNG (A5, B3): mỗi đoạn của `speech` (detectSpeech tách ở khoảng lặng ≥ 0,25 s) bắt đầu bằng một onset.
+ * Với mỗi onset ≥ `from` (giờ tắt thẻ tiêu đề − dung sai: phụ đề không được hiện trước đó), ghép nhóm phụ đề có giờ bắt đầu gần onset
+ * nhất trong ±LATE_REACH, chỉ lấy nhóm bắt đầu trong khoảng lặng ngay trước onset hoặc trong chính đoạn tiếng đó (nhóm giữa đoạn tiếng
+ * trước thuộc đoạn trước). Onset không có nhóm nào như vậy, hay đang có một nhóm hiện từ trước chỗ ngừng và còn hiện qua onset (có `e`),
+ * thì không đo được (bỏ). Từ các onset đo được, chọn tối đa `count` điểm rải đều.
+ * Trả [{index, start, text, onset, offset, state}] với state khop | som | tre (chỉ khi chính onset đó có nhóm để so).
  */
-export async function checkCaptionSync(projectDir, { voice = join(projectDir, "media", "loi.wav"), captions = join(projectDir, "compositions", "captions.html"), detect = detectSpeech, tolerance = TOLERANCE } = {}) {
+export function pickOnsetSpots(groups, speech, { tolerance = TOLERANCE, from = -Infinity, count = SPOTS } = {}) {
+  const usable = [];
+  speech.forEach((iv, k) => {
+    if (iv.start < from - 1e-9) return;
+    const lo = k > 0 ? speech[k - 1].end - ONSET_SLACK : -Infinity;
+    // một nhóm hiện từ trước chỗ ngừng và còn hiện qua onset: chữ đầu đoạn tiếng đã nằm trong nhóm đó, không có mốc để đo
+    if (groups.some((g) => g.e !== null && g.e !== undefined && g.s < iv.start - tolerance && g.e > iv.start + 1e-9)) return;
+    let best = -1;
+    groups.forEach((g, i) => {
+      if (g.s < lo || g.s >= iv.end || Math.abs(g.s - iv.start) > LATE_REACH) return;
+      if (best < 0 || Math.abs(g.s - iv.start) < Math.abs(groups[best].s - iv.start)) best = i;
+    });
+    if (best < 0) return;
+    const offset = groups[best].s - iv.start;
+    const state = Math.abs(offset) <= tolerance + 1e-9 ? "khop" : offset < 0 ? "som" : "tre";
+    usable.push({ index: best, start: groups[best].s, text: groups[best].text, onset: r3(iv.start), offset: r3(offset), state });
+  });
+  const seen = new Set();
+  const uniq = usable.filter((x) => (seen.has(x.index) ? false : (seen.add(x.index), true)));
+  if (uniq.length <= count) return uniq;
+  return [...new Set(Array.from({ length: count }, (_, j) => Math.round((j / (count - 1)) * (uniq.length - 1))))].map((i) => uniq[i]);
+}
+
+export const VOICED_DROP_DB = 15;
+const WIN = 0.01;
+
+/**
+ * Dời onset của mỗi đoạn tiếng tới chỗ tiếng nói thật sự lên: cửa sổ 10 ms đầu tiên (trong giây đầu của đoạn) có RMS trong
+ * `dropDb` dB của đỉnh giây đó. Tiếng hít hơi nhỏ trước câu (trên ngưỡng lặng nhưng thấp hơn lời nhiều) không còn bị coi là onset.
+ * Trả bản sao [{start, end, raw}] (raw = onset của detectSpeech).
+ */
+export function refineOnsets(samples, speech, { dropDb = VOICED_DROP_DB, look = 1.0 } = {}) {
+  const W = Math.round(WIN * SAMPLE_RATE);
+  return speech.map((iv) => {
+    const a = Math.max(0, Math.round(iv.start * SAMPLE_RATE));
+    const b = Math.min(samples.length, Math.round(Math.min(iv.end, iv.start + look) * SAMPLE_RATE));
+    const db = [];
+    for (let i = a; i + W <= b; i += W) {
+      let q = 0;
+      for (let j = i; j < i + W; j++) q += samples[j] * samples[j];
+      db.push(10 * Math.log10(q / W + 1e-12));
+    }
+    if (!db.length) return { ...iv, raw: iv.start };
+    const peak = Math.max(...db);
+    const k = db.findIndex((x) => x >= peak - dropDb);
+    return { ...iv, start: r3((a + k * W) / SAMPLE_RATE), raw: iv.start };
+  });
+}
+
+/** Giờ tắt thẻ tiêu đề từ data/cat.json (end, hoặc start + 2,8 s); không có thì null. */
+export function titleEndOf(projectDir) {
+  const f = join(projectDir, "data", "cat.json");
+  if (!existsSync(f)) return null;
+  try {
+    const t = JSON.parse(readFileSync(f, "utf8")).title;
+    if (!t) return null;
+    if (Number.isFinite(t.end)) return t.end;
+    return (Number.isFinite(t.start) ? t.start : 0) + TITLE_DEFAULT_SECONDS;
+  } catch { return null; }
+}
+
+/**
+ * Kiểm phụ đề khớp tiếng ở tối đa 5 điểm đo tại ĐẦU ĐOẠN TIẾNG trên media/loi.wav (detectSpeech, onset dời tới chỗ tiếng nói lên bằng
+ * refineOnsets, rồi pickOnsetSpots), bỏ các onset trước khi thẻ tiêu
+ * đề tắt (`titleEnd`, mặc định đọc data/cat.json). Thiếu điểm đo thì thêm nhóm rải đều (đầu/25%/50%/75%/cuối) với state
+ * "khong_do_duoc" để kiểm tay. `coverage` = số điểm đo được / 5 (ít nhóm hơn 5 thì / số nhóm). ok = không điểm đo được nào sớm/trễ
+ * quá 0,25 s VÀ coverage ≥ 0,5. Trả {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, spots:[{index,start,text,onset,offset,state}], groups}.
+ */
+export async function checkCaptionSync(projectDir, { voice = join(projectDir, "media", "loi.wav"), captions = join(projectDir, "compositions", "captions.html"), detect = detectSpeech, tolerance = TOLERANCE, titleEnd } = {}) {
   if (!existsSync(voice)) throw new Error(`Không thấy file lời đã cắt: ${voice}`);
   if (!existsSync(captions)) throw new Error(`Không thấy file phụ đề: ${captions}`);
   const groups = parseCaptionGroups(readFileSync(captions, "utf8"));
   if (!groups.length) throw new Error(`Không có nhóm phụ đề nào trong ${captions}`);
-  const speech = await detect(voice);
-  const spots = pickSpots(groups).map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, ...offsetFor(groups[i].s, speech, { tolerance }) }));
-  const measured = spots.filter((x) => x.offset !== null);
-  const coverage = Math.round((measured.length / spots.length) * 1000) / 1000;
+  const raw = await detect(voice);
+  const speech = raw.length ? refineOnsets(decode(voice), raw) : raw;
+  const tEnd = titleEnd !== undefined ? titleEnd : titleEndOf(projectDir);
+  const target = Math.min(SPOTS, groups.length);
+  const measured = speech.length ? pickOnsetSpots(groups, speech, { tolerance, from: tEnd === null ? -Infinity : tEnd - tolerance, count: target }) : [];
+  const used = new Set(measured.map((x) => x.index));
+  const fill = pickSpots(groups).filter((i) => !used.has(i)).slice(0, target - measured.length)
+    .map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, onset: null, offset: null, state: speech.length ? "khong_do_duoc" : "khong_co_tieng" }));
+  const spots = [...measured, ...fill].sort((a, b) => a.start - b.start);
+  const coverage = Math.round((measured.length / target) * 1000) / 1000;
   const bad = measured.some((x) => Math.abs(x.offset) > tolerance + 1e-9);
   return {
     ok: !bad && coverage >= MIN_COVERAGE,
@@ -67,6 +149,7 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
     coverage,
     measurable: measured.length,
     maxAbsOffset: measured.length ? Math.max(...measured.map((x) => Math.abs(x.offset))) : null,
+    titleEnd: tEnd,
     spots,
     groups: groups.length,
     voice,

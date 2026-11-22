@@ -1,13 +1,15 @@
 /**
- * Kiểm phụ đề khớp tiếng ở 5 điểm (đầu, 25%, 50%, 75%, cuối): so giờ bắt đầu nhóm phụ đề trong compositions/captions.html
- * với ONSET (lúc bắt đầu mỗi đoạn có tiếng, detectSpeech tách ở khoảng lặng ≥ 0,25 s) trên media/loi.wav.
+ * Kiểm phụ đề khớp tiếng ở tối đa 5 điểm đo tại ĐẦU ĐOẠN TIẾNG của media/loi.wav: mỗi đoạn có tiếng (detectSpeech, tách ở khoảng lặng
+ * ≥ 0,25 s) mở đầu bằng một onset; onset dời tới chỗ tiếng nói lên (bỏ tiếng hít hơi nhỏ trước câu). Mỗi onset được so với nhóm phụ đề
+ * (compositions/captions.html) bắt đầu gần nó nhất, trong khoảng lặng ngay trước hoặc trong chính đoạn tiếng đó. Bỏ onset trước khi
+ * thẻ tiêu đề tắt (data/cat.json `title`), onset không có nhóm để so, và onset đang nằm dưới một nhóm hiện từ trước chỗ ngừng.
  *
  *   node scripts/caption-sync-check.mjs <thư mục dự án> [--voice <wav>] [--captions <html>]
  *
- * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, spots:[{index,start,text,offset,state}], groups}.
- * state: khop | som (hiện sớm, offset âm) | tre (trễ sau onset, offset dương) | khong_do_duoc (giữa tiếng liền một mạch, xa
- * mọi onset: không có gì để so) | khong_co_tieng. coverage = tỷ lệ điểm đo được. ok khi không điểm đo được nào lệch quá 0,25 s
- * VÀ coverage ≥ 0,5 (không đủ điểm đo được thì không coi là khớp). Thoát 0 khi ok, 3 khi không ok, 1 khi thiếu file/đối số.
+ * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, spots:[{index,start,text,onset,offset,state}], groups}.
+ * state: khop | som (hiện sớm, offset âm) | tre (trễ sau onset, offset dương; chỉ khi chính onset đó đo được) | khong_do_duoc
+ * (thiếu điểm đo: nhóm rải đều để kiểm tay, onset/offset null) | khong_co_tieng. coverage = số điểm đo được / 5 (ít nhóm hơn thì / số
+ * nhóm). ok khi không điểm đo được nào lệch quá 0,25 s VÀ coverage ≥ 0,5. Thoát 0 khi ok, 3 khi không ok, 1 khi thiếu file/đối số.
  */
 import { parseArgs, isMain } from "./lib/media.mjs";
 import { checkCaptionSync } from "./lib/caption-sync.mjs";

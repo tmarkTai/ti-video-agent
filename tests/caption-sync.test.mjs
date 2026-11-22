@@ -55,13 +55,16 @@ test("offsetFor: đo theo ĐIỂM BẮT ĐẦU tiếng (onset): đúng lúc = kh
   assert.deepEqual(offsetFor(2, []), { offset: null, state: "khong_co_tieng" });
 });
 
-test("phụ đề đúng giờ (mỗi nhóm bắt đầu ngay onset) -> ok:true, coverage 1", async () => {
+test("phụ đề đúng giờ (mỗi nhóm bắt đầu ngay onset) -> ok:true; 4 đầu đoạn tiếng / 5 điểm -> coverage 0,8", async () => {
   const P = project(BURSTS, [1.05, 4.05, 4.2, 7.1, 10.1]);
   const r = await checkCaptionSync(P);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.spots.length, 5);
-  assert.equal(r.coverage, 1);
-  assert.ok(r.spots.every((x) => x.state === "khop" && Math.abs(x.offset) <= 0.25));
+  assert.equal(r.coverage, 0.8);
+  const m = r.spots.filter((x) => x.offset !== null);
+  assert.equal(m.length, 4);
+  assert.ok(m.every((x) => x.state === "khop" && Math.abs(x.offset) <= 0.25));
+  assert.deepEqual(r.spots.filter((x) => x.offset === null).map((x) => [x.index, x.state]), [[2, "khong_do_duoc"]], "nhóm giữa đoạn tiếng: kiểm tay");
   assert.equal(r.maxAbsOffset <= 0.25, true);
 });
 
@@ -113,4 +116,76 @@ test("CLI: đúng giờ thoát 0, lệch thoát 3, thiếu file thoát 1, JSON c
 test("không có nhóm phụ đề nào -> lỗi (không được coi là khớp)", async () => {
   const P = project(BURSTS, []);
   await assert.rejects(checkCaptionSync(P), /phụ đề/);
+});
+
+// ---- Task 19 (A5, B3): chọn điểm theo ĐẦU ĐOẠN TIẾNG, không theo thứ tự nhóm ----
+import { pickOnsetSpots } from "../scripts/lib/caption-sync.mjs";
+
+test("A5/B3 lời nói liền (một đoạn tiếng): nhóm giữa đoạn KHÔNG bị báo trễ; chỉ đo ở đầu đoạn tiếng", async () => {
+  // ca 2611-02: nhóm thứ hai bắt đầu 0,6 s sau onset nhưng vẫn giữa câu nói liền -> trước đây báo "tre 0,60" sai
+  const P = project([[0.5, 6]], [0.52, 1.1, 2.5, 4, 5.5]);
+  const r = await checkCaptionSync(P);
+  assert.ok(!r.spots.some((x) => x.state === "tre"), JSON.stringify(r.spots));
+  const measured = r.spots.filter((x) => x.offset !== null);
+  assert.equal(measured.length, 1);
+  assert.ok(Math.abs(measured[0].onset - 0.5) < 0.03);
+  assert.equal(measured[0].index, 0);
+  assert.equal(measured[0].state, "khop");
+  assert.equal(r.coverage, 0.2, "chỉ một đầu đoạn tiếng: chưa đủ để coi là khớp, phải kiểm tay");
+  assert.equal(r.ok, false);
+});
+
+test("A5/B3 lời liền có chỗ ngừng ≥ 0,25 s: mỗi chỗ nói lại là một điểm đo, ghép với nhóm gần nhất", async () => {
+  const P = project([[0.5, 3], [3.4, 6], [6.3, 9], [9.4, 11.5]], [0.52, 1.6, 2.4, 3.45, 4.5, 6.32, 7.7, 9.6, 10.5]);
+  const r = await checkCaptionSync(P);
+  const m = r.spots.filter((x) => x.offset !== null);
+  assert.equal(m.length, 4);
+  m.forEach((x, i) => assert.ok(Math.abs(x.onset - [0.5, 3.4, 6.3, 9.4][i]) < 0.03, `onset ${x.onset}`));
+  assert.deepEqual(m.map((x) => x.index), [0, 3, 5, 7]);
+  assert.deepEqual(m.map((x) => x.state), ["khop", "khop", "khop", "khop"]);
+  assert.equal(r.coverage, 0.8);
+  assert.equal(r.ok, true, JSON.stringify(r.spots));
+  assert.equal(r.spots.length, 5, "thiếu điểm đo thì thêm nhóm rải đều, đánh dấu khong_do_duoc để kiểm tay");
+  assert.equal(r.spots.filter((x) => x.state === "khong_do_duoc").length, 1);
+});
+
+test("A5/B3 trễ thật ở đầu đoạn tiếng vẫn bị bắt; nhóm thuộc đoạn tiếng trước không bị ghép nhầm", () => {
+  const sp = [{ start: 1, end: 3 }, { start: 4, end: 6 }, { start: 7, end: 9 }];
+  const g = [{ s: 1.0 }, { s: 2.6 }, { s: 4.5 }, { s: 7.05 }].map((x, i) => ({ ...x, text: `n${i}` }));
+  const spots = pickOnsetSpots(g, sp);
+  assert.deepEqual(spots.map((x) => [x.onset, x.index, x.state]), [[1, 0, "khop"], [4, 2, "tre"], [7, 3, "khop"]]);
+  assert.ok(Math.abs(spots[1].offset - 0.5) < 1e-9);
+});
+
+test("A5/B3 onset trước khi thẻ tiêu đề tắt không được đo (phụ đề chỉ hiện từ title.end)", async () => {
+  const P = project([[1.8, 4], [4.5, 8]], [2.8, 3.5, 4.55, 6]);
+  mkdirSync(join(P, "data"));
+  writeFileSync(join(P, "data", "cat.json"), JSON.stringify({ title: { text: "x", start: 0 } }));
+  const r = await checkCaptionSync(P);
+  assert.equal(r.titleEnd, 2.8);
+  assert.ok(!r.spots.some((x) => x.state === "tre"), JSON.stringify(r.spots));
+  assert.deepEqual(r.spots.filter((x) => x.offset !== null).map((x) => x.index), [2]);
+  const noTitle = await checkCaptionSync(P, { titleEnd: null });
+  assert.equal(noTitle.spots.find((x) => x.index === 0).state, "tre", "không biết title.end: onset 1,8 so với nhóm 2,8 là trễ");
+});
+
+test("A5/B3 nhóm hiện từ trước chỗ ngừng và còn hiện qua onset: onset đó không đo được (không báo trễ nhóm sau)", () => {
+  const sp = [{ start: 1, end: 3 }, { start: 3.8, end: 6 }];
+  const g = [{ s: 1.0, e: 2.0, text: "a" }, { s: 2.5, e: 4.6, text: "nó sẽ đổ" }, { s: 4.62, e: 5.5, text: "lên đầu" }];
+  assert.deepEqual(pickOnsetSpots(g, sp).map((x) => [x.onset, x.index, x.state]), [[1, 0, "khop"]]);
+});
+
+test("A5/B3 tiếng hít hơi nhỏ trước câu: onset lấy ở chỗ tiếng nói lên (trong 15 dB của đỉnh), không ở tiếng thở", async () => {
+  const P = mkdtempSync(join(tmpdir(), "va-cs-")); roots.push(P);
+  mkdirSync(join(P, "media")); mkdirSync(join(P, "compositions"));
+  // thở nhỏ (≈ −18 dB so với lời, vẫn trên ngưỡng lặng −38 dBFS) 1,0–1,4 s, lời 1,4–3 s
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:sample_rate=48000:duration=4",
+    "-af", "volume=eval=frame:volume='if(between(t,1.4,3),1,if(between(t,1.0,1.4),0.13,0))'", "-ac", "1", join(P, "media/loi.wav")]);
+  writeFileSync(join(P, "compositions/captions.html"), html([1.42]));
+  const r = await checkCaptionSync(P);
+  const m = r.spots.filter((x) => x.offset !== null);
+  assert.equal(m.length, 1, JSON.stringify(r.spots));
+  assert.ok(Math.abs(m[0].onset - 1.4) < 0.04, `onset ${m[0].onset}`);
+  assert.equal(m[0].state, "khop");
+  assert.equal(r.ok, true);
 });
