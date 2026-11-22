@@ -1,17 +1,18 @@
 /**
  * "Dời giờ" (doi-gio): khi bỏ hoặc thêm một đoạn, dời mọi mốc sau đó trong dự án clip.
  *
- *   node scripts/shift-times.mjs <thư mục dự án> --from <giây> --by <±giây> [--dry-run] [--no-validate]
+ *   node scripts/shift-times.mjs <thư mục dự án> --from <giây> --by <±giây> [--dry-run] [--no-validate] [--config p]
  *
  * --by âm: xoá khoảng [from, from+|by|) khỏi timeline; --by dương: chèn |by| giây trống tại from.
  * Dời trong data/cat.json: video[] (đoạn vắt qua thì tách/cắt, `in` của phần sau tiến lên đúng), covers, stickman, punchIn,
  * scenes, title, stat, endcard, duration; và data/phu-de.json (từng từ; câu hết từ bị bỏ). Ghi nguyên tử, rồi kiểm bằng
- * `node tools/nap-cat.mjs --kiem` của dự án; kiểm hỏng thì khôi phục nguyên trạng và thoát 3.
+ * `node tools/nap-cat.mjs --kiem --repo <repo>` của dự án (repo = `repoPath` trong config.json, mặc định thư mục gốc của gói; khuôn cần --repo khi dự án là bản sao ngoài gói); kiểm hỏng thì khôi phục nguyên trạng và thoát 3.
  * Không đụng data/loi-cat.json, media/loi.wav (cắt lời: cut-voice.mjs) và compositions/captions.html (chạy lại tools/nap-phu-de.mjs).
  * In {from, by, written, validated, duration:{old,new}, report:{trường:{moved,resized,dropped,split}}, dropped:[…], captions}.
  * Thoát 0 xong; 3 kiểm hỏng (đã khôi phục); 1 sai đối số hoặc lỗi.
  */
 import { parseArgs, isMain } from "./lib/media.mjs";
+import { loadConfig } from "./lib/config.mjs";
 import { shiftCut, shiftCaptions, shiftProject } from "./lib/shift-times.mjs";
 
 export { shiftCut, shiftCaptions, shiftProject };
@@ -26,7 +27,9 @@ if (isMain(import.meta.url)) {
     process.exit(1);
   }
   try {
-    const r = await shiftProject(positional[0], { from, by, dryRun: flags["dry-run"] === true, validate: flags["no-validate"] !== true });
+    let repo;
+    try { repo = loadConfig(typeof flags.config === "string" ? flags.config : undefined).repoPath; } catch {}
+    const r = await shiftProject(positional[0], { from, by, dryRun: flags["dry-run"] === true, validate: flags["no-validate"] !== true, ...(repo ? { repo } : {}) });
     process.stdout.write(`${JSON.stringify(r)}\n`);
   } catch (e) {
     console.error(`Lỗi: ${e.message}`);

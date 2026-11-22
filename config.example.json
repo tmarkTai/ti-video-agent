@@ -16,6 +16,7 @@
   "bannedTerms": [],
   "holidays": [],
   "vocabulary": "",
+  "sensitiveList": "~/PLACEHOLDER/tu-nhay-cam.json",
   "telegram": {
     "chatId": "PLACEHOLDER_CHAT_ID",
     "tokenFile": "~/PLACEHOLDER/telegram.env"

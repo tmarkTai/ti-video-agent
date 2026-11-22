@@ -89,9 +89,9 @@ test("transcribe: luôn chép từ audio.wav gốc (không dùng giọng đã t�
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1:sample_rate=16000", join(dir, "voice16k.wav")]);
   const calls = [];
   const whisper = async (wav, opts) => { calls.push({ wav, prompt: opts.prompt }); return { transcription: [] }; };
-  await transcribe(dir, { config: { ...cfg, vocabulary: "canh chua, Ti" }, whisper });
+  await transcribe(dir, { config: { ...cfg, vocabulary: "canh chua, Bếp" }, whisper });
   assert.ok(calls.every((c) => c.wav === join(dir, "audio.wav")));
-  assert.deepEqual([...new Set(calls.map((c) => c.prompt))], ["", "canh chua, Ti"]);
+  assert.deepEqual([...new Set(calls.map((c) => c.prompt))], ["", "canh chua, Bếp"]);
 });
 
 test("transcribe: prompt làm sụp lời (ít từ hơn hẳn) -> giữ bản không prompt; không có vocabulary thì chạy một lần", async () => {
@@ -162,7 +162,7 @@ test("pickBetter: bản có prompt nhiều từ hơn hẳn thì thắng", () => 
 });
 
 test("pickBetter: bản prompt chỉ lặp lại từ vựng thì thua", () => {
-  const vocab = "Ti, canh chua, chứng nhận, đại lý";
+  const vocab = "Bếp, canh chua, chứng nhận, nhà hàng";
   const echo = T(300, 0, "canh chua, chứng nhận");
   echo.segments[0].words = Array.from({ length: 300 }, (_, i) => ({ start: i, end: i + 1, text: "x", p: 0.9 }));
   const plain = T(40, 3);
@@ -178,7 +178,7 @@ test("pickBetter: đoạn lặp liền kề của bản prompt chỉ tính một
 });
 
 import { cleanPromptRun } from "../scripts/transcribe.mjs";
-const VOCAB = "Ti, canh chua, chứng nhận, Bộ Tài chính, đại lý, công thức canh chua";
+const VOCAB = "Bếp, canh chua, chứng nhận, Bộ Tài chính, nhà hàng, công thức canh chua";
 const run1 = (text) => {
   const ws = text.split(/\s+/).map((t, i) => ({ start: i, end: i + 0.5, text: t, p: 0.9 }));
   return { segments: [{ start: 0, end: ws.length, text, words: ws }], lowConfidence: [], text, language: "vi" };
@@ -188,12 +188,12 @@ const keeps = (text) => cleanPromptRun(run1(text), VOCAB).segments.length === 1;
 test("echo: câu ngắn thật không bị coi là lặp từ vựng", () => {
   assert.ok(keeps("Dạ"));
   assert.ok(keeps("à"));
-  assert.ok(keeps("chứng nhận đại"), "khớp một phần cụm từ vựng không phải echo");
+  assert.ok(keeps("chứng nhận nhà"), "khớp một phần cụm từ vựng không phải echo");
   assert.ok(keeps("canh chua"), "dưới 3 từ giữ lại");
 });
 
 test("echo: đoạn là cả từ vựng (lặp lại) thì bị bỏ", () => {
-  assert.ok(!keeps("Ti, canh chua, chứng nhận"));
+  assert.ok(!keeps("Bếp, canh chua, chứng nhận"));
   assert.ok(!keeps(VOCAB + ", " + VOCAB));
 });
 

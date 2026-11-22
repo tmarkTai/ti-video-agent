@@ -1,0 +1,24 @@
+[
+  {
+    "tier": "A",
+    "category": "vi-du-nhom-a",
+    "patterns": ["cụm từ mẫu một", "cụm từ mẫu hai"],
+    "note": "Ví dụ trung tính: thay bằng danh sách thật của nền tảng và của kênh.",
+    "action": "de_nghi_che"
+  },
+  {
+    "tier": "B",
+    "category": "vi-du-nhom-b",
+    "patterns": ["từ mẫu"],
+    "note": "Nhóm B: cảnh báo, chủ kênh quyết.",
+    "action": "canh_bao",
+    "loose": true
+  },
+  {
+    "tier": "C",
+    "category": "vi-du-nhom-c",
+    "patterns": ["từ ghi chú"],
+    "note": "Nhóm C: chỉ ghi chú, không dừng clip.",
+    "action": "chi_ghi_chu"
+  }
+]

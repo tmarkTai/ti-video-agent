@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shiftCut, shiftCaptions, shiftProject } from "../scripts/lib/shift-times.mjs";
 
@@ -193,4 +193,31 @@ test("cảnh vắt qua điểm chèn: props sau điểm chèn dời theo, props 
   const { cut: r } = shiftCut(c, 9, 2);
   assert.deepEqual([r.scenes[0].start, r.scenes[0].end], [6, 14]);
   assert.deepEqual(r.scenes[0].props.map((p) => [p.name, p.at]), [["a", 1], ["b", 6]]);
+});
+
+// ---------- dọn dẹp: --repo cho nap-cat khi dự án là bản sao ngoài gói ----------
+const REPO_ROOT = join(here, "..");
+
+test("validator nhận repo: mặc định là thư mục gốc của gói, hoặc repo truyền vào (repoPath)", async () => {
+  const P = project({ stubTool: "process.exit(0)" });
+  const seen = [];
+  await shiftProject(P, { from: 4, by: -2, validator: async (dir, o) => { seen.push(o.repo); return { ok: true, output: "" }; } });
+  await shiftProject(P, { from: 1, by: -1, repo: "/duong/dan/repo", validator: async (dir, o) => { seen.push(o.repo); return { ok: true, output: "" }; } });
+  assert.equal(seen[0], resolve(REPO_ROOT));
+  assert.equal(seen[1], "/duong/dan/repo");
+});
+
+test("dự án là bản sao NGOÀI gói có cover: nap-cat --kiem của khuôn cần --repo; shift-times tự truyền --repo nên vẫn qua", (t) => {
+  const P = project();
+  rmSync(join(P, "tools"), { recursive: true });
+  cpSync(TEMPLATE_TOOLS, join(P, "tools"), { recursive: true });
+  const cat = JSON.parse(readFileSync(join(P, "data/cat.json"), "utf8"));
+  cat.cover = { title: "Nồi canh|này [ngon]?", kieu: "toi", still: { src: "media/a.mp4", at: 1 } };
+  writeFileSync(join(P, "data/cat.json"), JSON.stringify(cat, null, 2));
+  const direct = spawnSync(process.execPath, [join(P, "tools/nap-cat.mjs"), "--kiem"], { encoding: "utf8", env: { ...process.env, VIDEO_AGENT_REPO: "" } });
+  if (direct.status === 0) return t.skip("khuôn hiện tại không đòi --repo ở đây");
+  assert.match(direct.stderr, /repo|từ cấm/i, "xác nhận: không có --repo thì khuôn từ chối");
+  const r = spawnSync(process.execPath, [SCRIPT, P, "--from", "4", "--by", "-2"], { encoding: "utf8", env: { ...process.env, VIDEO_AGENT_REPO: "" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).validated, true);
 });

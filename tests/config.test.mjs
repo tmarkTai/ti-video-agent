@@ -145,3 +145,12 @@ test("loadConfig: giờ không thể có như 25:99 bị từ chối", () => {
   writeFileSync(p, JSON.stringify({ postTimeTiktok: "23:59", postTimeFacebook: "00:00" }));
   assert.equal(loadConfig(p).postTimeTiktok, "23:59");
 });
+
+test("loadConfig: repoPath tuỳ chọn, mở rộng ~", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, JSON.stringify({ repoPath: "~/VideoAgent/repo" }));
+  assert.equal(loadConfig(p).repoPath, join(homedir(), "VideoAgent", "repo"));
+  writeFileSync(p, "{}");
+  assert.equal(loadConfig(p).repoPath, undefined);
+});

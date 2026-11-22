@@ -1,6 +1,10 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Thư mục gốc của gói (chứa scripts/): nơi khuôn dựng tìm bộ quét từ cấm khi dự án là bản sao ngoài gói. */
+export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const EPS = 1e-6;
@@ -186,21 +190,21 @@ function writeAtomic(file, text) {
   renameSync(`${file}.part`, file);
 }
 
-function defaultValidate(dir) {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [join(dir, "tools", "nap-cat.mjs"), "--kiem"], { cwd: dir, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
-      resolve({ ok: !err, output: `${stderr}${stdout}`.trim() });
+function defaultValidate(dir, { repo = PACKAGE_ROOT } = {}) {
+  return new Promise((done) => {
+    execFile(process.execPath, [join(dir, "tools", "nap-cat.mjs"), "--kiem", "--repo", repo], { cwd: dir, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+      done({ ok: !err, output: `${stderr}${stdout}`.trim() });
     });
   });
 }
 
 /**
  * Dời giờ trong dự án clip: data/cat.json (shiftCut) và data/phu-de.json (shiftCaptions, nếu có), ghi nguyên tử, rồi kiểm bằng
- * `node tools/nap-cat.mjs --kiem` của dự án. Kiểm hỏng → khôi phục nguyên trạng và ném lỗi (exitCode 3).
+ * `node tools/nap-cat.mjs --kiem --repo <repo>` của dự án (repo = `repoPath` của cấu hình, mặc định thư mục gốc của gói). Kiểm hỏng → khôi phục nguyên trạng và ném lỗi (exitCode 3).
  * Không đụng data/loi-cat.json, data/phu-de.may.json, media/loi.wav (cắt lời là việc của cut-voice) và compositions/captions.html
  * (chạy lại tools/nap-phu-de.mjs để dựng lại phụ đề). `validate: false` bỏ bước kiểm; `dryRun` chỉ tính, không ghi.
  */
-export async function shiftProject(dir, { from, by, dryRun = false, validate = true, validator = defaultValidate } = {}) {
+export async function shiftProject(dir, { from, by, dryRun = false, validate = true, validator = defaultValidate, repo = PACKAGE_ROOT } = {}) {
   checkArgs(from, by);
   const catFile = join(dir, "data", "cat.json");
   const capFile = join(dir, "data", "phu-de.json");
@@ -219,7 +223,7 @@ export async function shiftProject(dir, { from, by, dryRun = false, validate = t
   if (caps) writeAtomic(capFile, `${JSON.stringify(caps.data, null, indentOf(capText))}\n`);
   result.written = true;
   if (validate) {
-    const v = await validator(dir);
+    const v = await validator(dir, { repo });
     if (!v.ok) {
       writeAtomic(catFile, catText);
       if (capText !== null) writeAtomic(capFile, capText);

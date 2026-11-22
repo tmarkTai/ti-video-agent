@@ -88,13 +88,13 @@ export function mixPieces(input, { crossfade = CROSSFADE_SECONDS, edgeFade = EDG
   return { samples: out, pieces };
 }
 
-function decode(file) {
+export function decode(file) {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", String(SAMPLE_RATE), "pipe:1"], { maxBuffer: Infinity });
   if (r.status !== 0) throw fail(`Không đọc được ${file}: ${String(r.stderr).split("\n").slice(-3).join(" ")}`);
   return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length));
 }
 
-function encode(samples, out, { loudnorm }) {
+export function encode(samples, out, { loudnorm }) {
   const tmp = `${out}.part`;
   const filters = loudnorm ? [LOUDNORM, `aresample=${SAMPLE_RATE}`] : [];
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", String(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",

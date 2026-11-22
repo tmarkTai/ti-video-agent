@@ -100,10 +100,18 @@ else
     c.workDir = "~/VideoAgent/work";
     c.modelPath = "~/VideoAgent/models/ggml-large-v3-turbo.bin";
     c.profileDir = "~/VideoAgent/browser-profile";
+    c.repoPath = process.argv[3];
     fs.writeFileSync(process.argv[2], JSON.stringify(c, null, 2) + "\n");
-  ' "$REPO/config.example.json" "$CONFIG.part"
+  ' "$REPO/config.example.json" "$CONFIG.part" "$REPO"
   mv "$CONFIG.part" "$CONFIG"
-  SUMMARY+=("Cấu hình: đã tạo $CONFIG (workDir, modelPath, profileDir đã có đường dẫn thật; driveMedia, docsDir, sheetId còn PLACEHOLDER, chạy skill ti-setup để điền)")
+  SUMMARY+=("Cấu hình: đã tạo $CONFIG (workDir, modelPath, profileDir, repoPath đã có đường dẫn thật; driveMedia, docsDir, sheetId còn PLACEHOLDER, chạy skill ti-setup để điền)")
+fi
+# Config có sẵn không bị sửa; thiếu repoPath (khuôn dựng cần biết gói nằm đâu) thì chỉ báo dòng cần thêm.
+if ! node -e 'const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(typeof c.repoPath === "string" && c.repoPath ? 0 : 1)' "$CONFIG" 2>/dev/null; then
+  echo "Thiếu repoPath trong $CONFIG (khuôn dựng và skill cần biết gói nằm ở đâu). Thêm đúng dòng này vào config.json:"
+  echo "  \"repoPath\": \"$REPO\","
+  SUMMARY+=("Cấu hình: THIẾU repoPath (xem dòng cần thêm ở trên; script không tự sửa config có sẵn)")
+  PROBLEMS=$((PROBLEMS + 1))
 fi
 
 # 4. Model chép lời
@@ -150,7 +158,7 @@ SUMMARY+=("Skill đã liên kết vào $SKILLS_DIR: ${LINKED[*]:-không có}")
 
 # 6. Skill HyperFrames (dùng để dựng video; cài từ nguồn chính thức của HyperFrames, script này không tự tải)
 HF_MISSING=()
-for hf in hyperframes hyperframes-core hyperframes-cli hyperframes-studio hyperframes-audio; do
+for hf in hyperframes hyperframes-core hyperframes-cli hyperframes-studio hyperframes-audio hyperframes-creative; do
   [[ -e "$SKILLS_DIR/$hf" ]] || HF_MISSING+=("$hf")
 done
 if (( ${#HF_MISSING[@]} )); then

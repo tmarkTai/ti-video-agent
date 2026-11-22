@@ -277,10 +277,23 @@ Rủi ro của tám cờ trong nguyên liệu (mặt, biển số, giấy tờ) 
 6. Kịch bản khác kế hoạch đã duyệt (mọi clip luồng 2; clip nói tự nhiên có ý mới ngoài ý chính đã duyệt).
 7. Bản chép lời có đoạn nghe không rõ ở chỗ ảnh hưởng nghĩa.
 8. Kiểm duyệt không chắc về bất kỳ điều nào ở trên; hoặc hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm).
+9. Lời, phụ đề hoặc tiêu đề có từ nhạy cảm với nền tảng (tier A hoặc B) chưa được chủ kênh quyết. Cờ 9 không thuộc tám cờ an toàn: nó dừng clip để chủ kênh quyết (mục "Từ nhạy cảm với nền tảng"), không dựa vào khối che hình hay cắt chữ.
 
 **Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường. Chỉ thứ cho biết nhà, nơi làm hay giấy tờ của chủ kênh mới là cờ.
 
 Che vùng nhạy cảm bằng hình đặc (`cover` trong `template/`), không dùng làm mờ. Che cả khung (`box: null`) chỉ dùng cho cờ 2, 3, 4. Cờ 1 và 7 trong lời nói được sửa bằng cách cắt chữ đó khỏi lời (`scenes[].bo`); rủi ro chỉ có trong tiếng không bao giờ thành khối che.
+
+## Từ nhạy cảm với nền tảng
+
+Một số từ trong lời nói dễ làm clip bị nền tảng hạn chế. Danh sách từ là dữ liệu của kênh/nền tảng, không có sẵn trong script.
+
+- **File danh sách** (đường dẫn ở `config.sensitiveList`, hoặc `--list`; mẫu trung tính ở `examples/tu-nhay-cam.mau.json`): `[{"tier":"A|B|C","category":"…","patterns":["cụm chữ thường có dấu"],"note":"…","action":"canh_bao|de_nghi_che|chi_ghi_chu","loose":false}]`. `tier` A = nặng, B = vừa, C = chỉ theo dõi. `loose: true` cho phép khớp chữ chép không dấu.
+- **Quét:** `node scripts/sensitive-scan.mjs <transcript.json | thư mục> [--list …] [--captions <html|json>] [--text "<tiêu đề hoặc caption>"]` in `{hits:[{tier, category, pattern, action, note, start, end, words, context, source}], counts:{A,B,C}}`. Khớp theo chuỗi từ nguyên vẹn (NFC, chữ thường, bỏ dấu câu), trong một câu hoặc xuyên hai câu khi khe giữa từ cuối và từ đầu < 0,6 giây; không bao giờ khớp một phần của từ dài hơn; cụm dài nhất thắng khi hai hit chồng nhau. `start`/`end` = từ đầu trừ 0,05 s tới từ cuối cộng 0,08 s.
+- **Ghi vào clip:** `clip.json.nhay_cam` = các hit đã ghi cho clip, mỗi hit thêm `quyet`: `giu` (giữ nguyên), `che` (che tiếng bằng hiệu ứng và che chữ phụ đề), `cat` (cắt khỏi lời, như `scenes[].bo`), `thu_lai` (chủ kênh thu lại lời), hoặc chưa có `quyet` (chưa quyết).
+- **Cờ 9:** một hit tier A hoặc B của lời, phụ đề hoặc tiêu đề mà chưa có `quyet` → cờ 9, clip dừng ở `Chờ anh` cho chủ kênh quyết. Tier C chỉ ghi vào `Nhật ký`, không dừng.
+- **Che tiếng:** `node scripts/mask-voice.mjs <voice.wav> --ranges <json|@file> --out <wav> [--mode beep|tone_down|cut] [--sfx <file>]`. `beep` (mặc định) im lời trong khoảng và trộn một hiệu ứng nhẹ cùng độ dài; `tone_down` chỉ hạ 30 dB; `cut` bỏ khoảng và trả `removed`/`pieces` để dời phụ đề bằng `shift-times.mjs`. Độ dài giữ nguyên với `beep`/`tone_down`.
+- **Che chữ:** `maskCaptionText(text, hit)` (`scripts/lib/sensitive.mjs`) thay cụm bằng chữ cái đầu mỗi từ và `…` ("nợ xấu" → "n x…"); cụm bị tách qua hai nhóm phụ đề thì mỗi nhóm che phần của mình.
+- **Quy tắc:** từ đã che thì giữ che ở cả phụ đề và ảnh bìa (không để chữ gốc lộ ở nơi khác). Che tiếng bằng hiệu ứng KHÔNG BAO GIỜ dùng cho tám cờ an toàn: những cờ đó vẫn xử lý như cũ (cắt chữ bằng `scenes[].bo`, hay che hình bằng khối đặc). Chủ kênh quyết từng hit, agent không quyết thay.
 
 ## Quy tắc chung của mọi vai
 

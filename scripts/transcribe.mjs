@@ -35,7 +35,7 @@ export function isHallucination(text) {
 const isSpecial = (t) => /^\s*\[_[^\]]*\]\s*$/.test(t);
 
 /** Gộp token con thành từ: token bắt đầu bằng khoảng trắng mở từ mới; p của từ = min p các token. */
-/** t_dtw của whisper.cpp trễ so với lúc bắt đầu phát âm (đo trên 03_LaChateau: 0,2-0,5 s). */
+/** t_dtw của whisper.cpp trễ so với lúc bắt đầu phát âm (đo trên một clip thử: 0,2-0,5 s). */
 export const DTW_LEAD = 0.2;
 
 export function mergeTokens(tokens, { dtw = false, lead = DTW_LEAD } = {}) {
