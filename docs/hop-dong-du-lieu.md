@@ -328,7 +328,7 @@ Một số từ trong lời nói dễ làm clip bị nền tảng hạn chế. D
 - Không tự thêm chi tiết đời chủ kênh. Chỉ dùng hồ sơ nhân vật và lời đã nói trong clip.
 - Mọi việc làm xong ghi một dòng vào tab `Nhật ký`.
 - Khi dừng chờ chủ kênh: Điều phối đổi `Trạng thái` sang `Chờ anh` (hoặc `Lỗi`), ghi `Trạng thái trước`, `Cờ`, `Lý do`, `Chờ vì`, `Câu hỏi`, rồi báo bằng `node scripts/notify.mjs --text "…" --link "<link Sheet hoặc bản nháp>"`. Kết quả `{"sent":false,…}` chỉ ghi vào `Nhật ký`, không làm hỏng lần chạy. Mỗi `needs_owner` mới đều được báo, kể cả câu hỏi không có mã.
-- **Bản repo của lượt.** Điều phối ghi `git rev-parse HEAD` của repo vào `Nhật ký` đầu mỗi lượt và truyền cho mọi vai; repo đổi giữa lượt thì lượt đó vẫn chạy bản cũ, thay đổi áp từ lượt sau. Vai thấy HEAD khác bản được giao thì ghi `log`.
+- **Bản repo của lượt.** Điều phối không bắt đầu lượt khi `git status` của repo còn thay đổi chưa commit; ghi `git rev-parse HEAD` vào `Nhật ký` đầu lượt và truyền cho mọi vai. Vai thấy HEAD khác bản được giao (repo đổi giữa lượt) thì dừng trước khi làm gì, trả `ok: false` với lý do "repo đổi giữa lượt"; Điều phối không đổi trạng thái, giao lại ở lượt sau.
 - **Kiểm duyệt luôn là agent mới**, không bao giờ là agent vừa dựng clip đó.
 - Một lượt Điều phối giữ khoá `dieu-phoi`; chạy Đăng bài bằng tay giữ khoá `dang-bai` (`scripts/lock.mjs`).
 
