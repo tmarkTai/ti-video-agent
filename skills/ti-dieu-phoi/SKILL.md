@@ -143,7 +143,7 @@ node "REPO/scripts/clean-voice.mjs" "<thư mục inbox>"
 node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox" --status
 ```
 
-(có `meta.json`, chưa có `canh.json.assigned`), và thư mục đã có `transcript.json`. Chỉ trường này quyết định; không suy từ `clip.json`. Bỏ ra các thư mục có dòng hỏi còn mở hoặc đã đóng bằng `Bỏ` (`references/tra-loi.md` mục 5). Có ít nhất một thì giao **một** agent `ti-phan-canh` việc `collect_footage` cho cả lượt, kèm danh sách thư mục đó, mọi dòng `Đã duyệt`, `Chờ duyệt kế hoạch` và `Có clip thô` còn dòng nguyên liệu mở (mọi tháng), và các dòng `Nguyên liệu` đang mở của chúng (tên cột: giá trị). Phần tử trả về có `outputs.luong_2` → giao `ti-bien-kich` việc `luong_2` kèm phần tử đó trong cùng lần chạy. Phần tử có `outputs.hoi` → dòng hỏi (`references/tra-loi.md` mục 5).
+(`isNew: true`: có `meta.json`, chưa có mã nào trong `canh.json.assigned`), và thư mục đã có `transcript.json`. Chỉ trường này quyết định; không suy từ `clip.json`. Bỏ ra các thư mục có dòng hỏi còn mở hoặc đã đóng bằng `Bỏ` (`references/tra-loi.md` mục 5). Có ít nhất một thì giao **một** agent `ti-phan-canh` việc `collect_footage` cho cả lượt, kèm danh sách thư mục đó, mọi dòng `Đã duyệt`, `Chờ duyệt kế hoạch` và `Có clip thô` còn dòng nguyên liệu mở (mọi tháng), và các dòng `Nguyên liệu` đang mở của chúng (tên cột: giá trị). Phần tử trả về có `outputs.luong_2` → giao `ti-bien-kich` việc `luong_2` kèm phần tử đó trong cùng lần chạy. Phần tử có `outputs.hoi` → dòng hỏi (`references/tra-loi.md` mục 5).
 
 ### 4. Giao việc
 

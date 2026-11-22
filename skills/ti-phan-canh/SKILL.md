@@ -164,11 +164,12 @@ node --input-type=module -e 'const fs=await import("node:fs");const [f,inbox,cod
 - `script`: `doc_kich_ban` và lời đã thu khớp `Kịch bản` → các dòng của `Kịch bản`. Mọi trường hợp khác (`co_san`, `noi_tu_nhien`, hay lời thu lệch kịch bản) → `[]`; Điều phối sẽ giao Biên kịch `viet_kich_ban`.
 - `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó.
 - Đã có `clip.json` → không ghi đè trường đã có (ví dụ `hinh` Biên kịch ghi sau `bo_nguyen_lieu`); điền trường còn thiếu, thêm cảnh mới vào `scenes` (hoặc thay cảnh của file làm lại, trên), nói rõ trong `log`.
-- Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (ghi `canh.json.assigned` = `{code, at}` nguyên tử, giữ các trường khác):
+- Trước khi ghi `scenes`, kiểm sổ đoạn đã dùng (`<workDir>/_doan-da-dung.json`): ghi `clip.json` xong thì chạy `node "REPO/scripts/doan-da-dung.mjs" --kiem "<workDir>/<mã>/clip.json"; echo "mã $?"`. Mã 3 = có cảnh chồng lên đoạn đã dùng cho mã khác (JSON in `chong`): bỏ hay đổi đoạn đó, trừ khi ghi chú của chủ kênh cho dùng lại; ghi `log`. Biên kịch ghi sổ khi chốt `scenes`.
+- Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (thêm `<mã>` vào mảng `canh.json.assigned` nguyên tử, giữ các trường khác và các mã đã có):
   ```bash
   node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --code <mã>; echo "mã $?"
   ```
-  Mã 3 = thư mục đã gán cho mã khác: không ép (`--reassign` chỉ khi chủ kênh bảo), bỏ thư mục đó khỏi `scenes`, ghi `log` và `needs_owner`. Không bao giờ xoá hay đổi `assigned` đã có.
+  Một thư mục thô dùng được cho nhiều clip: thư mục đã gán cho mã khác thì lệnh thêm mã này vào mảng, thoát 0 (`assigned` in ra là mảng `[{code, at}]`). Đoạn nào đã dùng cho clip nào thì sổ đoạn đã dùng quyết, không phải `assigned`. Mã 3 = `assigned` hỏng hoặc `--reassign` sai mã: không ép, bỏ thư mục đó khỏi `scenes`, ghi `log` và `needs_owner`. `--reassign <mã cũ>` (thay đúng mã đó) chỉ khi chủ kênh bảo. Không bao giờ xoá mã đã có trong `assigned`.
 - Dòng ở `Đã duyệt` có ít nhất một file đã gán → `next` = `Có clip thô`, kể cả khi còn dòng nguyên liệu mở (Điều phối không cho dựng tới khi đủ; tab `Nguyên liệu` là chỗ ghi thiếu gì, không cần `needs_owner` cho việc đó). Thứ đã quay mà dòng kế hoạch cần nhưng chưa có dòng nguyên liệu → thêm dòng `Đã có`/`Nên làm lại` với `stt` mới, `loai`, `can_gi`, `yeu_cau` ngắn. Dòng ở `Chờ duyệt kế hoạch` → `next` = trạng thái hiện tại, `log` "đã gán sẵn clip thô" (Điều phối chuyển sau khi dòng được duyệt).
 
 **Không khớp dòng nào (luồng 2):** không ghi `clip.json`, không ghi `assigned` (Biên kịch ghi khi cấp mã). Trả một phần tử `code: null`, `next: null`, `outputs.luong_2` = `{"story": "<tên thư mục câu chuyện>", "inbox": ["<thư mục>", …]}` để Điều phối giao Biên kịch.
@@ -193,7 +194,7 @@ Một mảng JSON, mỗi mã (hoặc câu chuyện luồng 2, câu hỏi, thư m
 |---|---|
 | "Đọc lời là hiểu clip rồi, khỏi xem hình" | Rủi ro nằm trong hình. Không xem hình thì `canh.json` sai |
 | "Ảnh 3 giây một tấm là đủ" | Mép rủi ro hở hơn một giây. `risk-frames` 2 khung/giây, tờ `mep` 10 khung/giây, nới 0,5 s |
-| "Ghi `assigned` thẳng vào canh.json cho nhanh" | Chỉ `assign-footage.mjs --code`: ghi nguyên tử, từ chối gán đè |
+| "Ghi `assigned` thẳng vào canh.json cho nhanh" | Chỉ `assign-footage.mjs --code`: ghi nguyên tử, thêm mã vào mảng, không xoá mã cũ |
 | "`segments` rỗng, ghi là clip không lời" | Đo âm lượng, nhìn hình. Có tiếng mà rỗng là chép lời hỏng |
 | "Mặt này chắc không phải chủ kênh" | Không có ảnh để so thì mặt người lớn kiểu tự quay là cờ 3 |
 | "Biển số nhỏ, chắc không đọc được" | Ở 1080p thường đọc được. Ghi rủi ro, để Dựng che |

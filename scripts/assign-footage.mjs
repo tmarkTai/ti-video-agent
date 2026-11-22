@@ -4,12 +4,14 @@
  *   node scripts/assign-footage.mjs <thư mục inbox> --code <YYMM-NN> [--reassign <mã cũ>]
  *   node scripts/assign-footage.mjs <thư mục inbox | thư mục _inbox> --status
  *
- * --code: ghi assigned {code, at} nguyên tử, giữ nguyên các trường khác của canh.json. Không bao giờ xoá/đổi gán sẵn có:
- *   cùng mã → không đổi gì; mã khác → thoát 3 (kèm assigned hiện tại) trừ khi --reassign đúng bằng mã cũ.
+ * --code: ghi thêm mã vào assigned (mảng [{code, at}]) nguyên tử, giữ nguyên các trường khác của canh.json. Một thư mục
+ *   thô dùng được cho nhiều clip: mã đã có → không đổi gì; mã mới → thêm vào cuối mảng. Không bao giờ xoá gán sẵn có;
+ *   --reassign <mã cũ> thay đúng mã đó (mã cũ không có trong mảng → thoát 3). Dạng cũ (chuỗi mã, {code, at}) vẫn đọc
+ *   được và được đổi sang mảng khi ghi lần sau. assigned hỏng (không đọc được) → thoát 3 trừ khi có --reassign.
  *   Cần canh.json đã có (Phân cảnh ghi trước); không tạo canh.json mới.
- * --status: in {dir, name, hasMeta, hasCanh, assigned, isNew}; nếu đường dẫn là cả thư mục _inbox (không có meta.json)
- *   thì in {dirs:[…]} cho mọi thư mục con có meta.json. isNew = có meta.json và chưa có assigned.
- * Thoát 0 xong; 3 bị từ chối vì đã gán; 1 sai cách dùng hoặc lỗi.
+ * --status: in {dir, name, hasMeta, hasCanh, assigned, codes, isNew}; nếu đường dẫn là cả thư mục _inbox (không có meta.json)
+ *   thì in {dirs:[…]} cho mọi thư mục con có meta.json. isNew = có meta.json và chưa gán mã nào.
+ * Thoát 0 xong; 3 bị từ chối (assigned hỏng, hoặc --reassign sai mã); 1 sai cách dùng hoặc lỗi.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

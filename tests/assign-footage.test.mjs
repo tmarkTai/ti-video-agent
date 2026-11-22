@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assignFootage, footageStatus, listInbox } from "../scripts/lib/assign-footage.mjs";
+import { assignFootage, footageStatus, listInbox, assignedCodes } from "../scripts/lib/assign-footage.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "assign-footage.mjs");
 const roots = [];
@@ -22,11 +22,11 @@ function inbox(name = "01_IMG_0001", { canh = { summary: "s", usable: [] }, meta
 }
 const canh = (d) => JSON.parse(readFileSync(join(d, "canh.json"), "utf8"));
 
-test("gán lần đầu: ghi assigned {code, at}, giữ nguyên các trường khác, không để lại .part", () => {
+test("A1 gán lần đầu: ghi assigned = [{code, at}] (mảng), giữ nguyên các trường khác, không để lại .part", () => {
   const { d } = inbox();
   const r = assignFootage(d, { code: "2612-01", now: NOW });
   assert.equal(r.changed, true);
-  assert.deepEqual(canh(d).assigned, { code: "2612-01", at: "2026-11-25T10:00:00.000Z" });
+  assert.deepEqual(canh(d).assigned, [{ code: "2612-01", at: "2026-11-25T10:00:00.000Z" }]);
   assert.equal(canh(d).summary, "s");
   assert.ok(!existsSync(join(d, "canh.json.part")));
 });
@@ -36,19 +36,41 @@ test("gán lại cùng mã: không đổi gì (giữ `at` cũ)", () => {
   assignFootage(d, { code: "2612-01", now: NOW });
   const r = assignFootage(d, { code: "2612-01", now: () => NOW() + 99999 });
   assert.equal(r.changed, false);
-  assert.equal(canh(d).assigned.at, "2026-11-25T10:00:00.000Z");
+  assert.equal(canh(d).assigned[0].at, "2026-11-25T10:00:00.000Z");
 });
 
-test("mã khác không có --reassign: từ chối; --reassign đúng mã cũ thì đổi; --reassign sai mã cũ thì từ chối", () => {
+test("A1/B9 mã thứ hai: thêm vào mảng, không từ chối (một file dài nuôi nhiều clip); --reassign đúng mã cũ thì thay mã đó; sai mã cũ thì từ chối", () => {
   const { d } = inbox();
   assignFootage(d, { code: "2612-01", now: NOW });
-  assert.throws(() => assignFootage(d, { code: "2612-02" }), (e) => e.exitCode === 3 && /2612-01/.test(e.message));
-  assert.equal(canh(d).assigned.code, "2612-01");
+  const r2 = assignFootage(d, { code: "2612-03", now: () => NOW() + 1000 });
+  assert.equal(r2.changed, true);
+  assert.deepEqual(canh(d).assigned.map((x) => x.code), ["2612-01", "2612-03"]);
+  assert.equal(canh(d).assigned[0].at, "2026-11-25T10:00:00.000Z", "mã cũ giữ nguyên `at`");
+  assert.equal(assignFootage(d, { code: "2612-03" }).changed, false, "mã đã có: không thêm lần hai");
   assert.throws(() => assignFootage(d, { code: "2612-02", reassign: "9999-99" }), (e) => e.exitCode === 3);
   const r = assignFootage(d, { code: "2612-02", reassign: "2612-01", now: NOW });
   assert.equal(r.changed, true);
-  assert.equal(r.previous.code, "2612-01");
-  assert.equal(canh(d).assigned.code, "2612-02");
+  assert.deepEqual(r.previous.map((x) => x.code), ["2612-01", "2612-03"]);
+  assert.deepEqual(canh(d).assigned.map((x) => x.code), ["2612-02", "2612-03"]);
+});
+
+test("A1 dạng cũ vẫn đọc được: {code, at} và chuỗi mã; ghi thêm thì đổi sang mảng, giữ mã cũ và `at` cũ", () => {
+  const a = inbox("01_a", { canh: { summary: "s", assigned: { code: "2612-01", at: "2026-11-22T10:10:37.072Z" } } });
+  assert.deepEqual(assignedCodes(canh(a.d).assigned), ["2612-01"]);
+  assert.equal(footageStatus(a.d).isNew, false);
+  assert.deepEqual(footageStatus(a.d).codes, ["2612-01"]);
+  assert.equal(assignFootage(a.d, { code: "2612-01" }).changed, false, "cùng mã: không ghi lại, giữ nguyên dạng cũ");
+  assert.deepEqual(canh(a.d).assigned, { code: "2612-01", at: "2026-11-22T10:10:37.072Z" });
+  assignFootage(a.d, { code: "2612-04", now: NOW });
+  assert.deepEqual(canh(a.d).assigned, [{ code: "2612-01", at: "2026-11-22T10:10:37.072Z" }, { code: "2612-04", at: "2026-11-25T10:00:00.000Z" }]);
+  const b = inbox("01_b", { canh: { summary: "s", assigned: "2612-01" } });
+  assert.deepEqual(assignedCodes(canh(b.d).assigned), ["2612-01"]);
+  assert.equal(footageStatus(b.d).isNew, false);
+  assignFootage(b.d, { code: "2612-05", now: NOW });
+  assert.deepEqual(canh(b.d).assigned, [{ code: "2612-01", at: null }, { code: "2612-05", at: "2026-11-25T10:00:00.000Z" }]);
+  assert.deepEqual(assignedCodes(["2612-01", { code: "2612-02", at: "x" }]), ["2612-01", "2612-02"]);
+  assert.deepEqual(assignedCodes(null), []);
+  assert.deepEqual(assignedCodes([]), []);
 });
 
 test("thiếu canh.json hoặc mã sai dạng -> lỗi, không tạo file", () => {
@@ -61,11 +83,11 @@ test("thiếu canh.json hoặc mã sai dạng -> lỗi, không tạo file", () =
 
 test("footageStatus: mới = có meta.json và chưa có assigned; đã gán; chưa phân cảnh (không canh.json)", () => {
   const a = inbox();
-  assert.deepEqual(footageStatus(a.d), { dir: a.d, name: "01_IMG_0001", hasMeta: true, hasCanh: true, assigned: null, isNew: true });
+  assert.deepEqual(footageStatus(a.d), { dir: a.d, name: "01_IMG_0001", hasMeta: true, hasCanh: true, assigned: null, codes: [], isNew: true });
   assignFootage(a.d, { code: "2612-01", now: NOW });
   const s = footageStatus(a.d);
   assert.equal(s.isNew, false);
-  assert.equal(s.assigned.code, "2612-01");
+  assert.deepEqual(s.codes, ["2612-01"]);
   const b = inbox("02_x", { canh: null });
   assert.equal(footageStatus(b.d).isNew, true);
   assert.equal(footageStatus(b.d).hasCanh, false);
@@ -86,14 +108,15 @@ test("CLI: --code, --status, --reassign, mã thoát 0/3/1", () => {
   const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
   const a = run(d, "--code", "2612-01");
   assert.equal(a.status, 0, a.stderr);
-  assert.equal(JSON.parse(a.stdout).assigned.code, "2612-01");
+  assert.deepEqual(JSON.parse(a.stdout).assigned.map((x) => x.code), ["2612-01"]);
   const st = run(d, "--status");
   assert.equal(st.status, 0);
   assert.equal(JSON.parse(st.stdout).isNew, false);
   const b = run(d, "--code", "2612-02");
-  assert.equal(b.status, 3);
-  assert.equal(JSON.parse(b.stdout).ok, false);
-  assert.equal(run(d, "--code", "2612-02", "--reassign", "2612-01").status, 0);
+  assert.equal(b.status, 0, "mã thứ hai được thêm");
+  assert.deepEqual(JSON.parse(b.stdout).assigned.map((x) => x.code), ["2612-01", "2612-02"]);
+  assert.equal(run(d, "--code", "2612-03", "--reassign", "9999-99").status, 3);
+  assert.equal(run(d, "--code", "2612-03", "--reassign", "2612-01").status, 0);
   const all = run(root, "--status");
   assert.equal(all.status, 0);
   assert.equal(JSON.parse(all.stdout).dirs.length, 1);
@@ -102,8 +125,8 @@ test("CLI: --code, --status, --reassign, mã thoát 0/3/1", () => {
 });
 
 // ---------- review vòng 3 ----------
-test("assigned có nhưng sai dạng ({}, chuỗi, thiếu code): không bị ghi đè lặng lẽ khi không có --reassign", () => {
-  for (const bad of [{}, "2612-01", { code: 5 }, { at: "x" }, null]) {
+test("assigned có nhưng sai dạng ({}, chuỗi không phải mã, thiếu code, mảng có phần tử hỏng): không bị ghi đè lặng lẽ khi không có --reassign", () => {
+  for (const bad of [{}, "abc", { code: 5 }, { at: "x" }, [{ code: "2612-01" }, { x: 1 }], null]) {
     const { d } = inbox("01_x", { canh: { summary: "s", assigned: bad } });
     if (bad === null) { assignFootage(d, { code: "2612-01", now: NOW }); continue; } // null = chưa gán
     assert.throws(() => assignFootage(d, { code: "2612-02" }), (e) => e.exitCode === 3 && /sai dạng/.test(e.message), JSON.stringify(bad));

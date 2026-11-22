@@ -220,7 +220,7 @@ Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dù
 3. Chủ kênh đọc dòng đó và ghi `Duyệt` ở cột `Duyệt` của tab `Kế hoạch tháng`. Đây là duyệt riêng từng dòng: Luật cứng 3 của Điều phối cho dòng luồng 2 đã duyệt riêng đi tiếp dù tháng chưa khoá.
 4. Chạy lại `hang-ngay` tới khi có `Bản nháp`, `File cuối`. Đây là mẫu `clip_dau` (và mẫu bìa, cách cắt lời của nó): dòng dừng ở `Chờ anh`, `Chờ vì` = `kiem_duyet` dù không có cờ. Đưa chủ kênh `xem-nhanh.mp4` và `cover.jpg` trong thư mục `Xuất ra` của mã; chủ kênh nghe kỹ cách cắt lời và mức nhạc, rồi trả lời ở `Anh quyết` theo `Câu hỏi`.
 
-**Kiểm:** thư mục inbox có `transcript.json` và `canh.json` có `assigned`; tab `Nhật ký` có dòng của từng vai; `node "REPO/scripts/verify-output.mjs" "<File cuối>"` ra mã 0; `cover.jpg` có trong thư mục `Xuất ra` của mã, mở bằng Read thấy đúng bìa 1080×1920 (`ffprobe -v error -show_entries stream=width,height -of csv=p=0 "<cover.jpg>"` in `1080,1920`): đây là phép thử công cụ bìa chạy được với dự án nằm ngoài repo; chủ kênh mở được bản xem nhanh và dự án trong Studio.
+**Kiểm:** thư mục inbox có `transcript.json` và `canh.json.assigned` có mã của clip thử; tab `Nhật ký` có dòng của từng vai; `node "REPO/scripts/verify-output.mjs" "<File cuối>"` ra mã 0; `cover.jpg` có trong thư mục `Xuất ra` của mã, mở bằng Read thấy đúng bìa 1080×1920 (`ffprobe -v error -show_entries stream=width,height -of csv=p=0 "<cover.jpg>"` in `1080,1920`): đây là phép thử công cụ bìa chạy được với dự án nằm ngoài repo; chủ kênh mở được bản xem nhanh và dự án trong Studio.
 
 ## Bước 12: Kế hoạch tháng đầu và lịch tự chạy
 

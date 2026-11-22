@@ -194,6 +194,20 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 **`bo_nguyen_lieu`:** chủ kênh bỏ dòng `<mã>#<STT>`. Đề xuất sửa kế hoạch của mã đó cho khỏi cần thứ này; **không đổi trạng thái của clip**. Thiếu `Quay` → đổi đoạn đó sang người que: ghi vào `clip.json.hinh` (chưa có `clip.json` thì tạo `<workDir>/<mã>/clip.json` = `{"code": "<mã>", "hinh": […]}`; Phân cảnh điền các trường còn lại khi ghép). Thiếu `Thu âm` → bỏ hoặc thay ý đó trong `Kịch bản` bằng lời đã có, ghi lại dòng `Kế hoạch tháng` (và `clip.json.script` nếu có). Cập nhật `duong-day.md`. Trả `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = "Bỏ <Cần gì> của <mã>: em đổi <cái gì> thành <cái gì>. Duyệt = dùng kế hoạch mới, Sửa = sửa theo ghi chú, Bỏ = bỏ cả clip", `log` = `<mã>#<STT> đề xuất sửa kế hoạch`. Không bỏ được mà clip vẫn đứng → vẫn `Chờ anh` `ke_hoach`, `needs_owner` đề xuất bỏ cả clip.
 
+## Sổ đoạn đã dùng
+
+`<workDir>/_doan-da-dung.json` = `[{inbox, start, end, code}]` (ngoài Drive): đoạn nào của clip thô đã vào clip nào. Một thư mục thô dùng được cho nhiều clip, nhưng **một đoạn không dùng cho hai mã**, trừ khi ghi chú của chủ kênh cho phép. Mỗi khi em ghi hay sửa `scenes` (Việc 2, Việc 3, Việc 4 bước 3), ghi sổ:
+```bash
+node "REPO/scripts/doan-da-dung.mjs" --ghi "<workDir>/<mã>/clip.json"; echo "mã $?"
+```
+Lệnh thay mọi mục của `<mã>` bằng các cảnh hiện có (`<mã>-fb` là cùng mã). Mã 3 = có cảnh chồng lên đoạn của mã khác (JSON in `chong`: đoạn của em và đoạn `voi` của mã kia), không ghi gì: bỏ hay đổi đoạn đó trong `scenes` rồi chạy lại. Chỉ khi ghi chú của chủ kênh cho dùng lại đoạn đó mới thêm `--cho-phep "<chép nguyên câu ghi chú>"` (mục chồng ghi kèm lý do, nói trong `log`). Muốn xem trước mà không ghi: `--kiem` thay `--ghi`. Mã 1 = lỗi: báo đúng lỗi in ra, không ghi `scenes` mới.
+
+Sổ chưa có (máy mới, hay lần đầu sau khi có luật này): nạp sẵn từ `clip.json` của mọi dự án trong `workDir` (bỏ thư mục `_…`, gộp `<mã>-fb` vào mã gốc, giữ mục đã có), một lần trước khi ghi:
+```bash
+node "REPO/scripts/doan-da-dung.mjs" --nap; echo "mã $?"
+```
+`chong` khác rỗng khi nạp = các dự án cũ đã dùng chung đoạn: không sửa gì, ghi `log` để chủ kênh biết.
+
 ## Việc 2: Kịch bản từ cảnh đã quay (`viet_kich_ban`)
 
 **Đầu vào:** `<workDir>/<mã>/clip.json` (cảnh do Phân cảnh chọn), `transcript.json` và `canh.json` của từng thư mục inbox trong `scenes`, dòng kế hoạch của mã, ghi chú `Sửa` của chủ kênh nếu có.
@@ -201,7 +215,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 1. Đọc `segments` trong các đoạn `use` = `audio` hoặc `both`. Đây là toàn bộ chất liệu lời. `script` đã có (Phân cảnh chép từ `doc_kich_ban`) và không có ghi chú `Sửa` về lời: giữ nguyên `script`, `scenes`; chỉ điền trường còn thiếu (`loai` theo `Chủ đề`, `bia`, `thuong_mai`, `hinh`), soát caption và hashtag theo luật, rồi tới bước 7. Điều phối giao lại vì Dựng xin sửa `bia` hay `hinh`: chỉ sửa trường đó theo lý do trong `log` của Dựng. Giao lại vì `nhay_cam` (hit chưa quyết): chỉ quét từ nhạy cảm và hỏi (bước 7). Giao lại vì mục `thu_lai` có dòng `Nguyên liệu` `<mã>#<thu_lai_stt>` đã đóng có `File` mà chưa có `thay_bang`: thêm cảnh lời mới vào `scenes` và ghi `thay_bang` (Việc 4, bước 3), rồi tới bước 7. Dòng đó đóng mà `File` trống (chủ kênh `Bỏ` hay `Dùng luôn`): làm Việc 4 bước 3b, không thêm cảnh, không hỏi lại.
 2. **Chỉ dùng lời chủ kênh đã nói.** Được: bỏ câu, bỏ từ đệm ("ờ", "thì là"), đổi thứ tự câu, sửa lỗi máy chép khi ngữ cảnh rõ. Không được: viết câu mới, thêm từ làm đổi nghĩa, ghép nửa câu này với nửa câu kia thành ý mới.
-3. Mỗi câu giữ lại phải trỏ được về một đoạn `{inbox, start, end}`. Ghi các đoạn đó vào `scenes` theo đúng thứ tự kể, `note` = vài chữ đầu câu.
+3. Mỗi câu giữ lại phải trỏ được về một đoạn `{inbox, start, end}`. Ghi các đoạn đó vào `scenes` theo đúng thứ tự kể, `note` = vài chữ đầu câu. Không chọn đoạn đã dùng cho mã khác: ghi xong `scenes` thì ghi sổ đoạn đã dùng (mục "Sổ đoạn đã dùng" dưới). Giữ nguyên `scenes` (bước 1) cũng ghi sổ một lần.
 4. Chữ nằm trong `lowConfidence`, hoặc chỗ em sửa lỗi chép mà làm đổi nghĩa: viết `[?]` ngay sau chữ đó trong `script` và đưa vào "Cần chủ kênh xác nhận" (ghi máy nghe thành gì). Chữ `[?]` ở chỗ ảnh hưởng nghĩa (số, tên, "không", động từ chính) → cờ 7.
 5. Câu nào dính quét từ cấm, hoặc nghe như hứa thu nhập/kết quả dù không dính máy ("làm vài năm là trả hết nợ") → bỏ câu, ghi lý do bỏ vào `log`.
 6. Tổng thời lượng các đoạn giữ theo `loai` (luật độ dài). Ngắn hơn mục tiêu: vẫn ghi `script` với lời đang có, và trả một dòng nguyên liệu `Thu âm`, `Thiếu`, có câu gợi (2–3 câu về điều gì) trong `outputs.nguyen_lieu`; không tự viết thêm. Dài hơn: bỏ câu lặp, câu phụ; không cắt mất xung đột hay con số. Câu đầu theo luật câu mở (đổi thứ tự được, không viết mới). Nhãn ngày theo `kenh.json.moc_ngay` → `clip.json.tap`.
@@ -221,7 +235,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
    ```bash
    node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<thư mục>" --code <mã mới>; echo "mã $?"
    ```
-   Mã 3 = đã gán cho mã khác: không ép, ghi `log` và `needs_owner`. Xét chuẩn nguyên liệu cho từng thư mục dùng, trả `outputs.nguyen_lieu` (`Đã có` / `Nên làm lại`, và `Thiếu` cho thứ còn cần).
+   Thư mục đã gán cho mã khác: lệnh thêm mã mới vào mảng `assigned`, thoát 0 (một thư mục thô dùng được cho nhiều clip). Mã 3 = `assigned` hỏng: không ép, ghi `log` và `needs_owner`. Rồi ghi sổ đoạn đã dùng cho `<mã mới>` (mục "Sổ đoạn đã dùng"); đoạn chồng lên mã khác thì bỏ khỏi `scenes` trước khi ghi. Xét chuẩn nguyên liệu cho từng thư mục dùng, trả `outputs.nguyen_lieu` (`Đã có` / `Nên làm lại`, và `Thiếu` cho thứ còn cần).
 6. Trả JSON: `next` = `Chờ anh`, `flags` có 6 (thêm 5, 7 nếu có), `needs_owner` = "Luồng 2: <câu chuyện>. Đề xuất thay <mã cũ> | thêm ngày <date>. Duyệt dòng <mã mới> ở cột `Duyệt` của tab Kế hoạch tháng (hoặc ô `Anh quyết`). Cần chủ kênh xác nhận: …". Dòng cũ định thay: chủ kênh tự đánh `Bỏ` ở cột `Duyệt` nếu đồng ý.
 
 ## Việc 4: Ghi quyết từ nhạy cảm (`ghi_nhay_cam`)

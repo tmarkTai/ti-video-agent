@@ -15,10 +15,33 @@ function readCanh(dir) {
 }
 
 /**
- * Ghi `canh.json.assigned = {code, at}` nguyên tử (.part + fsync + đổi tên, trong khoá <canh.json>.lock), giữ nguyên mọi trường khác.
- * Không bao giờ xoá/đổi gán sẵn có: cùng mã → không đổi gì; mã khác → ném lỗi (exitCode 3) trừ khi `reassign` đúng bằng mã cũ;
- * `assigned` có nhưng sai dạng (không có code hợp lệ) cũng bị từ chối, chỉ `reassign` (giá trị bất kỳ) mới ghi đè.
- * Trả {changed, assigned, previous?}.
+ * Một phần tử gán: chuỗi mã (dạng cũ) hoặc {code, at}. Trả {code, at} khi đúng dạng, không thì null.
+ */
+function entryOf(x) {
+  if (typeof x === "string") return CODE_RE.test(x) ? { code: x, at: null } : null;
+  if (x && typeof x === "object" && !Array.isArray(x) && typeof x.code === "string" && CODE_RE.test(x.code)) return { code: x.code, at: x.at ?? null };
+  return null;
+}
+
+/** `canh.json.assigned` về dạng [{code, at}] (A1): null/thiếu → [], dạng cũ {code, at} hay chuỗi mã → một phần tử. Sai dạng → null. */
+export function assignedEntries(v) {
+  if (v === undefined || v === null) return [];
+  const list = Array.isArray(v) ? v : [v];
+  const out = list.map(entryOf);
+  return out.every(Boolean) ? out : null;
+}
+
+/** Các mã đã gán của thư mục (đọc được cả dạng cũ); sai dạng → [] (bên gọi kiểm bằng assignedEntries). */
+export function assignedCodes(v) {
+  return (assignedEntries(v) ?? []).map((e) => e.code);
+}
+
+/**
+ * Thêm mã vào `canh.json.assigned` = [{code, at}] nguyên tử (.part + fsync + đổi tên, trong khoá <canh.json>.lock), giữ nguyên mọi
+ * trường khác (A1/B9: một file dài có thể nuôi nhiều clip). Dạng cũ ({code, at} hay chuỗi mã) vẫn đọc được; lần ghi đầu đổi sang mảng,
+ * giữ mã và `at` cũ. Mã đã có → không đổi gì. `reassign` = một mã đang có → thay đúng mã đó bằng `code` (mã sai → ném lỗi, exitCode 3).
+ * Không bao giờ xoá mã khác. `assigned` sai dạng bị từ chối (exitCode 3); chỉ `reassign` (giá trị bất kỳ) mới ghi đè.
+ * Trả {changed, assigned (mảng), previous?}.
  */
 export function assignFootage(dir, { code, reassign, now = Date.now } = {}) {
   if (typeof code !== "string" || !CODE_RE.test(code)) throw fail(`Mã clip không hợp lệ: ${JSON.stringify(code)} (dạng YYMM-NN, ví dụ 2612-01)`);
@@ -29,24 +52,27 @@ export function assignFootage(dir, { code, reassign, now = Date.now } = {}) {
   try {
     const canh = readCanh(dir); // đọc lại trong khoá
     const cur = canh.assigned ?? null;
-    const well = cur && typeof cur === "object" && typeof cur.code === "string" && CODE_RE.test(cur.code);
-    if (well && cur.code === code) return { changed: false, assigned: cur };
-    if (cur !== null) {
-      if (!well) {
-        if (reassign === undefined) throw fail(`canh.json của ${basename(dir)} có assigned sai dạng (${JSON.stringify(cur)}); không ghi đè. Sửa tay, hoặc dùng --reassign <giá trị bất kỳ> nếu chắc chắn.`, 3, { assigned: cur });
-      } else if (reassign !== cur.code) {
-        throw fail(`Thư mục ${basename(dir)} đã gán cho clip ${cur.code}; không đổi sang ${code}. Muốn đổi: --reassign ${cur.code} (đúng mã cũ).`, 3, { assigned: cur });
-      }
+    const entries = assignedEntries(cur);
+    const at = new Date(now()).toISOString();
+    let next;
+    if (entries === null) {
+      if (reassign === undefined) throw fail(`canh.json của ${basename(dir)} có assigned sai dạng (${JSON.stringify(cur)}); không ghi đè. Sửa tay, hoặc dùng --reassign <giá trị bất kỳ> nếu chắc chắn.`, 3, { assigned: cur });
+      next = [{ code, at }];
     } else if (reassign !== undefined) {
-      throw fail(`--reassign ${reassign} nhưng thư mục ${basename(dir)} chưa gán cho clip nào`, 3);
+      if (!entries.some((e) => e.code === reassign)) {
+        throw fail(entries.length ? `--reassign ${reassign} nhưng thư mục ${basename(dir)} không gán cho mã đó (đang gán: ${entries.map((e) => e.code).join(", ")})` : `--reassign ${reassign} nhưng thư mục ${basename(dir)} chưa gán cho clip nào`, 3, { assigned: cur });
+      }
+      next = entries.filter((e) => e.code !== code).map((e) => (e.code === reassign ? { code, at } : e));
+    } else {
+      if (entries.some((e) => e.code === code)) return { changed: false, assigned: entries };
+      next = [...entries, { code, at }];
     }
-    const assigned = { code, at: new Date(now()).toISOString() };
-    writeResultAtomic(f, { ...canh, assigned });
-    return cur !== null ? { changed: true, assigned, previous: cur } : { changed: true, assigned };
+    writeResultAtomic(f, { ...canh, assigned: next });
+    return cur !== null ? { changed: true, assigned: next, previous: entries ?? cur } : { changed: true, assigned: next };
   } finally { lock.release(); }
 }
 
-/** "Mới" = đã ingest (có meta.json) mà canh.json chưa có `assigned` (hợp đồng dữ liệu). */
+/** "Mới" = đã ingest (có meta.json) mà canh.json chưa gán mã nào (hợp đồng dữ liệu). `codes` = các mã đã gán (đọc cả dạng cũ). */
 export function footageStatus(dir) {
   const hasMeta = existsSync(join(dir, "meta.json"));
   const f = join(dir, "canh.json");
@@ -56,7 +82,11 @@ export function footageStatus(dir) {
   if (hasCanh) {
     try { assigned = JSON.parse(readFileSync(f, "utf8")).assigned ?? null; } catch { corrupt = true; }
   }
-  return { dir, name: basename(dir), hasMeta, hasCanh, assigned, isNew: hasMeta && !assigned && !corrupt, ...(corrupt ? { corrupt: true } : {}) };
+  const entries = assignedEntries(assigned);
+  const codes = (entries ?? []).map((e) => e.code);
+  // sai dạng nhưng có giá trị: không coi là mới (không để Phân cảnh gán đè)
+  const isNew = hasMeta && !corrupt && codes.length === 0 && (entries !== null || assigned === null);
+  return { dir, name: basename(dir), hasMeta, hasCanh, assigned, codes, isNew, ...(corrupt ? { corrupt: true } : {}) };
 }
 
 /** Trạng thái mọi thư mục con có meta.json của một thư mục _inbox, theo tên. */
