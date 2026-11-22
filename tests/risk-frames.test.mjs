@@ -133,3 +133,43 @@ test("CLI: in JSON, thoát 0; --out trong CloudStorage thoát 1; thiếu --out t
   assert.equal(bad.status, 1);
   assert.equal(spawnSync(process.execPath, [SCRIPT, vid()], { encoding: "utf8" }).status, 1);
 });
+
+// ---- Task 19 (A16, B15): gộp mép gần nhau, bỏ khung trùng, --grid cho tờ tổng ----
+test("A16: hai mép cách nhau < 1 s gộp thành một nhóm tờ (một cửa sổ từ mép đầu − 1 s tới mép cuối + 1 s), không khung trùng", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out, ranges: [{ start: 2, end: 2.6 }] });
+  const mep = r.sheets.filter((s) => s.kind === "mep");
+  assert.deepEqual([...new Set(mep.map((s) => s.boundary))], [2], "một nhóm, gắn mép đầu");
+  assert.ok(mep.every((s) => JSON.stringify(s.boundaries) === "[2,2.6]"));
+  const ts = mep.flatMap((s) => s.tiles.map((t) => t.t));
+  assert.equal(new Set(ts).size, ts.length, "không khung trùng");
+  assert.ok(Math.abs(ts[0] - 1) < 1e-9 && Math.abs(ts.at(-1) - 3.5) < 0.11, `${ts[0]}…${ts.at(-1)}`);
+  assert.ok(ts.length <= 27, `nhận ${ts.length} khung (hai cửa sổ riêng sẽ là 40)`);
+});
+
+test("A16: hai mép cách nhau 1–2 s vẫn hai nhóm, nhưng phần cửa sổ chồng nhau chỉ lấy một lần", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out, ranges: [{ start: 2, end: 3.5 }] });
+  const ts = r.sheets.filter((s) => s.kind === "mep").flatMap((s) => s.tiles.map((t) => Math.round(t.t * 10)));
+  assert.equal(new Set(ts).size, ts.length, "không khung trùng giữa hai nhóm");
+  assert.ok(ts.length <= 36, `nhận ${ts.length}`);
+});
+
+test("B15 --grid 4x3: tờ tổng 12 ô (4 cột × 3 hàng); tờ quanh mép vẫn 3×2; mặc định giữ 3×2", async () => {
+  const out = join(tmp(), "ra");
+  const r = await extractRiskFrames({ video: vid(), out, grid: "4x3", ranges: [3] });
+  const tong = r.sheets.filter((s) => s.kind === "tong");
+  assert.equal(tong.length, 1);
+  assert.equal(tong[0].tiles.length, 12);
+  const idx = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
+  const [w, h] = dims(join(out, tong[0].file));
+  assert.equal(w, 540 * 4);
+  assert.equal(h, idx.tile.height * 3);
+  assert.deepEqual([idx.tile.cols, idx.tile.rows], [4, 3]);
+  assert.deepEqual([idx.mepTile.cols, idx.mepTile.rows], [3, 2]);
+  assert.ok(r.sheets.filter((s) => s.kind === "mep").every((s) => s.tiles.length <= 6));
+  await assert.rejects(extractRiskFrames({ video: vid(), out: join(tmp(), "x"), grid: "5x5" }), /grid/);
+  const c = spawnSync(process.execPath, [SCRIPT, vid(), "--out", join(tmp(), "c"), "--grid", "4x3"], { encoding: "utf8" });
+  assert.equal(c.status, 0, c.stderr);
+  assert.equal(JSON.parse(c.stdout).sheets.length, 1);
+});
