@@ -65,6 +65,37 @@ console.error(T.length+" chuỗi, "+n+" chỗ dính, bannedTerms: "+(c.bannedTer
 
 Mỗi dòng in ra là một cờ 1. `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
 
+**Từ nhạy cảm với nền tảng (cờ 9).** Quét lời của chính file đang kiểm, phụ đề, và chữ của gói đăng bằng `sensitive-scan` (danh sách ở `config.sensitiveList`; hợp đồng mục "Từ nhạy cảm với nền tảng"), rồi đối chiếu với `clip.json.nhay_cam` (quyết của chủ kênh) theo `pattern` + `source`, không theo giờ (giờ của lời đã dời sau khi cắt):
+
+```bash
+node --input-type=module - "REPO" "<P>" "<thư mục của F>/caption.txt" <<'JS'
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const [REPO, P, CAP] = process.argv.slice(2);
+const scan = (...a) => { try { return JSON.parse(execFileSync("node", [`${REPO}/scripts/sensitive-scan.mjs`, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })).hits; }
+  catch (e) { console.log(`CỜ 8\tchưa có danh sách từ nhạy cảm hoặc quét hỏng: ${String(e.stderr || e.message).trim()}`); process.exit(2); } };
+const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), quyet = clip.nhay_cam ?? [];
+const hits = scan(`${P}/_kiemduyet`, ...(existsSync(`${P}/compositions/captions.html`) ? ["--captions", `${P}/compositions/captions.html`] : []));
+const rong = `${P}/_kiemduyet/khong-loi.json`; writeFileSync(rong, '{"segments":[]}');
+const chu = [["title", clip.title], ["caption", clip.caption], ["caption.txt", existsSync(CAP) ? readFileSync(CAP, "utf8") : ""], ["bia.title", clip.bia?.title], ...(clip.hashtags ?? []).map((t, i) => [`hashtags[${i}]`, t])];
+for (const [where, t] of chu) if (typeof t === "string" && t.trim()) hits.push(...scan(rong, "--text", t).map((h) => ({ ...h, where })));
+let n9 = 0, nKt = 0;
+for (const h of hits) {
+  const o = `${h.pattern}\t${h.source}${h.where ? " " + h.where : ""}${h.start == null ? "" : ` ${h.start}–${h.end}s`}\t${h.context}`;
+  if (h.tier === "C") { console.log(`log C\t${h.category}\t${o}`); continue; }
+  const cung = quyet.filter((q) => q.pattern === h.pattern), loi = h.source === "transcript" || h.source === "caption";
+  if (loi && cung.some((q) => q.quyet === "giu")) console.log(`giữ\t${o}`);
+  else if (cung.some((q) => q.quyet === "che" || q.quyet === "cat")) { nKt++; console.log(`KỸ THUẬT\tchưa che/cắt từ nhạy cảm\t${o}`); }
+  else { n9++; console.log(`CỜ 9\t${h.tier}\t${o}`); }
+}
+console.error(`${hits.length} hit; cờ 9: ${n9}; lỗi kỹ thuật: ${nKt}`); process.exit(n9 || nKt ? 1 : 0);
+JS
+```
+
+- `CỜ 9` → cờ 9 (`note` = cụm, nguồn, giây). Hit A/B chỉ được bỏ qua khi `clip.json.nhay_cam` có mục cùng `pattern` với `quyet` = `giu` **và** hit là lời (`source` `transcript` hoặc `caption`); `giu` không bao giờ áp cho tiêu đề, bìa, caption, hashtag.
+- `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): chủ kênh đã quyết `che`/`cat` mà chữ gốc vẫn nghe hay thấy.
+- `log C` → chỉ ghi `log`. `CỜ 8` (mã 2: thiếu `sensitiveList` hay còn PLACEHOLDER) → cờ 8 "chưa có danh sách từ nhạy cảm".
+
 ## Bước 4: Xem MỌI khung hình
 
 Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±1 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`):
@@ -82,7 +113,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
   ```
 - Khung 0 của `<X>` phải là ảnh bìa (Bước 5b).
 
-## Bước 5: Tám cờ, mỗi cờ một phép thử
+## Bước 5: Tám cờ (và cờ 9), mỗi cờ một phép thử
 
 | Cờ | Phép thử | Cờ khi |
 |---|---|---|
@@ -93,7 +124,8 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 | 5 | `clip.json` `voice` = `ai`, hoặc có đoạn giọng tổng hợp | Luôn luôn (`log` ghi "bật nhãn AI" cho Đăng bài) |
 | 6 | Luồng 2 (`flow` = 2) mà `Nhật ký` (trong lời giao việc) chưa có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` và ô `Duyệt` của mã chưa là `Duyệt`. Luồng 1: so lời đã chép với `Kịch bản` đã duyệt: `doc_kich_ban` khác nghĩa ở câu nào; `noi_tu_nhien` có ý không thuộc ý chính nào | Có ý mới hoặc khác nghĩa |
 | 7 | Chữ `lowConfidence` của lời đã chép ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
-| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true`; lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
+| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; chưa có danh sách từ nhạy cảm (`sensitiveList` thiếu hay còn PLACEHOLDER, Bước 3); nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true`; lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
+| 9 | Bước 3, phần từ nhạy cảm: hit tier A/B của lời, phụ đề, tiêu đề, caption, `caption.txt`, bìa, hashtag mà `clip.json.nhay_cam` không có quyết `giu` cùng `pattern` (lời và phụ đề) | Có dòng `CỜ 9`. Không bao giờ sửa bằng khối che hình; chủ kênh quyết |
 
 **Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường (hợp đồng). Không gắn cờ 8 chỉ vì "người quen có thể nhận ra khu này".
 
@@ -177,6 +209,7 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
 | "Xem tờ đầu với tờ cuối là đủ" | Phải xem mọi tờ. Thiếu một tờ = chưa kiểm = cờ 8 |
 | "Bìa là ảnh tĩnh, khỏi kiểm cờ" | Bìa ở trên lưới hồ sơ mãi. Cùng tám cờ, cùng luật |
 | "Mời vào nhóm thôi, đâu phải quảng cáo" | Mời tham gia công việc của chủ kênh là nội dung thương mại. Thiếu `thuong_mai` = cờ 8 |
+| "Từ nhạy cảm này nghe cũng bình thường" | Chủ kênh quyết từng hit, không phải em. Không có `giu` của chủ kênh = cờ 9 |
 | "Sửa giúp cái khối che cho nhanh" | Em chỉ báo. Sửa là việc của Dựng; tự sửa thì không còn ai kiểm |
 
 **Dấu hiệu dừng lại:** em đang tìm lý do để một cờ "không tính"; em chưa mở khung đầy đủ mà kết luận "không đọc được"; em định cho qua vì "chắc là ổn". Tất cả nghĩa là: ghi cờ (hoặc cờ 8) và để chủ kênh quyết. Ngược lại, mốc phố và toà nhà công cộng không phải cờ: đừng gắn cờ chỉ để "cho chắc".

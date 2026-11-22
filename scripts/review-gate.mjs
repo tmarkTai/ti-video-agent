@@ -5,7 +5,7 @@
  *   node scripts/review-gate.mjs <thư mục dự án> --file <mp4> [--accepted <json|@file>] [--platform tiktok|facebook]
  *
  * --accepted: bản ghi chủ kênh đã Duyệt (Điều phối đọc từ tab Nhật ký): {"sha256":"<review.json.sha256>","flags":[4,7]} (sha256 64 hex,
- *   flags là số nguyên 1–8; có thể thêm "finalSha256" thì phải đúng mã băm của file). --platform chỉ được ghi lại trong kết quả.
+ *   flags là số nguyên 1–9, gồm cờ 9 từ nhạy cảm; có thể thêm "finalSha256" thì phải đúng mã băm của file). --platform chỉ được ghi lại trong kết quả.
  * In một dòng JSON {ok, reason, message?, platform?}. Thoát 0 khi được đăng, 3 khi bị chặn (kể cả --accepted không đọc được),
  * 1 khi sai cách dùng/thiếu file.
  * reason: ok | khong_co_review | review_hong | khong_dat | chap_nhan_hong | chap_nhan_khong_khop | thieu_final | final_khong_dat |

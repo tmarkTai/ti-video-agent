@@ -24,8 +24,9 @@ Mỗi câu trả lời, theo thứ tự:
 | `ke_hoach` Duyệt (trước = `Chờ duyệt kế hoạch`) | Gỡ cờ 6 → `Đã duyệt`. Cùng lượt: có `clip.json` và thư mục đã gán → `Có clip thô`, rồi như mọi dòng `Có clip thô` |
 | `ke_hoach` Duyệt (trước = `Đã duyệt`/`Có clip thô`, sau `bo_nguyen_lieu`) | → `Trạng thái trước`; nối `Nhật ký` `nguyen_lieu` `<mã>#<STT> bỏ, kế hoạch đã sửa`; ghi `Nhận xét` của dòng nguyên liệu = "Đã bỏ: kế hoạch đã sửa" |
 | `ke_hoach` Sửa | Giữ `Chờ anh`; giao `ti-bien-kich` `sua_ke_hoach` (hoặc `bo_nguyen_lieu` lần nữa) kèm ghi chú; khối trả về → dừng lại với `Câu hỏi` mới |
+| `nhay_cam` Duyệt / Sửa | Giao `ti-bien-kich` `ghi_nhay_cam` kèm `Câu hỏi` lúc dừng, câu trả lời và `Ghi chú của anh`. Khối trả về `next` = `Trạng thái trước` → về đó (dòng `thu_lai` trong `outputs.nguyen_lieu` mở như mọi dòng; Luật cứng 10); `Chờ anh` (còn mục chưa quyết) → dừng lại với `Câu hỏi` mới |
 | `hoi` Duyệt, `can_dang_nhap` Duyệt, `loi` Duyệt | → `Trạng thái trước`, giao vai của trạng thái đó kèm ghi chú |
-| Bỏ trước bước đăng (`kiem_duyet`, `ke_hoach`, `hoi` với trước từ `Chờ duyệt kế hoạch` tới `Đang dựng`) | → `Ý tưởng`, `Lý do` = lý do chủ kênh ghi |
+| Bỏ trước bước đăng (`kiem_duyet`, `ke_hoach`, `nhay_cam`, `hoi` với trước từ `Chờ duyệt kế hoạch` tới `Đang dựng`) | → `Ý tưởng`, `Lý do` = lý do chủ kênh ghi |
 | Bỏ ở bước đăng (`hoi`, `can_dang_nhap` với trước từ `Sẵn sàng`): "dừng ở đây" | → `Lỗi`, `Lý do` = "chủ kênh dừng clip này", `Chờ vì` = `loi`. Không đăng thêm gì |
 | `dang_tiktok_khong_ro` Duyệt | Giao `ti-dang-bai` `ghi_lich` (chỉ ghi lịch, không tải) → `Đã hẹn giờ TikTok` |
 | `dang_tiktok_khong_ro` Sửa | → `Sẵn sàng`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true`. Một lần cho mỗi mã và nền tảng (đếm trong `Nhật ký`); lần thứ hai thì hỏi lại |

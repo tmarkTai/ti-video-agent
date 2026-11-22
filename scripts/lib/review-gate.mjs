@@ -9,8 +9,8 @@ const CLOCK_SLACK_MS = 1000;
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const FUTURE_SLACK_MS = 60000;
-const isFlag = (n) => Number.isInteger(n) && n >= 1 && n <= 8;
-/** Danh sách cờ (số 1–8 hoặc {flag}) -> mảng số sắp xếp bỏ trùng; null nếu có phần tử sai dạng. */
+const isFlag = (n) => Number.isInteger(n) && n >= 1 && n <= 9; // tám cờ an toàn + cờ 9 (từ nhạy cảm với nền tảng)
+/** Danh sách cờ (số 1–9 hoặc {flag}) -> mảng số sắp xếp bỏ trùng; null nếu có phần tử sai dạng. */
 const flagList = (flags) => {
   if (!Array.isArray(flags)) return null;
   const nums = flags.map((f) => (f !== null && typeof f === "object" ? f.flag : f));
@@ -26,7 +26,7 @@ const no = (reason, message, details) => ({ ok: false, reason, message, ...(deta
  *  3. review.final có: pass = true, file = file này, sha256 = mã băm của file; chế độ "nhanh": final.inputs = review.inputs =
  *     dấu dự án hiện tại; thời lượng thật của file lệch final.duration (và review.duration khi nhanh) ≤ 0,05 s;
  *  4. lần kiểm (final.checkedAt) không cũ hơn lần sửa file cuối.
- * Fail closed: review.json phải có `sha256` 64 hex, mọi cờ phải là số nguyên 1–8, `final.mode` là nhanh|day_du, `checkedAt` là
+ * Fail closed: review.json phải có `sha256` 64 hex, mọi cờ phải là số nguyên 1–9, `final.mode` là nhanh|day_du, `checkedAt` là
  * ngày hợp lệ không ở tương lai; `accepted` phải là object {sha256 (64 hex), flags (mảng cờ), finalSha256? (nếu có phải đúng mã
  * băm của file)}. Không phụ thuộc nền tảng: dùng cùng lời gọi cho TikTok và Facebook.
  * Trả {ok:true, reason:"ok"} hoặc {ok:false, reason, message}. Ném lỗi khi thiếu file/thư mục (lỗi dùng).
@@ -41,14 +41,14 @@ export async function checkReviewGate({ projectDir, file, accepted = null, probe
   if (!rv || typeof rv !== "object" || Array.isArray(rv)) return no("review_hong", "review.json không phải object JSON");
   if (typeof rv.sha256 !== "string" || !HEX64.test(rv.sha256)) return no("review_hong", "review.json thiếu sha256 (64 ký tự hex) của bản nháp đã kiểm");
   const reviewFlags = flagList(rv.flags ?? []);
-  if (reviewFlags === null) return no("review_hong", "review.json có cờ không phải số nguyên 1–8");
+  if (reviewFlags === null) return no("review_hong", "review.json có cờ không phải số nguyên 1–9");
   if (rv.technical && rv.technical.ok === false) return no("khong_dat", "review.json: kiểm kỹ thuật không đạt (technical.ok = false)");
 
   if (rv.pass !== true) {
     if (accepted === null || accepted === undefined) return no("khong_dat", `review.json không đạt (cờ: ${JSON.stringify(reviewFlags)}); cần chủ kênh Duyệt (anh_quyet kiem_duyet) đúng sha256 bản nháp và đúng cờ`);
     const acceptedFlags = accepted && typeof accepted === "object" && !Array.isArray(accepted) ? flagList(accepted.flags) : null;
     if (acceptedFlags === null || typeof accepted.sha256 !== "string" || !HEX64.test(accepted.sha256)) {
-      return no("chap_nhan_hong", "Bản ghi chủ kênh Duyệt phải là object {sha256 (64 hex), flags: [số nguyên 1–8]}");
+      return no("chap_nhan_hong", "Bản ghi chủ kênh Duyệt phải là object {sha256 (64 hex), flags: [số nguyên 1–9]}");
     }
     if (accepted.finalSha256 !== undefined && (typeof accepted.finalSha256 !== "string" || !HEX64.test(accepted.finalSha256))) {
       return no("chap_nhan_hong", "finalSha256 trong bản ghi chủ kênh Duyệt phải là 64 ký tự hex");

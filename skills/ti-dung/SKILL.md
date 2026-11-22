@@ -118,6 +118,53 @@ node "$REPO/scripts/cut-voice.mjs" --music "$DOCS/nhac/<cutMode>.mp3" --length <
 
 Không có file → dựng không nhạc (`music: null`), ghi `log`. Không bao giờ tự tải hay tạo nhạc. Clip `thuong_mai`: chỉ dùng nhạc chủ kênh đã xác nhận có giấy phép thương mại (ghi ở `bang-phong-cach.md`); không rõ thì dựng không nhạc và ghi `log`.
 
+## 3b. Từ nhạy cảm với nền tảng (`clip.json.nhay_cam`)
+
+Quyết của chủ kênh cho từng hit (hợp đồng mục "Từ nhạy cảm với nền tảng"). Em chỉ làm theo `quyet`, không tự quyết. Đọc trước khi chạy lệnh lời ở mục 3:
+
+- **Còn hit tier A/B chưa có `quyet`** → không dựng: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"nhay_cam"`, `log` = "còn <n> chỗ nhạy cảm chưa quyết: <cụm @ inbox giây>" (Điều phối giao Biên kịch hỏi chủ kênh).
+- `giu` → không làm gì.
+- `cat` → thêm `{start, end}` của hit (giây file gốc) vào `scenes[].bo` của cảnh cùng `inbox` chứa nó, như câu chủ kênh bảo bỏ (mục 3), rồi chạy lệnh lời.
+- `thu_lai` → câu cũ cũng vào `bo` như `cat`; lời mới là một cảnh trong `scenes` do Biên kịch thêm khi dòng `Nguyên liệu` "THU ÂM lại câu …" đóng. Dòng đó còn mở → không dựng (Điều phối đã chặn theo luật nguyên liệu; thấy thì trả như hit chưa quyết, `log` nêu dòng mở).
+- `che` → **ngay sau mỗi lần** lệnh lời ở mục 3 ghi `media/loi.wav` và `data/loi-cat.json` (không chạy hai lần trên cùng một `loi.wav`): lệnh dưới đổi khoảng của hit sang giờ timeline bằng `ranges` (`in`, `out`, `at`), chạy `mask-voice.mjs --mode beep` ra `<P>/_tam/loi-che.wav` (không bao giờ ghi vào Drive, không ghi đè file vào), thay `media/loi.wav`, rồi che chữ các từ trong khoảng ở `data/phu-de.json` bằng `maskCaptionText` (chửi thề: `***`, theo nghiên cứu kênh; còn lại chữ cái đầu).
+
+```bash
+node --input-type=module - "$P" "$REPO" <<'JS'
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const [P, REPO] = process.argv.slice(2);
+const { maskCaptionText } = await import(`${REPO}/scripts/lib/sensitive.mjs`);
+const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), { ranges } = JSON.parse(readFileSync(`${P}/data/loi-cat.json`, "utf8"));
+const tl = [];
+for (const h of (clip.nhay_cam ?? []).filter((x) => x.quyet === "che" && x.inbox)) for (const r of ranges)
+  if (r.inbox === h.inbox && h.end > r.in && h.start < r.out) tl.push({ h, start: +(r.at + Math.max(h.start, r.in) - r.in).toFixed(3), end: +(r.at + Math.min(h.end, r.out) - r.in).toFixed(3) });
+if (!tl.length) { console.log("Không có khoảng nào cần che trong lời đã cắt"); process.exit(0); }
+mkdirSync(`${P}/_tam`, { recursive: true });
+const mv = JSON.parse(execFileSync("node", [`${REPO}/scripts/mask-voice.mjs`, `${P}/media/loi.wav`, "--ranges", JSON.stringify(tl.map(({ start, end }) => ({ start, end }))), "--out", `${P}/_tam/loi-che.wav`, "--mode", "beep"], { encoding: "utf8" }));
+renameSync(`${P}/_tam/loi-che.wav`, `${P}/media/loi.wav`); rmSync(`${P}/_tam`, { recursive: true, force: true });
+const pd = JSON.parse(readFileSync(`${P}/data/phu-de.json`, "utf8")); let thieu = 0;
+for (const { h, start, end } of tl) {
+  const maskStyle = /chui|chửi|tục|swear|profan/i.test(`${h.category} ${h.note ?? ""}`) ? "stars" : "first_letters";
+  for (const g of pd.segments) {
+    const ws = (g.words ?? []).filter((w) => { const c = (w.start + w.end) / 2; return c >= start && c <= end; });
+    if (!ws.length) continue;
+    const goc = ws.map((w) => w.text).join(" ").normalize("NFC"), m = maskCaptionText(goc, h, { maskStyle });
+    if (m === goc) { if (!/[*…]/.test(goc)) { thieu++; console.log(`KHÔNG THẤY "${h.pattern}" trong phụ đề ${start}–${end} s: "${goc}"`); } continue; }
+    const p = m.split(" ");
+    if (p.length === ws.length) ws.forEach((w, i) => { w.text = p[i]; });
+    else { ws[0].text = m; ws[0].end = ws.at(-1).end; g.words = g.words.filter((w) => !ws.slice(1).includes(w)); }
+    g.text = g.words.map((w) => w.text).join(" ");
+  }
+}
+writeFileSync(`${P}/data/phu-de.json`, JSON.stringify(pd, null, 1));
+console.log(JSON.stringify({ che: tl.map(({ h, start, end }) => `${h.pattern} ${start}–${end} s`), mode: mv.mode, khong_thay: thieu }));
+JS
+```
+
+- `KHÔNG THẤY` → phụ đề ở đó khác lời (đã sửa tay, máy chép khác): tự sửa chữ đó trong `data/phu-de.json` theo cùng cách che, ghi `log`. Lỗi của `mask-voice` → dừng, `ok:false`, `log` nguyên văn.
+- Từ đã che (hay đã cắt) không bao giờ xuất hiện ở bìa, thẻ tiêu đề, chữ lớn hay chữ trên hình: thấy trong `clip.json.bia.title`, `title` hay `hinh[].text` → không tự sửa chữ, `outputs.can_bien_kich` = `"bia"`, `log` nêu cụm.
+- Che tiếng chỉ dùng cho `quyet` = `che` của chủ kênh, **không bao giờ** cho tám cờ an toàn (cờ 1, 7 trong lời vẫn cắt bằng `bo`).
+
 ## 4. Viết `data/cat.json`
 
 Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như `README.md` của dự án:
@@ -220,7 +267,7 @@ Dùng khi bỏ hay chèn một khoảng mà muốn giữ `cat.json` và phụ đ
    VIDEO_AGENT_REPO="$REPO" node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L>; echo "mã $?"
    ```
    Nó dời `cat.json` (video, covers, stickman, punchIn, scenes, title, stat, endcard, duration) và `data/phu-de.json`, rồi kiểm bằng `nap-cat --kiem`. Mã 3 = kiểm hỏng, đã khôi phục nguyên trạng: đọc lỗi, sửa, làm lại. Chèn (`--by` dương) thì cấp hình phủ khoảng trống trước khi kiểm.
-3. `shift-times` **không** đụng lời: chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`) để `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json` mà giữ `phu-de.json` đã dời; `voiceDuration` mới phải bằng cũ − `L` (lệch ≤ 0,02 s).
+3. `shift-times` **không** đụng lời: chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`) để `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json` mà giữ `phu-de.json` đã dời; `voiceDuration` mới phải bằng cũ − `L` (lệch ≤ 0,02 s). Có hit `che` thì chạy lại lệnh che của mục 3b ngay sau đó.
 4. Chạy lại `nap-cat`, `nap-phu-de` (mục 7) và cả mục 8.
 
 ## 10. Xuất bản nháp, bản cuối, chép gói vào Drive
@@ -271,6 +318,7 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 | "Lấy khung có mặt người cho bìa sinh động" | Không bao giờ mặt người, biển số, chữ đọc được trên bìa |
 | "Thêm đồ vật cho cảnh người que vui mắt" | Một đồ vật cho một ý, chỉ vật được nói tới |
 | "Bản cuối sửa thêm chút sau khi xuất nháp" | Phải cùng dự án với bản nháp đã kiểm. Sửa thì xuất lại cả hai |
+| "Từ nhạy cảm nhỏ thôi, em bíp luôn cho chắc" | Chỉ làm đúng `quyet` của chủ kênh. Hit chưa quyết thì không dựng |
 | "`shift-times` xong là đủ" | Lời chưa đổi. Dựng lại lời (`giu`), nạp lại phụ đề |
 
 ## 12. Trả cho Điều phối

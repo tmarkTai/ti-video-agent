@@ -134,8 +134,8 @@ test("fail closed: review.json thiếu hoặc sai dạng sha256 -> review_hong, 
   assert.equal(JSON.parse(ok).sha256.length, 64);
 });
 
-test("cờ phải là số nguyên 1–8: chuỗi, số lẻ, 0, 9, thiếu -> review_hong (không bị bỏ qua thành danh sách rỗng)", async () => {
-  for (const flags of [[{ flag: "4" }], ["4"], [{ flag: 0 }], [{ flag: 9 }], [{ flag: 4.5 }], [{}], [null], "4"]) {
+test("cờ phải là số nguyên 1–9: chuỗi, số lẻ, 0, 10, thiếu -> review_hong (không bị bỏ qua thành danh sách rỗng)", async () => {
+  for (const flags of [[{ flag: "4" }], ["4"], [{ flag: 0 }], [{ flag: 10 }], [{ flag: 4.5 }], [{}], [null], "4"]) {
     const r = await setup((x) => { x.pass = false; x.flags = flags; });
     const res = await gate(r.P, r.F, { accepted: { sha256: r.review.sha256, flags: [] } });
     assert.equal(res.reason, "review_hong", JSON.stringify(flags));
@@ -143,14 +143,30 @@ test("cờ phải là số nguyên 1–8: chuỗi, số lẻ, 0, 9, thiếu -> r
   }
 });
 
-test("--accepted sai dạng: không phải object, sha256 hỏng, cờ không phải số nguyên 1–8, thiếu flags -> chap_nhan_hong", async () => {
+test("--accepted sai dạng: không phải object, sha256 hỏng, cờ không phải số nguyên 1–9, thiếu flags -> chap_nhan_hong", async () => {
   const r = await setup((x) => { x.pass = false; x.flags = [{ flag: 4, at: 1, note: "x" }]; });
   const sha = r.review.sha256;
-  for (const acc of ["chuỗi", 5, [], { sha256: sha }, { sha256: sha, flags: "4" }, { sha256: sha, flags: ["4"] }, { sha256: sha, flags: [0] }, { sha256: sha, flags: [{ flag: "4" }] }, { sha256: "zz", flags: [4] }]) {
+  for (const acc of ["chuỗi", 5, [], { sha256: sha }, { sha256: sha, flags: "4" }, { sha256: sha, flags: ["4"] }, { sha256: sha, flags: [0] }, { sha256: sha, flags: [10] }, { sha256: sha, flags: [{ flag: "4" }] }, { sha256: "zz", flags: [4] }]) {
     assert.equal((await gate(r.P, r.F, { accepted: acc })).reason, "chap_nhan_hong", JSON.stringify(acc));
   }
   assert.equal((await gate(r.P, r.F, { accepted: { sha256: sha, flags: [4] } })).ok, true);
   assert.equal((await gate(r.P, r.F, { accepted: { sha256: sha, flags: [{ flag: 4 }] } })).ok, true, "chấp nhận dạng {flag}");
+});
+
+test("cờ 9 (từ nhạy cảm): review có cờ 9 + accepted đúng sha và cờ [9] -> mở; thiếu 9 trong accepted -> khong_dat/không khớp; cờ 10 -> review_hong", async () => {
+  const r = await setup((x) => { x.pass = false; x.flags = [{ flag: 9, at: 3, note: "từ nhạy cảm tier A chưa quyết" }]; });
+  const sha = r.review.sha256;
+  assert.equal((await gate(r.P, r.F)).reason, "khong_dat", "không có Duyệt của chủ kênh thì đóng");
+  const ok = await gate(r.P, r.F, { accepted: { sha256: sha, flags: [9] } });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const miss = await gate(r.P, r.F, { accepted: { sha256: sha, flags: [] } });
+  assert.equal(miss.ok, false);
+  assert.equal(miss.reason, "chap_nhan_khong_khop", "Duyệt không có cờ 9 không mở cửa");
+  const r2 = await setup((x) => { x.pass = false; x.flags = [{ flag: 4 }, { flag: 9 }]; });
+  assert.equal((await gate(r2.P, r2.F, { accepted: { sha256: r2.review.sha256, flags: [4] } })).reason, "chap_nhan_khong_khop");
+  assert.equal((await gate(r2.P, r2.F, { accepted: { sha256: r2.review.sha256, flags: [9, 4] } })).ok, true);
+  const r3 = await setup((x) => { x.pass = false; x.flags = [{ flag: 10 }]; });
+  assert.equal((await gate(r3.P, r3.F, { accepted: { sha256: r3.review.sha256, flags: [10] } })).reason, "review_hong");
 });
 
 test("--accepted có finalSha256 thì phải đúng mã băm của file đang đăng", async () => {

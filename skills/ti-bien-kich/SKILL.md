@@ -13,8 +13,9 @@ Hợp đồng dữ liệu (tên cột, mã clip, cờ, `canh.json.assigned`): `R
 |---|---|
 | `write_plan`, `sua_ke_hoach` | Ngày 20 soạn tháng sau (đường dây truyện trước, rồi dòng kế hoạch và nguyên liệu); dòng kế hoạch chủ kênh đánh `Sửa` (cả dòng luồng 2) |
 | `bo_nguyen_lieu` | Chủ kênh chọn `Bỏ` ở một dòng tab `Nguyên liệu` |
-| `viet_kich_ban` | Luồng 1: `Có clip thô` mà `clip.json.script` rỗng (lời phải theo thứ đã quay, đã nói); hoặc chủ kênh `Sửa` về lời, tiêu đề, caption |
+| `viet_kich_ban` | Luồng 1: `Có clip thô` mà `clip.json.script` rỗng (lời phải theo thứ đã quay, đã nói); hoặc chủ kênh `Sửa` về lời, tiêu đề, caption; hoặc `clip.json.nhay_cam` còn hit chưa quyết (Dựng trả `can_bien_kich` = `nhay_cam`), hay dòng "THU ÂM lại câu …" vừa đóng |
 | `luong_2` | Phân cảnh trả về một câu chuyện không khớp dòng kế hoạch nào |
+| `ghi_nhay_cam` | Chủ kênh trả lời `Duyệt` hoặc `Sửa` cho câu hỏi `Chờ vì` = `nhay_cam` |
 
 ## Chuẩn bị
 
@@ -46,6 +47,50 @@ node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const fs=await
 - Giai đoạn `lo_dien`: vẫn viết lại; câu nào bắt buộc giữ thì giữ và trả cờ 1 để chủ kênh duyệt.
 - `bannedTerms: TRỐNG` → máy không bắt được tên công ty, tên sản phẩm. Vẫn làm, tự tránh mọi tên thương hiệu có trong hồ sơ, và ghi "bannedTerms trống" vào `needs_owner`.
 - Máy chỉ bắt số tiền và vài từ. Em tự loại thêm: lời hứa kết quả ("đảm bảo", "sẽ đổi đời", "ai cũng làm được", "thu nhập ổn định"), khoe thu nhập bằng chữ ("kiếm khá lắm"), rủ mua sản phẩm, so sánh với đối thủ.
+
+## Quét từ nhạy cảm với nền tảng (cờ 9)
+
+Khác quét từ cấm: danh sách là của nền tảng (`config.sensitiveList`, hợp đồng mục "Từ nhạy cảm với nền tảng"), và lời chủ kênh đã nói thì em không viết lại được, chỉ đề xuất cho chủ kênh quyết. Chạy mỗi khi `clip.json` có `scenes` và em vừa viết hay sửa `script`, `title`, `caption`, `hashtags`, `bia` (`viet_kich_ban`, `luong_2`, `sua_ke_hoach` của dòng có `clip.json`), sau khi đã qua quét từ cấm:
+
+```bash
+node --input-type=module - "REPO" "<workDir>" "<workDir>/<mã>/clip.json" <<'JS'
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const [REPO, WORK, CLIP] = process.argv.slice(2);
+const scan = (...a) => { try { return JSON.parse(execFileSync("node", [`${REPO}/scripts/sensitive-scan.mjs`, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })).hits; }
+  catch (e) { console.error(String(e.stderr || e.message).trim()); process.exit(2); } };
+const clip = JSON.parse(readFileSync(CLIP, "utf8")), scenes = (clip.scenes ?? []).filter((s) => s.use !== "video");
+const key = (h) => `${h.inbox ?? h.where}|${h.pattern}|${h.start == null ? "" : (+h.start).toFixed(2)}`;
+const cu = new Map((clip.nhay_cam ?? []).filter((h) => h.quyet).map((h) => [key(h), h.quyet]));
+const giu = [], tierC = [], loiChu = [];
+for (const inbox of [...new Set(scenes.map((s) => s.inbox))]) for (const h of scan(`${WORK}/_inbox/${inbox}`)) {
+  const vao = scenes.some((s) => s.inbox === inbox && h.end > s.start && h.start < s.end && !(s.bo ?? []).some((b) => h.start >= b.start && h.end <= b.end));
+  if (vao) (h.tier === "C" ? tierC : giu).push({ ...h, inbox });
+}
+mkdirSync(`${WORK}/_bien-kich`, { recursive: true });
+const rong = `${WORK}/_bien-kich/khong-loi.json`; writeFileSync(rong, '{"segments":[]}');
+const chu = [["title", clip.title], ["caption", clip.caption], ...(clip.hashtags ?? []).map((t, i) => [`hashtags[${i}]`, t]), ["bia.title", clip.bia?.title], ...(clip.script ?? []).map((t, i) => [`script[${i}]`, t])];
+for (const [where, t] of chu) if (typeof t === "string" && t.trim()) for (const h of scan(rong, "--text", t)) {
+  if (!where.startsWith("script")) { loiChu.push({ where, tier: h.tier, category: h.category, pattern: h.pattern }); continue; }
+  if (h.tier === "C") tierC.push({ ...h, where }); else if (!giu.some((g) => g.pattern === h.pattern)) giu.push({ ...h, where });
+}
+clip.nhay_cam = giu.map((h) => (cu.has(key(h)) ? { ...h, quyet: cu.get(key(h)) } : h));
+writeFileSync(CLIP, `${JSON.stringify(clip, null, 2)}\n`);
+console.log(JSON.stringify({ nhay_cam: clip.nhay_cam.length, chua_quyet: clip.nhay_cam.filter((h) => !h.quyet).map((h) => `${h.tier} ${h.pattern} @ ${h.inbox ?? h.where} ${h.start ?? ""}`),
+  tierC: tierC.map((h) => `${h.category}: ${h.pattern} @ ${h.inbox ?? h.where} ${h.start ?? ""}`), loi_chu: loiChu }, null, 1));
+process.exit(loiChu.some((h) => h.tier !== "C") ? 1 : 0);
+JS
+```
+
+- Hit của lời được giữ khi nằm trong `[start, end]` của một cảnh `audio`/`both` cùng inbox và không nằm trọn trong một khoảng `bo`. Hit của `script[i]` chỉ giữ khi lời chưa có cụm đó (ví dụ `doc_kich_ban` chưa thu). `quyet` cũ được giữ theo `inbox` + `pattern` + `start`. Lệnh ghi `clip.json.nhay_cam` (tier A/B); tier C chỉ vào `log`.
+- **`loi_chu` là lỗi của em.** Em không bao giờ viết cụm tier A/B, hay cụm nhóm tuyệt vọng nói gián tiếp (xem `category`/`note` của danh sách, kể cả khi nó là tier C), vào `title`, `caption`, `hashtags`, `bia`: mã thoát 1, hoặc `loi_chu` có cụm nhóm đó → viết lại câu đó, chạy lại, tới khi `loi_chu` sạch. Không hỏi chủ kênh về chữ của em.
+- Mã thoát 2 với "Thiếu danh sách từ nhạy cảm" → vẫn làm tiếp, `needs_owner` thêm "chưa có danh sách từ nhạy cảm (sensitiveList)" (Kiểm duyệt sẽ ra cờ 8).
+- **`chua_quyet` không rỗng → cờ 9.** Trả `flags` có 9, `next` = `Chờ anh`, `outputs["Chờ vì"]` = `nhay_cam`, `needs_owner` = mỗi hit một dòng đánh số: câu đó (`context`), giây, và **đề xuất** của em, rồi "Duyệt = làm đúng các đề xuất trên, Sửa = ghi quyết từng mục (giữ/che/cắt/thu lại), Bỏ = bỏ clip". Riêng `luong_2`: giữ `Chờ vì` = `ke_hoach` (một câu hỏi một lúc), cờ 9 trong `flags`, và thêm vào `needs_owner` "Sau khi duyệt kế hoạch em hỏi riêng <n> chỗ nhạy cảm".
+- **Đề xuất** (theo nghiên cứu kênh, mỗi hit một; agent không quyết thay):
+  - chửi thề ngắn, tục, không nhắm vào ai → `che` (tiếng hiệu ứng + chữ phụ đề che);
+  - mời ra ngoài nền tảng ("số ảo", "gặp ngoài đời"), hứa thời gian trả nợ hay làm giàu, tên app vay, số tài khoản, thông tin của con → `cat`;
+  - ý hay nhưng cách nói chạm vùng nhạy cảm (ví dụ nhóm tuyệt vọng nói gián tiếp) → `thu_lai` (nói lại ý đó bằng cách khác); hoặc `giu` nếu là câu chuyện đã vượt qua, không có cách thức, và ghi rõ "không lên tiêu đề, bìa, caption, hashtag";
+  - **không bao giờ đề xuất `che` cho câu mang nghĩa**: nền tảng đọc cả phụ đề và ngữ cảnh, che tiếng không giúp. Che tiếng cũng không bao giờ dùng cho tám cờ an toàn (cờ 1, 7 trong lời vẫn cắt bằng `bo`).
 
 ## Luật câu mở, độ dài, kết
 
@@ -135,7 +180,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 6. Quét từ cấm mọi ô (gồm `yeu_cau`), ghi các dòng vào `Kế hoạch tháng`, trả mảng JSON, mỗi mã một phần tử với `next` = `Chờ duyệt kế hoạch` và `outputs.nguyen_lieu` của mã đó.
 
-**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại, ghi lại, cập nhật `duong-day.md` và dòng nguyên liệu nếu nhu cầu đổi (dòng không còn cần: `nhan_xet` = "Không còn cần", `trang_thai` giữ nguyên, ghi trong `log`); `next` = `Chờ duyệt kế hoạch` (dòng đang ở đó). Dòng đang `Chờ anh` với `Chờ vì` = `ke_hoach` (luồng 2, hay đề xuất sau `bo_nguyen_lieu`): `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = câu hỏi duyệt lại bản đã sửa.
+**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại (dòng có `clip.json` có `scenes`: cả quét từ nhạy cảm), ghi lại, cập nhật `duong-day.md` và dòng nguyên liệu nếu nhu cầu đổi (dòng không còn cần: `nhan_xet` = "Không còn cần", `trang_thai` giữ nguyên, ghi trong `log`); `next` = `Chờ duyệt kế hoạch` (dòng đang ở đó). Dòng đang `Chờ anh` với `Chờ vì` = `ke_hoach` (luồng 2, hay đề xuất sau `bo_nguyen_lieu`): `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = câu hỏi duyệt lại bản đã sửa.
 
 **`bo_nguyen_lieu`:** chủ kênh bỏ dòng `<mã>#<STT>`. Đề xuất sửa kế hoạch của mã đó cho khỏi cần thứ này; **không đổi trạng thái của clip**. Thiếu `Quay` → đổi đoạn đó sang người que: ghi vào `clip.json.hinh` (chưa có `clip.json` thì tạo `<workDir>/<mã>/clip.json` = `{"code": "<mã>", "hinh": […]}`; Phân cảnh điền các trường còn lại khi ghép). Thiếu `Thu âm` → bỏ hoặc thay ý đó trong `Kịch bản` bằng lời đã có, ghi lại dòng `Kế hoạch tháng` (và `clip.json.script` nếu có). Cập nhật `duong-day.md`. Trả `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = "Bỏ <Cần gì> của <mã>: em đổi <cái gì> thành <cái gì>. Duyệt = dùng kế hoạch mới, Sửa = sửa theo ghi chú, Bỏ = bỏ cả clip", `log` = `<mã>#<STT> đề xuất sửa kế hoạch`. Không bỏ được mà clip vẫn đứng → vẫn `Chờ anh` `ke_hoach`, `needs_owner` đề xuất bỏ cả clip.
 
@@ -144,13 +189,13 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 **Đầu vào:** `<workDir>/<mã>/clip.json` (cảnh do Phân cảnh chọn), `transcript.json` và `canh.json` của từng thư mục inbox trong `scenes`, dòng kế hoạch của mã, ghi chú `Sửa` của chủ kênh nếu có.
 **Đầu ra:** `clip.json` có `loai`, `title`, `script`, `caption`, `hashtags`, `bia`, `thuong_mai` (khi đúng), `hinh` (khi cần), và `scenes` chỉ còn các đoạn lời được giữ; `next` = trạng thái hiện tại của dòng (Điều phối giao Dựng sau). Cờ 6, 7 trả trong `flags`; Kiểm duyệt sẽ xét lại trên bản cuối.
 
-1. Đọc `segments` trong các đoạn `use` = `audio` hoặc `both`. Đây là toàn bộ chất liệu lời. `script` đã có (Phân cảnh chép từ `doc_kich_ban`) và không có ghi chú `Sửa` về lời: giữ nguyên `script`, `scenes`; chỉ điền trường còn thiếu (`loai` theo `Chủ đề`, `bia`, `thuong_mai`, `hinh`), soát caption và hashtag theo luật, rồi tới bước 7. Điều phối giao lại vì Dựng xin sửa `bia` hay `hinh`: chỉ sửa trường đó theo lý do trong `log` của Dựng.
+1. Đọc `segments` trong các đoạn `use` = `audio` hoặc `both`. Đây là toàn bộ chất liệu lời. `script` đã có (Phân cảnh chép từ `doc_kich_ban`) và không có ghi chú `Sửa` về lời: giữ nguyên `script`, `scenes`; chỉ điền trường còn thiếu (`loai` theo `Chủ đề`, `bia`, `thuong_mai`, `hinh`), soát caption và hashtag theo luật, rồi tới bước 7. Điều phối giao lại vì Dựng xin sửa `bia` hay `hinh`: chỉ sửa trường đó theo lý do trong `log` của Dựng. Giao lại vì `nhay_cam` (hit chưa quyết): chỉ quét từ nhạy cảm và hỏi (bước 7). Giao lại vì dòng "THU ÂM lại câu …" vừa đóng: thêm cảnh lời mới vào `scenes` (Việc 4, bước 3), rồi tới bước 7.
 2. **Chỉ dùng lời chủ kênh đã nói.** Được: bỏ câu, bỏ từ đệm ("ờ", "thì là"), đổi thứ tự câu, sửa lỗi máy chép khi ngữ cảnh rõ. Không được: viết câu mới, thêm từ làm đổi nghĩa, ghép nửa câu này với nửa câu kia thành ý mới.
 3. Mỗi câu giữ lại phải trỏ được về một đoạn `{inbox, start, end}`. Ghi các đoạn đó vào `scenes` theo đúng thứ tự kể, `note` = vài chữ đầu câu.
 4. Chữ nằm trong `lowConfidence`, hoặc chỗ em sửa lỗi chép mà làm đổi nghĩa: viết `[?]` ngay sau chữ đó trong `script` và đưa vào "Cần chủ kênh xác nhận" (ghi máy nghe thành gì). Chữ `[?]` ở chỗ ảnh hưởng nghĩa (số, tên, "không", động từ chính) → cờ 7.
 5. Câu nào dính quét từ cấm, hoặc nghe như hứa thu nhập/kết quả dù không dính máy ("làm vài năm là trả hết nợ") → bỏ câu, ghi lý do bỏ vào `log`.
 6. Tổng thời lượng các đoạn giữ theo `loai` (luật độ dài). Ngắn hơn mục tiêu: vẫn ghi `script` với lời đang có, và trả một dòng nguyên liệu `Thu âm`, `Thiếu`, có câu gợi (2–3 câu về điều gì) trong `outputs.nguyen_lieu`; không tự viết thêm. Dài hơn: bỏ câu lặp, câu phụ; không cắt mất xung đột hay con số. Câu đầu theo luật câu mở (đổi thứ tự được, không viết mới). Nhãn ngày theo `kenh.json.moc_ngay` → `clip.json.tap`.
-7. Viết `title` (= `Tiêu đề vàng`), `caption`, `hashtags`, `bia`, và `hinh` nếu cần, theo luật; quét từ cấm (gồm `bia.title`, `hinh[].text`).
+7. Viết `title` (= `Tiêu đề vàng`), `caption`, `hashtags`, `bia`, và `hinh` nếu cần, theo luật; quét từ cấm (gồm `bia.title`, `hinh[].text`); rồi quét từ nhạy cảm (mục trên). Còn hit chưa quyết → trả cờ 9, `Chờ vì` = `nhay_cam` (không phải trạng thái hiện tại).
 8. So với dòng kế hoạch đã duyệt: có ý mới ngoài các ý đã duyệt → cờ 6.
 
 ## Việc 3: Luồng 2, quay tự do (`luong_2`)
@@ -162,12 +207,22 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 2. Viết kịch bản đúng như Việc 2.
 3. Tìm chỗ đặt: dòng chưa có clip thô (`Trạng thái` trước `Có clip thô`) cùng chủ đề hoặc ngày gần nhất → đề xuất thay dòng đó; không có → thêm vào khung giờ trống gần nhất.
 4. Luôn cấp **mã mới** (`NN` nối tiếp trong tháng). Không sửa dòng định thay; Điều phối xử lý sau khi chủ kênh duyệt.
-5. Ghi dòng mới đủ cột (`Cảnh cần quay` = "Đã có: `NN Tên`"). Tạo `<workDir>/<mã mới>/` nếu chưa có và ghi `clip.json` (`flow: 2`, `story`, `loai`, `cutMode`, `voice`, `title`, `script`, `caption`, `hashtags`, `bia`, `thuong_mai`, `hinh` khi cần, `scenes` lấy đoạn dùng được và `risks` từ `canh.json`). Không chép `template/` (việc của Dựng). Rồi gán **mọi** thư mục inbox của câu chuyện (kể cả thư mục không dùng đoạn nào), để clip thô không bị đề xuất lại, mỗi thư mục một lệnh:
+5. Ghi dòng mới đủ cột (`Cảnh cần quay` = "Đã có: `NN Tên`"). Tạo `<workDir>/<mã mới>/` nếu chưa có và ghi `clip.json` (`flow: 2`, `story`, `loai`, `cutMode`, `voice`, `title`, `script`, `caption`, `hashtags`, `bia`, `thuong_mai`, `hinh` khi cần, `scenes` lấy đoạn dùng được và `risks` từ `canh.json`). Không chép `template/` (việc của Dựng). Quét từ nhạy cảm (mục trên; câu hỏi cờ 9 để sau khi duyệt kế hoạch). Rồi gán **mọi** thư mục inbox của câu chuyện (kể cả thư mục không dùng đoạn nào), để clip thô không bị đề xuất lại, mỗi thư mục một lệnh:
    ```bash
    node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<thư mục>" --code <mã mới>; echo "mã $?"
    ```
    Mã 3 = đã gán cho mã khác: không ép, ghi `log` và `needs_owner`. Xét chuẩn nguyên liệu cho từng thư mục dùng, trả `outputs.nguyen_lieu` (`Đã có` / `Nên làm lại`, và `Thiếu` cho thứ còn cần).
 6. Trả JSON: `next` = `Chờ anh`, `flags` có 6 (thêm 5, 7 nếu có), `needs_owner` = "Luồng 2: <câu chuyện>. Đề xuất thay <mã cũ> | thêm ngày <date>. Duyệt dòng <mã mới> ở cột `Duyệt` của tab Kế hoạch tháng (hoặc ô `Anh quyết`). Cần chủ kênh xác nhận: …". Dòng cũ định thay: chủ kênh tự đánh `Bỏ` ở cột `Duyệt` nếu đồng ý.
+
+## Việc 4: Ghi quyết từ nhạy cảm (`ghi_nhay_cam`)
+
+**Đầu vào:** `clip.json.nhay_cam`, `Câu hỏi` lúc dừng (các đề xuất đánh số), câu trả lời (`Duyệt` hay `Sửa`) và `Ghi chú của anh`.
+**Đầu ra:** mỗi hit có `quyet` trong `clip.json.nhay_cam`; dòng nguyên liệu khi có `thu_lai`; `next` = `Trạng thái trước` của dòng (trong lời giao việc).
+
+1. `Duyệt` → mỗi hit nhận đúng `quyet` em đã đề xuất trong `Câu hỏi` (đối chiếu theo số mục, `pattern`, giây). `Sửa` → đọc ghi chú: quyết từng mục chủ kênh nêu (giữ / che / cắt / thu lại); mục ghi chú không nói tới vẫn chưa quyết.
+2. Quyết là của chủ kênh: ghi đúng như vậy, kể cả khi khác đề xuất của em (chủ kênh chọn `che` cho câu mang nghĩa: vẫn ghi, nhắc một câu trong `log` rằng che tiếng không giúp với câu đó). Ghi chú không rõ mục nào → mục đó chưa quyết.
+3. `thu_lai` → trả một dòng `outputs.nguyen_lieu` `Thu âm`, `Thiếu`: `can_gi` = "CLIP N · THU ÂM · <tên câu chuyện>: (1) nói lại câu “<câu cũ>”" (N = số thứ tự lên sóng, như các dòng khác; mỗi câu cần thu một số trong ngoặc), `yeu_cau` = câu gợi nói lại **ý** đó bằng lời mình, tránh cụm đó, độ dài cần. Clip chờ nguyên liệu như mọi dòng mở. Khi dòng đóng (Điều phối giao `viet_kich_ban`), thêm cảnh lời mới vào `scenes` đúng chỗ câu cũ; câu cũ Dựng bỏ bằng `bo`.
+4. Ghi `clip.json`. Còn hit A/B chưa quyết → `next` = `Chờ anh`, cờ 9, `outputs["Chờ vì"]` = `nhay_cam`, `needs_owner` chỉ hỏi các mục còn lại. Không thì `next` = `Trạng thái trước`, `flags` không có 9, `log` = "nhay_cam: <n> giữ, <n> che, <n> cắt, <n> thu lại".
 
 ## Trả kết quả
 
@@ -215,3 +270,5 @@ Lời thật trong clip: "Bốn giờ sáng chị nấu xôi xong rồi mới m�
 | "Clip có sẵn hơi ồn, chắc vẫn dùng được" | Đo theo chuẩn nguyên liệu. Không đạt là `Nên làm lại`; chỉ chủ kênh được chọn `Dùng luôn` |
 | "Viết sẵn lời cho chủ kênh đọc cho nhanh" | Câu gợi để chủ kênh tự nói. Câu đọc đúng chữ chỉ khi thật cần |
 | "Thiếu cảnh thì xin quay thêm" | Có lời thì người que trước. Xin quay khi hình là điểm của clip |
+| "Từ này nhạy cảm, em che tiếng luôn cho an toàn" | Chủ kênh quyết từng hit. Câu mang nghĩa thì che tiếng không giúp: đề xuất cắt hay thu lại |
+| "Tiêu đề có cụm nhạy cảm, hỏi chủ kênh giữ không" | Chữ của em: viết lại, quét lại. `giu` không bao giờ áp cho tiêu đề, bìa, caption, hashtag |
