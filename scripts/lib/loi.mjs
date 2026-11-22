@@ -74,9 +74,17 @@ export function compareToScript(segments, script) {
 
 export const sha256File = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 
-/** Ghi `data/loi-che.json` = {sha256 của media/loi.wav ĐÃ che, khoang:[{start,end}] giờ timeline} ngay sau bước che (M-2). */
+const cheHits = (P) => (JSON.parse(readFileSync(join(P, "clip.json"), "utf8")).nhay_cam ?? [])
+  .filter((h) => h.quyet === "che" && h.inbox)
+  .map(({ pattern, inbox, start, end }) => ({ pattern, inbox, start, end }))
+  .sort((a, b) => a.inbox.localeCompare(b.inbox) || a.start - b.start || a.end - b.end || String(a.pattern).localeCompare(String(b.pattern)));
+
+/**
+ * Ghi `data/loi-che.json` = {sha256 của media/loi.wav ĐÃ che, khoang:[{start,end}] giờ timeline, hits:[{pattern,inbox,start,end}]
+ * các hit `che` của clip.json lúc che} ngay sau bước che (M-2, I-2).
+ */
 export function writeCheRecord(P, khoang) {
-  const rec = { sha256: sha256File(join(P, "media", "loi.wav")), khoang, ghiLuc: new Date().toISOString() };
+  const rec = { sha256: sha256File(join(P, "media", "loi.wav")), khoang, hits: cheHits(P), ghiLuc: new Date().toISOString() };
   const f = join(P, "data", "loi-che.json");
   writeFileSync(`${f}.part`, `${JSON.stringify(rec, null, 1)}\n`);
   renameSync(`${f}.part`, f);
@@ -84,15 +92,19 @@ export function writeCheRecord(P, khoang) {
 }
 
 /**
- * Trạng thái che tiếng của dự án (M-2): `can_che` = số hit `quyet` = `che` có `inbox` trong `clip.json.nhay_cam`; khi > 0 thì
- * `media/loi.wav` phải có đúng sha256 đã ghi ở `data/loi-che.json` (lệch hay chưa ghi = lời đã dựng lại mà chưa che).
- * Trả {can_che, ok, sha256 (của loi.wav hiện tại), ghi (sha đã ghi, hoặc null)}.
+ * Trạng thái che tiếng của dự án (M-2, I-2): `can_che` = số hit `quyet` = `che` có `inbox` trong `clip.json.nhay_cam`; khi > 0 thì
+ * `media/loi.wav` phải có đúng sha256 đã ghi ở `data/loi-che.json` VÀ danh sách hit che lúc ghi phải trùng danh sách hiện tại.
+ * Trả {can_che, ok, sha256 (của loi.wav hiện tại), ghi (sha đã ghi, hoặc null), ly_do?}. `ly_do`: `chua_ghi` (chưa che lần nào),
+ * `sha_doi` (lời đã dựng lại sau lần che), `hit_doi` (thêm/bớt/đổi hit che; bản ghi cũ không có `hits` cũng tính là đổi).
  */
 export function cheStatus(P) {
-  const clip = JSON.parse(readFileSync(join(P, "clip.json"), "utf8"));
-  const can_che = (clip.nhay_cam ?? []).filter((h) => h.quyet === "che" && h.inbox).length;
+  const hits = cheHits(P);
+  const can_che = hits.length;
   const sha256 = sha256File(join(P, "media", "loi.wav"));
   const f = join(P, "data", "loi-che.json");
-  const ghi = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).sha256 ?? null : null;
-  return { can_che, ok: can_che === 0 || ghi === sha256, sha256, ghi };
+  const rec = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
+  const ghi = rec?.sha256 ?? null;
+  if (can_che === 0) return { can_che, ok: true, sha256, ghi };
+  const ly_do = !rec ? "chua_ghi" : ghi !== sha256 ? "sha_doi" : JSON.stringify(rec.hits ?? null) !== JSON.stringify(hits) ? "hit_doi" : null;
+  return ly_do ? { can_che, ok: false, sha256, ghi, ly_do } : { can_che, ok: true, sha256, ghi };
 }

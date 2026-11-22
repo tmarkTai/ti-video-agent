@@ -71,3 +71,26 @@ test("M-2 cheStatus / writeCheRecord: không có hit che thì đạt; có hit ch
   assert.equal(s.can_che, 1);
   assert.notEqual(s.sha256, s.ghi);
 });
+
+test("I-2 cheStatus: thêm một hit che mới sau lần che trước (loi.wav không đổi sha) -> phải che lại, ly_do hit_doi", () => {
+  const P = mkdtempSync(join(tmpdir(), "va-loi-")); roots.push(P);
+  mkdirSync(join(P, "media")); mkdirSync(join(P, "data"));
+  writeFileSync(join(P, "media", "loi.wav"), "tieng da che");
+  const h1 = { pattern: "x", inbox: "A", start: 1, end: 2, quyet: "che" };
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [h1, { pattern: "y", inbox: "A", start: 5, end: 6, quyet: "giu" }] }));
+  const rec = writeCheRecord(P, [{ start: 0.5, end: 1.5 }]);
+  assert.deepEqual(rec.hits, [{ pattern: "x", inbox: "A", start: 1, end: 2 }], "bản ghi có danh sách hit che");
+  assert.equal(cheStatus(P).ok, true);
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [h1, { pattern: "z", inbox: "A", start: 7, end: 7.4, quyet: "che" }] }));
+  const s = cheStatus(P);
+  assert.equal(s.ok, false);
+  assert.equal(s.ly_do, "hit_doi");
+  assert.equal(s.can_che, 2);
+  // loi.wav dựng lại: ly_do sha_doi
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [h1] }));
+  writeFileSync(join(P, "media", "loi.wav"), "loi moi");
+  assert.equal(cheStatus(P).ly_do, "sha_doi");
+  // bản ghi cũ (Task 19, không có hits) thì coi là lệch: che lại cho chắc
+  writeFileSync(join(P, "data", "loi-che.json"), JSON.stringify({ sha256: sha256File(join(P, "media", "loi.wav")), khoang: [] }));
+  assert.equal(cheStatus(P).ly_do, "hit_doi");
+});
