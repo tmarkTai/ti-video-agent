@@ -45,6 +45,17 @@ export function readStageGroups(file) {
   return out;
 }
 
+const PHASES = ["an_danh", "lo_dien"];
+/** I-1: cấu hình quét theo giai đoạn Điều phối giao (Sheet `Cấu hình.giai_doan` thắng `config.phase`). Không giao (trống) →
+ * bỏ `phase`: mọi nhóm giai đoạn đều áp (đóng khi thiếu). Giá trị khác `an_danh`/`lo_dien` → ném lỗi (không quét). */
+export function withSheetPhase(cfg, giaiDoan) {
+  const g = giaiDoan === undefined || giaiDoan === null ? "" : String(giaiDoan).trim();
+  if (g && !PHASES.includes(g)) throw new Error(`giai_doan không hợp lệ: "${g}" (chỉ nhận ${PHASES.join(" hoặc ")}; trống = áp mọi nhóm).`);
+  const out = { ...cfg };
+  if (g) out.phase = g; else delete out.phase;
+  return out;
+}
+
 /** `index` tính trên chuỗi đã chuẩn hoá NFC (không phải chuỗi gốc nếu gốc ở dạng NFD).
  * Mọi kết quả đều flag 1 (cần người duyệt). Nhóm giai đoạn (`cfg.stageGroups`, mặc định đọc từ `cfg.sensitiveList`) chỉ áp khi
  * `giai_doan` của nhóm = `cfg.phase`, hoặc khi chưa rõ giai đoạn; hit của nhóm có thêm `nhom` = category. */

@@ -51,8 +51,8 @@ Quét lời vừa chép, phụ đề, mọi chữ trên hình (`data-variable-va
 
 ```bash
 node --input-type=module -e '
-const fs=await import("node:fs"),P=await import("node:path");const [repo,dir,cap]=process.argv.slice(1);
-const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");
+const fs=await import("node:fs"),P=await import("node:path");const [repo,dir,cap,gd]=process.argv.slice(1);
+const {scanText,withSheetPhase}=await import(repo+"/scripts/lib/flags.mjs");const c=withSheetPhase((await import(repo+"/scripts/lib/config.mjs")).loadConfig(),gd);
 const rd=(f)=>f&&fs.existsSync(f)?fs.readFileSync(f,"utf8"):"";const dec=(s)=>s.replace(/&quot;/g,"\"").replace(/&#39;|&apos;/g,"\x27").replace(/&amp;/g,"&");
 const clip=JSON.parse(rd(P.join(dir,"clip.json"))||"{}");const T=[];
 for(const k of ["title","caption"])if(clip[k])T.push(["clip."+k,clip[k]]);if(clip.bia?.title)T.push(["clip.bia.title",clip.bia.title]);
@@ -62,10 +62,10 @@ for(const m of rd(P.join(dir,"index.html")).matchAll(/data-variable-values=\x27(
 if(cap)T.push(["caption.txt",rd(cap)]);const t=rd(P.join(dir,"_kiemduyet","transcript.json"));if(t)T.push(["lời đã chép",JSON.parse(t).text]);
 let n=0;for(const [w,s] of T)for(const h of scanText(s,c)){n++;console.log(w+"\t"+JSON.stringify(h.match)+"\t"+s.slice(0,80));}
 console.error(T.length+" chuỗi, "+n+" chỗ dính, bannedTerms: "+(c.bannedTerms.length||"TRỐNG"));process.exit(n?3:0);
-' "REPO" "<P>" "<thư mục của F>/caption.txt"; echo "mã $?"
+' "REPO" "<P>" "<thư mục của F>/caption.txt" "<giai_doan>"; echo "mã $?"
 ```
 
-Đọc mã trước: `mã 0` = quét xong, không dính; `mã 3` = quét xong, có chỗ dính (các dòng in ra); mã khác (1: config hay danh sách từ hỏng, file không đọc được…) = **chưa quét được**, không bao giờ hiểu là "không có rủi ro": `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi nguyên văn. Mỗi dòng in ra là một cờ 1 (gồm nhóm giai đoạn của danh sách từ, ví dụ "thu nhập", lời mời làm cùng, số liệu % khi `an_danh`, nếu danh sách có nhóm đó). `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
+`"<giai_doan>"` = giai đoạn Điều phối giao (Sheet `Cấu hình.giai_doan`, thắng `config.phase`); không có thì để `""`: mọi nhóm giai đoạn đều áp. Giá trị khác `an_danh`/`lo_dien` → mã 1 (chưa quét được). Đọc mã trước: `mã 0` = quét xong, không dính; `mã 3` = quét xong, có chỗ dính (các dòng in ra); mã khác (1: config hay danh sách từ hỏng, file không đọc được…) = **chưa quét được**, không bao giờ hiểu là "không có rủi ro": `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi nguyên văn. Mỗi dòng in ra là một cờ 1 (gồm nhóm giai đoạn của danh sách từ, ví dụ "thu nhập", lời mời làm cùng, số liệu % khi `an_danh`, nếu danh sách có nhóm đó). `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
 
 **Từ nhạy cảm với nền tảng (cờ 9).** Quét lời của chính file đang kiểm, phụ đề, và chữ của gói đăng bằng `sensitive-scan` (danh sách ở `config.sensitiveList`; hợp đồng mục "Từ nhạy cảm với nền tảng"), rồi đối chiếu với `clip.json.nhay_cam` (quyết của chủ kênh) theo `pattern` + `source`, không theo giờ (giờ của lời đã dời sau khi cắt):
 
