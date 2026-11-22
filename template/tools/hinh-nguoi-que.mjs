@@ -435,15 +435,14 @@ export const PROPS = {
   },
   con_dao: {
     ten: "Con dao",
-    box: [-42, -340, 42, 0],
+    box: [-184, -84, 184, 0],
     draw: (p) =>
-      // dao bếp dựng đứng, mũi lên: sống dao thẳng bên trái, lưỡi cong bên phải; chuôi có hai đinh tán
-      p.shape("path", 'd="M-22 -118 L-22 -326 Q30 -300 26 -200 L26 -118 Z"', { fill: "nen", stroke: "chu" }) +
-      p.line("M-36 -118 L36 -118", W, "chu") +
-      p.shape("rect", 'x="-18" y="-112" width="36" height="104" rx="12"', { fill: "nen", stroke: "chu" }) +
-      p.line("M4 -150 L4 -262", 6, "chu") +
-      p.dot(0, -84, 7, "nhan") +
-      p.dot(0, -40, 7, "nhan"),
+      // dao bếp nằm ngang: chuôi bên trái có hai đinh tán, lưỡi bản to bên phải, sống thẳng ở trên, lưỡi cong
+      // lên mũi; không có chắn tay (có chắn tay trông như dao găm)
+      p.shape("rect", 'x="-176" y="-58" width="124" height="36" rx="16"', { fill: "nen", stroke: "chu" }) +
+      p.dot(-140, -40, 7, "nhan") +
+      p.dot(-92, -40, 7, "nhan") +
+      p.shape("path", 'd="M-52 -76 L172 -76 Q150 -14 86 -8 L-52 -8 Z"', { fill: "nen", stroke: "chu" }),
   },
   cau_thang: {
     ten: "Cầu thang",

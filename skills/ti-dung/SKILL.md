@@ -241,13 +241,14 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 | `cover` | Mục 6 |
 | `stat` | Chỉ khi `script` có một con số thật kèm nguồn rõ (`source` bắt buộc). Không bao giờ cho thu nhập, hoa hồng, lương |
 | `endcard` | `{"start": voiceDuration + 0.3}` (tự thêm người que vẫy tay). Hình cuối (`video[]` hay cảnh `scenes[]` có người que, đồ vật hoặc chữ) phải kéo tới đúng `endcard.start`: hở quá 0,05 s là khung trống, `nap-cat --kiem` báo lỗi "hở hình … trước thẻ kết" |
-| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng. Vị trí phụ đề theo mẫu đã duyệt: `data/kenh.json` có `captions` (vị trí chủ kênh duyệt, hợp đồng) thì lấy đúng `day_phu_de`, `co_chu` đó, không theo vùng y của nghiên cứu kênh. `captions` có hai dạng: theo kiểu hình `{"canh": {…}, "nguoi_que": {…}}` thì clip có `video[]` lấy `canh`, clip chỉ có cảnh người que lấy `nguoi_que`; dạng phẳng `{"day_phu_de", "co_chu"}` dùng cho mọi clip. `nap-cat --kiem` cảnh báo khi `cat.json.captions` khác giá trị đã duyệt: lệch có lý do (phụ đề đè mặt) thì ghi `log`, không thì sửa cho khớp. Không có `captions` thì giữ mặc định của khuôn và ghi một dòng `log` "kenh.json chưa có captions đã duyệt, dùng mặc định khuôn" |
+| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng. Vị trí phụ đề theo mẫu đã duyệt: `data/kenh.json` có `captions` (vị trí chủ kênh duyệt, hợp đồng) thì lấy đúng `day_phu_de`, `co_chu` đó, không theo vùng y của nghiên cứu kênh. `captions` có hai dạng: theo kiểu hình `{"canh": {…}, "nguoi_que": {…}}` thì clip có `video[]` lấy `canh`, clip chỉ có cảnh người que lấy `nguoi_que`; dạng phẳng `{"day_phu_de", "co_chu"}` dùng cho mọi clip. `nap-cat --kiem` cảnh báo khi `cat.json.captions` khác giá trị đã duyệt: lệch có lý do (phụ đề đè mặt) thì ghi `log`, không thì sửa cho khớp. Không có `captions`, hoặc dạng theo kiểu hình mà thiếu kiểu của clip này (khoá vắng, `null` hay `{}`): giữ mặc định của khuôn và ghi một dòng `log` "kenh.json chưa có captions đã duyệt cho kiểu <canh|nguoi_que>, dùng mặc định khuôn"; thiếu riêng kiểu của clip thì thêm `needs_owner` hỏi chủ kênh duyệt vị trí phụ đề cho kiểu đó ở bản nháp, duyệt rồi ghi vào `kenh.json.captions.<kiểu>` |
 
 | Đang nói | `pose` của `stickman[]` |
 |---|---|
 | Chào, mở chuyện | `vay` |
 | Kể bình thường về mình | `dung_ke` |
 | "Đây này", chỉ vào con số, thẻ, từ khoá | `chi_tay` (chọn `side` để tay chỉ vào thứ đó) |
+| Tâm sự, nhắc người thân, buồn | `cui_dau` |
 | Khó, bí, lỡ sai, không biết | `gai_dau` |
 | Đậu, xong, tin vui | `gio_tay` |
 
@@ -283,9 +284,9 @@ cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --repo "$REPO" --cat data/
 
 Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do (lý do "không tìm thấy repo" = thiếu `--repo`: sửa lệnh, không phải lỗi dữ liệu):
 
-- Lý do về ảnh (quá sáng, người que chạm chữ): chọn khung `still` khác hoặc tư thế khác, chạy lại.
-- Dấu của dòng kề chạm nền nhấn: `tao-bia` tự giãn riêng khoảng dòng đó (in "giãn … px trên dòng N"; nếu khối chữ cao lên làm người que chạm chữ thì nó tự hạ cỡ chữ); vẫn chạm sau khi giãn tới 0,5 em thì báo lỗi kèm chữ bị chạm: lý do về chữ, như dưới.
-- Chữ không vừa vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu px so với tối đa 804 px, để biết dòng nào cần rút: lý do về chữ, như dưới.
+- Lý do về ảnh (quá sáng, người que chạm chữ, "pose gai_dau đã có sẵn dấu hỏi"): chọn khung `still` khác, hoặc đổi tư thế hay đồ vật (`gai_dau` kèm `dau_hoi` → đổi `prop` hoặc `pose`, ví dụ `nhin_len`), chạy lại; ghi `log` khi đổi `pose`/`prop` của Biên kịch.
+- Dấu của dòng kề chạm nền nhấn: `tao-bia` tự giãn riêng khoảng dòng đó, mỗi khoảng tới 0,5 em (JSON có `gianDong: [{dong, px}]`; chạy không `--json` thì in "giãn … px trên dòng N"; khối chữ cao lên làm người que chạm chữ thì nó tự hạ cỡ chữ). Vẫn chạm thì mã 2, `error` nêu chữ bị chạm (`result.cham`): lý do về chữ, như dưới.
+- Chữ không vừa vùng chữ: mã 2, `error` nêu dòng nào, rộng bao nhiêu px so với tối đa 804 px (chi tiết ở `result.dong: [{text, rong}]`, `result.rongToiDa`): lý do về chữ, như dưới.
 - Lý do về chữ (quá 7 chữ, quá 3 chữ một dòng, thiếu hay thừa cụm nhấn, từ cấm, chữ "tuyển"): không tự sửa chữ. `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"bia"`, `log` = lý do nguyên văn (Điều phối giao Biên kịch sửa `clip.json.bia`).
 
 ## 7. Nạp vào dự án

@@ -235,7 +235,7 @@ const WHY = {
   nguoi_khong_de_chu: "người que (hoặc đồ vật) vẫn chạm khối chữ dù đã thu nhỏ tới 430 px — bớt một dòng tiêu đề",
   nguoi_trong_khung: "người que hoặc đồ vật ra ngoài khung",
   tuong_phan: "chữ không đủ tương phản với nền",
-  nhan_khong_cham_dau: "nền nhấn vẫn chạm dấu của dòng kề (dấu nặng, dấu hỏi, móc chữ g…) dù đã giãn khoảng dòng tới 0,5 em — ngắt dòng khác hoặc đổi chữ",
+  nhan_khong_cham_dau: "nền nhấn vẫn chạm dấu nặng của dòng trên hoặc dấu sắc, huyền, hỏi, ngã, mũ, trăng của dòng dưới dù đã giãn khoảng dòng tới 0,5 em — ngắt dòng khác hoặc đổi chữ",
 };
 
 /** Lý do một kiểm tra không đạt, kèm số đo nếu có (vd. dòng nào tràn, rộng bao nhiêu so với tối đa). */
@@ -388,6 +388,7 @@ export async function main(argv) {
       lines: v.lines,
       fontSize: info.fontSize,
       gianDong: info.gianDong,
+      gianDaAp: info.gianDaAp,
       dong: info.dong,
       rongToiDa: info.rongToiDa,
       cham: info.cham,

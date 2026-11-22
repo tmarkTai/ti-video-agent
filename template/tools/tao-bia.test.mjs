@@ -223,6 +223,17 @@ test("B8 nền nhấn chạm dấu của dòng trên (\"Điện\"): tự giãn k
   assert.deepEqual(plain.gianDong, []);
 });
 
+test("B8 mỗi khoảng dòng giãn không quá 0,5 em, và chỉ báo phần giãn đã áp lên chữ", { timeout: 120000 }, async () => {
+  // review Task 20 m-1: "Ở|[Ấy]|Ỗ Ữ Ẫ" từng giãn 76 px ở cỡ 150 px (> 75 px = 0,5 em)
+  for (const tieu_de of ["Ở|[Ấy]|Ỗ Ữ Ẫ", "Nợ nần|[chồng chất]|ở tuổi 40"]) {
+    const info = await renderCover({ tieu_de, nhan: "", kieu: "nen", tu_the: "cui_dau" }, KENH, join(TMP, "b8-3.jpg"));
+    assert.ok(info.gianDong.length > 0, tieu_de + JSON.stringify(info.gianDong));
+    for (const g of info.gianDong) assert.ok(g.px <= 0.5 * info.fontSize, `${tieu_de}: dòng ${g.dong} giãn ${g.px} px > 0,5 em ở cỡ ${info.fontSize} px`);
+    assert.deepEqual(info.gianDong, info.gianDaAp, "gianDong phải đúng phần margin đang có trên chữ");
+    assert.ok(Object.values(info.checks).every(Boolean), tieu_de + JSON.stringify(info.checks));
+  }
+});
+
 test("D5 dòng tràn vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu so với tối đa", { timeout: 120000 }, async () => {
   // 2612-05: "Làm …,|người ta|[bảo gì]?" bị từ chối mà không nói dòng nào tràn
   const shot = join(TMP, "d5.jpg");

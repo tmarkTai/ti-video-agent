@@ -460,3 +460,22 @@ test("D6 vị trí phụ đề đã duyệt theo kiểu hình: kenh.json.caption
   // dạng sai → lỗi kenh.json
   assert.ok(validateCut(nq, { ...KENH, captions: { canh: { day_phu_de: "cao" } } }).errors.some((m) => /kenh\.json: captions/.test(m)));
 });
+
+test("D6 kiểu hình chưa duyệt (vắng, null hay {}) là hợp lệ: chưa có vị trí đã duyệt cho kiểu đó", async () => {
+  const { approvedCaptions, kenhCaptionsOk } = await import("./nap-cat.mjs");
+  const canh = { day_phu_de: 692, co_chu: 76 };
+  const nq = { duration: 4, voice: null, scenes: [nen(0, 4)] };
+  for (const captions of [{ canh }, { canh, nguoi_que: null }, { canh, nguoi_que: {} }, {}]) {
+    assert.equal(kenhCaptionsOk(captions), true, JSON.stringify(captions));
+    const k = { ...KENH, captions };
+    assert.equal(approvedCaptions(k, nq), null, JSON.stringify(captions));
+    const r = validateCut(nq, k);
+    assert.ok(!r.errors.some((m) => /kenh\.json/.test(m)), JSON.stringify(r.errors));
+    assert.ok(!r.warnings.some((m) => /đã duyệt/.test(m)), JSON.stringify(r.warnings));
+  }
+  assert.deepEqual(approvedCaptions({ ...KENH, captions: { canh, nguoi_que: null } }, base()), { kieu: "canh", ...canh });
+  // khoá lạ hay giá trị sai dạng vẫn là lỗi
+  assert.equal(kenhCaptionsOk({ canh, nguoi_que: { day_phu_de: "x" } }), false);
+  assert.equal(kenhCaptionsOk({ canh, nguoi: canh }), false);
+  assert.equal(kenhCaptionsOk({ canh: [] }), false);
+});

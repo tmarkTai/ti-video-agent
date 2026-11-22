@@ -52,10 +52,15 @@ const CAP_OK = (o) => o && typeof o === "object" && !Array.isArray(o) &&
   (o.co_chu == null || (isNum(o.co_chu) && o.co_chu >= 56 && o.co_chu <= 96)) && (isNum(o.day_phu_de) || isNum(o.co_chu));
 /** kenh.json.captions có đúng dạng không: phẳng {day_phu_de, co_chu} (cũ) hoặc theo kiểu hình {canh: {…}, nguoi_que: {…}}. */
 export function kenhCaptionsOk(c) {
-  if (c == null) return true;
-  if (!c || typeof c !== "object" || Array.isArray(c)) return false;
-  if ("canh" in c || "nguoi_que" in c) return Object.entries(c).every(([k, v]) => (k === "canh" || k === "nguoi_que") && CAP_OK(v));
+  if (chuaDuyet(c)) return true;
+  if (typeof c !== "object" || Array.isArray(c)) return false;
+  if ("canh" in c || "nguoi_que" in c)
+    return Object.entries(c).every(([k, v]) => (k === "canh" || k === "nguoi_que") && (chuaDuyet(v) || CAP_OK(v)));
   return CAP_OK(c);
+}
+/** Chưa duyệt: vắng, null hay {} (một kiểu hình chủ kênh chưa duyệt, hoặc cả captions). */
+function chuaDuyet(v) {
+  return v == null || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
 }
 /**
  * Vị trí phụ đề chủ kênh đã duyệt cho clip này (kenh.json.captions), hoặc null khi chưa duyệt.
@@ -63,10 +68,10 @@ export function kenhCaptionsOk(c) {
  */
 export function approvedCaptions(kenh, cut) {
   const c = kenh && typeof kenh === "object" ? kenh.captions : null;
-  if (!kenhCaptionsOk(c) || !c) return null;
+  if (!kenhCaptionsOk(c) || chuaDuyet(c)) return null;
   const kieu = clipKieu(cut);
   const pick = "canh" in c || "nguoi_que" in c ? c[kieu] : c;
-  if (!pick) return null;
+  if (chuaDuyet(pick)) return null;
   return { kieu, day_phu_de: isNum(pick.day_phu_de) ? pick.day_phu_de : 692, co_chu: isNum(pick.co_chu) ? pick.co_chu : 76 };
 }
 
