@@ -240,3 +240,57 @@ test("CLI: --clamp sai (NaN) và --bo hỏng thoát 1", () => {
   assert.equal(run("--keep", '[{"start":0,"end":1}]', "--bo", "{hỏng").status, 1);
   assert.equal(run("--keep", '[{"start":0,"end":1}]', "--bo", '[{"start":3,"end":1}]').status, 1);
 });
+
+// ---- Task 19 (A3): khoảng nghỉ ở chỗ nối, (A15): một con số LUFS cho lời ----
+import { VOICE_LUFS, quietAt } from "../scripts/lib/cut-voice.mjs";
+
+test("A15: chuẩn lời là −16 LUFS (đo trên loi.wav của hai clip đã duyệt: −16,4)", () => {
+  assert.equal(VOICE_LUFS, -16);
+});
+
+test("A3 mixPieces joinPause: chỗ nối không có lặng tự nhiên được chèn lặng cho đủ khoảng nghỉ, mờ mép, at dời theo", () => {
+  const src = Float32Array.from(sine(N, 300, 0.5)); // tiếng liền, không có chỗ lặng
+  const { samples, pieces } = mixPieces([{ src, start: 0, end: 1 }, { src, start: 2, end: 3 }], { joinPause: 0.4, edgeFade: 0 });
+  assert.equal(samples.length, 48000 * 2 + Math.round(0.4 * 48000));
+  assert.deepEqual(pieces.map((p) => p.at), [0, 1.4]);
+  assert.equal(pieces[0].pauseAfter, 0.4);
+  for (const k of [48000 + 10, 48000 + 9600, 48000 + 19190]) assert.equal(samples[k], 0, `mẫu ${k} trong khoảng lặng chèn`);
+  assert.ok(Math.abs(samples[47999]) < 0.01, "đuôi đoạn trước mờ dần về 0");
+  assert.ok(Math.abs(samples[48000 + 19200]) < 0.01, "đầu đoạn sau mờ từ 0");
+  assert.ok(Math.abs(samples[48000 + 19200 + 2400] - src[96000 + 2400]) < 1e-6, "ngoài mép mờ: đúng từng mẫu");
+});
+
+test("A3 joinPause tính cả phần lặng sẵn có ở hai mép: đủ rồi thì không chèn, thiếu thì chỉ chèn phần thiếu", () => {
+  const n = 48000 * 4;
+  const src = Float32Array.from({ length: n }, (_, i) => { const t = i / 48000; return (t < 0.85 || (t > 2.1 && t < 3)) ? 0.5 * Math.sin(2 * Math.PI * 300 * t) : 0; });
+  assert.ok(Math.abs(quietAt(src, 0, 48000, "tail") - 0.15) < 0.011);
+  assert.ok(Math.abs(quietAt(src, 96000, 144000, "head") - 0.1) < 0.011);
+  const a = mixPieces([{ src, start: 0, end: 1 }, { src, start: 2, end: 3 }], { joinPause: 0.24, edgeFade: 0 });
+  assert.equal(a.samples.length, 96000, "0,15 + 0,10 ≥ 0,24: không chèn");
+  assert.equal(a.pieces[0].pauseAfter, undefined);
+  const b = mixPieces([{ src, start: 0, end: 1 }, { src, start: 2, end: 3 }], { joinPause: 0.4, edgeFade: 0 });
+  const added = (b.samples.length - 96000) / 48000;
+  assert.ok(Math.abs(added - 0.15) < 0.012, `chèn ${added}`);
+});
+
+test("A3 joinPause mặc định 0: không chèn gì (dự án cũ giữ nguyên), hai đoạn liền nhau cùng nguồn không bao giờ chèn", () => {
+  const src = Float32Array.from(sine(N, 300, 0.5));
+  assert.equal(mixPieces([{ src, start: 0, end: 1 }, { src, start: 2, end: 3 }]).samples.length, 96000);
+  assert.equal(mixPieces([{ src, start: 0, end: 1 }, { src, start: 1, end: 2 }], { joinPause: 0.4 }).samples.length, 96000);
+});
+
+test("A3/A15 cutVoice: joinPause qua tới file, CLI --join-pause; có loudnorm thì in lufs đo được gần −16", async () => {
+  const dir = inbox(sine(N, 300, 0.2));
+  const out = join(tmp(), "loi.wav");
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1 }, { start: 2, end: 3 }], out, joinPause: 0.4 });
+  assert.ok(Math.abs(r.expectedDuration - 2.4) < 0.002, JSON.stringify(r));
+  assert.ok(Math.abs(r.pieces[1].at - 1.4) < 0.002);
+  assert.ok(Number.isFinite(r.lufs) && Math.abs(r.lufs - VOICE_LUFS) <= 1, `lufs ${r.lufs}`);
+  const out2 = join(tmp(), "loi2.wav");
+  const c = spawnSync(process.execPath, [SCRIPT, dir, "--keep", JSON.stringify([{ start: 0, end: 1 }, { start: 2, end: 3 }]), "--out", out2, "--no-loudnorm", "--join-pause", "0.4"], { encoding: "utf8" });
+  assert.equal(c.status, 0, c.stderr);
+  assert.ok(Math.abs(JSON.parse(c.stdout).expectedDuration - 2.4) < 0.002);
+  assert.equal(JSON.parse(c.stdout).lufs, undefined, "--no-loudnorm: không đo lufs");
+  const bad = spawnSync(process.execPath, [SCRIPT, dir, "--keep", JSON.stringify([{ start: 0, end: 1 }]), "--out", out2, "--join-pause", "-1"], { encoding: "utf8" });
+  assert.equal(bad.status, 1);
+});

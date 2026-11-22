@@ -8,7 +8,12 @@ export const SAMPLE_RATE = 48000;
 export const CROSSFADE_SECONDS = 0.01;
 export const EDGE_FADE_SECONDS = 0.005;
 export const MIN_PIECE_SECONDS = 0.1;
-const LOUDNORM = "loudnorm=I=-16:TP=-2:LRA=11";
+/** Chuẩn độ to của lời đã cắt (`media/loi.wav`): −16 LUFS. Đo trên loi.wav của hai clip đã duyệt (2612-01, 2611-01): −16,4. */
+export const VOICE_LUFS = -16;
+const LOUDNORM = `loudnorm=I=${VOICE_LUFS}:TP=-2:LRA=11`;
+/** Ngưỡng "lặng" khi đo khoảng nghỉ sẵn có ở mép đoạn: cùng ngưỡng với detectSpeech (−38 dBFS), cửa sổ 10 ms. */
+export const QUIET_DB = -38;
+const QUIET_WINDOW = 0.01;
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const fail = (m) => new Error(m);
@@ -26,37 +31,72 @@ export function buildKeep(keep, { bo = [], clamp, minLen = MIN_PIECE_SECONDS } =
 }
 
 /**
+ * Số giây lặng liền ở đầu (`side` = "head") hay đuôi ("tail") của khoảng mẫu [s, e) của `src`: đếm từng cửa sổ 10 ms có RMS
+ * dưới `QUIET_DB`, dừng ở cửa sổ đầu tiên có tiếng.
+ */
+export function quietAt(src, s, e, side, { quietDb = QUIET_DB } = {}) {
+  const W = Math.round(QUIET_WINDOW * SAMPLE_RATE);
+  const lim = (10 ** (quietDb / 20)) ** 2;
+  let n = 0;
+  for (let k = 0; (k + 1) * W <= e - s; k++) {
+    const a = side === "head" ? s + k * W : e - (k + 1) * W;
+    let sum = 0;
+    for (let i = a; i < a + W; i++) sum += src[i] * src[i];
+    if (sum / W >= lim) break;
+    n += W;
+  }
+  return n / SAMPLE_RATE;
+}
+
+/**
  * Ghép các đoạn thành MỘT dòng mẫu 48 kHz, chính xác từng mẫu: mỗi đoạn {src: Float32Array, start, end} (giây của nguồn).
  * Chỗ nối giữa hai đoạn không liền nhau được chéo mờ `crossfade` giây, đặt đối xứng quanh điểm nối: đọc thêm nửa đoạn
  * chéo mờ từ phần nguồn nằm NGOÀI hai đoạn (có thể là vài ms của câu bị `bo`, nhỏ dần ≤ −3 dB). Không trừ phần chồng, nên độ dài
  * tổng đúng bằng tổng độ dài các đoạn và mốc `at` không lệch. Luật chéo mờ: công suất đều (cos/sin) cho hai bên không tương quan;
  * khi hai bên tương quan cao (cùng pha) dùng đường thẳng giữ biên độ, để chỗ nối không phồng +3 dB. Hai đoạn liền nhau trong cùng nguồn thì chép thẳng. Đầu đoạn đầu và cuối đoạn cuối mờ `edgeFade` giây.
- * Trả {samples, pieces:[{in, out, at, …phần còn lại của đoạn trừ src}]} (at tính theo giây trên timeline đã cắt).
+ * `joinPause` (giây, mặc định 0 = không chèn): khoảng nghỉ tối thiểu ở mỗi chỗ nối giữa hai đoạn không liền nhau. Phần lặng sẵn có ở đuôi
+ * đoạn trước và đầu đoạn sau (quietAt) được tính vào; thiếu bao nhiêu thì chèn bấy nhiêu mẫu lặng, đuôi đoạn trước và đầu đoạn sau
+ * mờ `crossfade` giây (không chéo mờ ở chỗ đó). Khi chèn, độ dài tổng = tổng các đoạn + phần chèn, và đoạn trước có `pauseAfter` (giây chèn).
+ * Trả {samples, pieces:[{in, out, at, pauseAfter?, …phần còn lại của đoạn trừ src}]} (at tính theo giây trên timeline đã cắt).
  */
-export function mixPieces(input, { crossfade = CROSSFADE_SECONDS, edgeFade = EDGE_FADE_SECONDS } = {}) {
+export function mixPieces(input, { crossfade = CROSSFADE_SECONDS, edgeFade = EDGE_FADE_SECONDS, joinPause = 0 } = {}) {
   const sr = SAMPLE_RATE;
+  if (!(Number.isFinite(joinPause) && joinPause >= 0)) throw fail(`joinPause phải là số giây ≥ 0 (nhận ${joinPause})`);
   const items = input.map((p) => {
     const lim = p.src.length;
     const s = Math.max(0, Math.round(p.start * sr));
     const e = Math.min(lim, Math.round(p.end * sr));
     return { ...p, s, e, len: e - s };
   });
-  const total = items.reduce((a, p) => a + p.len, 0);
+  const joined = (A, B) => A.src === B.src && A.e === B.s;
+  const gaps = items.map((A, i) => {
+    const B = items[i + 1];
+    if (!B || joinPause <= 0 || joined(A, B)) return 0;
+    const have = quietAt(A.src, A.s, A.e, "tail") + quietAt(B.src, B.s, B.e, "head");
+    return Math.max(0, Math.round((joinPause - have) * sr));
+  });
+  const total = items.reduce((a, p, i) => a + p.len + gaps[i], 0);
   const out = new Float32Array(total);
   const pieces = [];
   let at = 0;
-  for (const p of items) {
+  for (const [i, p] of items.entries()) {
     out.set(p.src.subarray(p.s, p.e), at);
     const { src, start, end, s, e, len, ...rest } = p;
-    pieces.push({ in: start, out: end, at: r3(at / sr), ...rest });
+    pieces.push({ in: start, out: end, at: r3(at / sr), ...rest, ...(gaps[i] ? { pauseAfter: r3(gaps[i] / sr) } : {}) });
     p.at = at;
-    at += len;
+    at += len + gaps[i];
   }
   const X = Math.round(crossfade * sr);
   for (let i = 0; i + 1 < items.length; i++) {
     const A = items[i];
     const B = items[i + 1];
-    if (A.src === B.src && A.e === B.s) continue; // liền nhau: không cần chéo mờ
+    if (joined(A, B)) continue; // liền nhau: không cần chéo mờ
+    if (gaps[i]) { // có lặng chèn: mờ ra đuôi A, mờ vào đầu B
+      const fa = Math.min(X, A.len), fb = Math.min(X, B.len);
+      for (let k = 0; k < fa; k++) out[A.at + A.len - 1 - k] *= (k + 0.5) / fa;
+      for (let k = 0; k < fb; k++) out[B.at + k] *= (k + 0.5) / fb;
+      continue;
+    }
     const x = Math.min(X, 2 * Math.floor(Math.min(A.len, B.len) / 2));
     if (x < 2) continue;
     const half = x / 2;
@@ -108,7 +148,8 @@ export function encode(samples, out, { loudnorm }) {
  * Dựng MỘT file lời đã cắt từ voice.wav của thư mục inbox và danh sách đoạn giữ `keep` ([{start,end,inbox?,bo?}] giây của nguồn;
  * `inbox` riêng cho đoạn lấy từ thư mục khác: đường dẫn, hoặc tên thư mục cùng cấp với `inbox`). `bo` (toàn cục hoặc theo đoạn) =
  * các câu bỏ khỏi lời; đoạn còn lại ≤ 0,1 s bị bỏ; `clamp` kẹp đoạn vào ranh giới cảnh. Kết quả 48 kHz mono PCM16, chuẩn hoá
- * loudnorm (I=-16, TP=-2, LRA=11) trừ khi `loudnorm: false`. Trả {out, duration, pieces:[{in,out,at,inbox?}]}.
+ * loudnorm (I = VOICE_LUFS = −16, TP=-2, LRA=11) trừ khi `loudnorm: false`; `joinPause` như mixPieces. Trả {out, duration, expectedDuration,
+ * lufs? (đo trên file đã ghi, chỉ khi có loudnorm), pieces:[{in,out,at,pauseAfter?,inbox?}]}.
  */
 const isRange = (r) => !!r && typeof r === "object" && Number.isFinite(r.start) && Number.isFinite(r.end) && r.start >= 0 && r.end > r.start;
 
@@ -120,7 +161,14 @@ function checkBo(list, label, durationOf) {
   });
 }
 
-export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = true, crossfade, edgeFade, forbid = [] } = {}) {
+/** Độ to tích hợp (LUFS) của một file, đo bằng ffmpeg ebur128; không đọc được thì null. */
+export function measureLufs(file) {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const m = /Summary:[\s\S]*?I:\s*(-?[\d.]+)\s*LUFS/.exec(String(r.stderr));
+  return m ? Number(m[1]) : null;
+}
+
+export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = true, crossfade, edgeFade, joinPause = 0, forbid = [] } = {}) {
   if (!inbox) throw fail("Thiếu thư mục inbox");
   if (!out) throw fail("Thiếu --out");
   if (!Array.isArray(keep) || !keep.length) throw fail("keep phải là mảng [{start,end}] không rỗng");
@@ -157,12 +205,12 @@ export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = tr
     for (const piece of buildKeep([{ ...rest, end: Math.min(k.end, dur) }], { bo: [...bo, ...own], clamp })) input.push({ ...piece, src });
   }
   if (!input.length) throw fail("Sau khi trừ các khoảng bo không còn đoạn nào để giữ");
-  const { samples, pieces } = mixPieces(input, { ...(crossfade !== undefined ? { crossfade } : {}), ...(edgeFade !== undefined ? { edgeFade } : {}) });
+  const { samples, pieces } = mixPieces(input, { joinPause, ...(crossfade !== undefined ? { crossfade } : {}), ...(edgeFade !== undefined ? { edgeFade } : {}) });
   mkdirSync(dirname(outAbs), { recursive: true });
   encode(samples, outAbs, { loudnorm });
   const expectedDuration = r3(samples.length / SAMPLE_RATE);
   const duration = r3((await probe(outAbs)).duration);
-  return { out, duration, expectedDuration, pieces };
+  return { out, duration, expectedDuration, ...(loudnorm ? { lufs: measureLufs(outAbs) } : {}), pieces };
 }
 
 /** Chuẩn bị nhạc nền: lặp nếu ngắn hơn `length`, cắt đúng `length` giây, KHÔNG đổi mức (khuôn đặt level_db). Ghi mp3. */
