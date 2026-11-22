@@ -5,14 +5,16 @@
  *   node scripts/doan-da-dung.mjs --kiem <clip.json> [--config p]            liệt kê đoạn chồng lên đoạn của mã khác (không ghi)
  *   node scripts/doan-da-dung.mjs --ghi <clip.json> [--cho-phep "<ghi chú của chủ kênh>"] [--config p]
  *
- * --ghi thay mọi mục của mã đó bằng các cảnh hiện có trong clip.json. Chồng lên đoạn của mã khác (> 0,05 s, cùng inbox) → thoát 3,
- * không ghi, trừ khi có --cho-phep (mục chồng ghi kèm lý do). --kiem thoát 3 khi có chỗ chồng. `<mã>-fb` tính là cùng mã với `<mã>`.
+ * --ghi thay mọi mục của mã đó bằng các cảnh hiện có trong clip.json. Chồng **lời** lên lời của mã khác (> 0,05 s, cùng inbox, chưa
+ * được phép) → thoát 3, không ghi, trừ khi có --cho-phep (mục chồng ghi kèm lý do). Dùng lại hình (`use: video` ở một phía) chỉ in trong
+ * `canh_bao`, thoát 0. --kiem thoát 3 khi có chỗ chồng lời. --nap đánh dấu chồng lời có sẵn giữa các clip đã dựng là được phép.
+ * `<mã>-fb` tính là cùng mã với `<mã>`.
  * In JSON một dòng. Thoát 0 xong; 3 có chỗ chồng; 1 sai cách dùng hoặc lỗi.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs, isMain } from "./lib/media.mjs";
 import { loadConfig } from "./lib/config.mjs";
-import { docSo, chongLan, doanCuaClip, ghiDoan, napTuDuAn, maGoc } from "./lib/doan-da-dung.mjs";
+import { docSo, chongLan, canhBao, doanCuaClip, ghiDoan, napTuDuAn, maGoc } from "./lib/doan-da-dung.mjs";
 
 if (isMain(import.meta.url)) {
   const { flags } = parseArgs(process.argv.slice(2));
@@ -25,8 +27,9 @@ if (isMain(import.meta.url)) {
       process.stdout.write(`${JSON.stringify({ ok: true, muc: r.so.length, du_an: r.du_an, chong: r.chong })}\n`);
     } else if (typeof flags.kiem === "string") {
       const clip = clipOf(flags.kiem);
-      const chong = chongLan(docSo(work), clip.goc ?? clip.code, doanCuaClip(clip, maGoc(clip.goc ?? clip.code)));
-      process.stdout.write(`${JSON.stringify({ ok: !chong.length, chong })}\n`);
+      const so = docSo(work), ma = clip.goc ?? clip.code, doan = doanCuaClip(clip, maGoc(ma));
+      const chong = chongLan(so, ma, doan), canh_bao = canhBao(so, ma, doan);
+      process.stdout.write(`${JSON.stringify({ ok: !chong.length, chong, canh_bao })}\n`);
       process.exit(chong.length ? 3 : 0);
     } else if (typeof flags.ghi === "string") {
       const clip = clipOf(flags.ghi);
