@@ -199,7 +199,7 @@ test("bam: chỉ cho bấm khi bản ghi vẫn là started của chính lần ch
 test("bam: lần chạy khác đã ghi đè (nonce khác) → 6, không bấm", () => {
   const e = setup();
   const a = start(e);
-  start(e);
+  assert.equal(start(e, { now: NOW + 31 * 60000 }).exitCode, 0, "started cũ quá 30 phút: lần sau được ghi đè");
   assert.equal(bam({ resultFile: e.R, runNonce: a.runNonce }).exitCode, 6);
 });
 
@@ -284,4 +284,68 @@ test("CLI: bat-dau → bam → ket-qua chạy hết đường, mã thoát theo b
   r = run("lam-gi");
   assert.equal(r.status, 1);
   assert.ok(readdirSync(e.P).includes("tiktok-ket-qua.json"));
+});
+
+// ---------- Fix round 1 ----------
+
+test("M-1 batDau: started của lần chạy khác còn mới (< 30 phút) → 1, không ghi đè; cũ hơn 30 phút hay --force-rerun → được", () => {
+  const e = setup();
+  const a = start(e);
+  const b = start(e, { now: NOW + 10 * 60000 });
+  assert.equal(b.exitCode, 1);
+  assert.match(b.message, /lần chạy khác/);
+  assert.equal(rec(e).runNonce, a.runNonce);
+  const c = start(e, { now: NOW + 31 * 60000 });
+  assert.equal(c.exitCode, 0);
+  assert.notEqual(rec(e).runNonce, a.runNonce);
+  const d = start(e, { now: NOW + 32 * 60000, forceRerun: true });
+  assert.equal(d.exitCode, 0);
+  assert.equal(rec(e).runNonce, d.runNonce);
+});
+
+test("M-3 bam: giờ hẹn đã qua hay còn dưới 15 phút → 5; gói đổi sau bat-dau → 3; cả hai không ghi clicking", () => {
+  const e = setup();
+  const r0 = start(e);
+  const T = Date.parse(SCHEDULE);
+  const qua = bam({ resultFile: e.R, runNonce: r0.runNonce, now: T + 60000 });
+  assert.equal(qua.exitCode, 5);
+  assert.equal(bam({ resultFile: e.R, runNonce: r0.runNonce, now: T - 14 * 60000 }).exitCode, 5);
+  assert.equal(rec(e).state, "started");
+  for (const ten of ["clip.mp4", "cover.jpg", "caption.txt"]) {
+    const f = setup();
+    const s0 = start(f);
+    writeFileSync(join(f.out, ten), "doi sau bat-dau");
+    const r = bam({ resultFile: f.R, runNonce: s0.runNonce, now: NOW + 60000 });
+    assert.equal(r.exitCode, 3, ten);
+    assert.equal(rec(f).state, "started");
+    assert.equal(ketQua({ resultFile: f.R, runNonce: s0.runNonce, state: "failed", message: r.message }).exitCode, 4);
+  }
+  const ok = setup();
+  const o0 = start(ok);
+  assert.equal(bam({ resultFile: ok.R, runNonce: o0.runNonce, now: T - 16 * 60000 }).exitCode, 0);
+});
+
+test("M-7 duong: chế độ thu_cong/trinh_duyet không cần file (ghi_lich chạy được khi file vắng); chrome thiếu file → 1", () => {
+  for (const mode of ["thu_cong", "trinh_duyet"]) {
+    const e = setup({ mode });
+    const r = spawnSync(process.execPath, [SCRIPT, "duong", "--file", join(e.root, "da-doi-ten.mp4"), "--config", e.configPath], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stdout);
+    assert.equal(JSON.parse(r.stdout).route, mode);
+  }
+  const c = setup();
+  const r = spawnSync(process.execPath, [SCRIPT, "duong", "--file", join(c.root, "khong.mp4"), "--config", c.configPath], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+});
+
+test("M-8 ngưỡng null/sai báo lỗi ở cả chonDuongTiktok và batDau; mô tả dung lượng không bao giờ bằng ngưỡng", () => {
+  assert.throws(() => chonDuongTiktok({ mode: "chrome", bytes: 1, maxBytes: null }), /chromeUploadMaxBytes/);
+  assert.throws(() => chonDuongTiktok({ mode: "chrome", bytes: 1, maxBytes: 0 }), /chromeUploadMaxBytes/);
+  const e = setup();
+  assert.equal(start(e, { config: { ...e.config, chromeUploadMaxBytes: null } }).exitCode, 1);
+  const n = chonDuongTiktok({ mode: "chrome", bytes: 14_600_000 });
+  assert.equal(n.mb, "14,6");
+  assert.equal(n.nguong_mb, "10");
+  assert.equal(chonDuongTiktok({ mode: "chrome", bytes: 10_000_001 }).mb, "10,000001");
+  assert.equal(chonDuongTiktok({ mode: "chrome", bytes: 10_050_000 }).mb, "10,05");
+  assert.equal(chonDuongTiktok({ mode: "chrome", bytes: 11_500_000, maxBytes: 8_500_000 }).nguong_mb, "8,5");
 });

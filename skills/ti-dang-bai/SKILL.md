@@ -31,11 +31,13 @@ MA="2612-01"; P="$WORK/$MA"
 F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"   # thư mục gói: "Clip NN - <mã>_…" hay dạng cũ "YYYY-MM-DD_<mã>_…", luôn lấy theo File cuối
 CUT=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write((c.nhay_cam??[]).some(h=>h.quyet_facebook!=null&&h.quyet_facebook!==h.quyet)?"1":"")' "$P/clip.json")
 if [ -n "$CUT" ]; then FF="$OUT/clip-facebook.mp4"; PF="$WORK/$MA-fb"; else FF="$F"; PF="$P"; fi   # file và dự án đăng Facebook (mục 4)
-ROUTE=$(node "$REPO/scripts/tiktok-chrome.mjs" duong --file "$F" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).route??""')   # thu_cong | trinh_duyet | chrome
+DUONG=$(node "$REPO/scripts/tiktok-chrome.mjs" duong --file "$F"); ROUTE=$(printf '%s' "$DUONG" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).route??""')   # thu_cong | trinh_duyet | chrome; DUONG có mb, nguong_mb
 SO=$(basename "$OUT" | sed -n 's/^Clip 0*\([0-9][0-9]*\) - .*/\1/p')   # số Clip để nói với chủ kênh; trống (thư mục dạng cũ) thì nói "clip <mã>"
 ```
 
-`ROUTE` là đường TikTok của **clip này**: `thu_cong` (chế độ `thu_cong`, hoặc chế độ `chrome` mà clip nặng hơn ngưỡng), `trinh_duyet`, hay `chrome` (clip nhẹ). `ROUTE` trống (lệnh lỗi, thiếu `F`) → dừng như thiếu file ở điều kiện #7. Mọi chỗ dưới đây chia theo `ROUTE`, không theo `MODE`.
+`ROUTE` là đường TikTok của **clip này**: `thu_cong` (chế độ `thu_cong`, hoặc chế độ `chrome` mà clip nặng hơn ngưỡng), `trinh_duyet`, hay `chrome` (clip nhẹ). Chế độ `thu_cong`/`trinh_duyet`: `ROUTE` = `MODE`, không cần file (như trước). Chế độ `chrome`: `ROUTE` trống (lệnh lỗi, thiếu `F`) → `schedule_tiktok` dừng như thiếu file ở điều kiện #7; `ghi_lich` không cần `ROUTE` (mục 5). Mọi chỗ dưới đây chia theo `ROUTE`, không theo `MODE`.
+
+**Đường tay** của một clip = chủ kênh đăng TikTok tay từ `dang-tiktok.txt`: `ROUTE` = `thu_cong` (chế độ `thu_cong`, hay `chrome` với clip nặng), hoặc clip nhẹ mà công cụ Chrome không nhận file (`references/chrome.md` bước 2.3: em ghi `failed` rồi làm mục 3). Đường tay ở chế độ `chrome` luôn có `$OUT/dang-tiktok.txt`.
 
 Biến shell không giữ giữa các lần gọi Bash: dán lại khối này ở đầu mỗi lệnh.
 
@@ -201,7 +203,7 @@ Lệnh tự ghi `postedAt` (giờ lên sóng muộn nhất) khi cả hai khoá �
 - Cả `tiktok` và `facebook` đều `skipped` → `ok:true`, `next` = `Lỗi`, `log` "chủ kênh bỏ cả hai nền tảng" (Điều phối: "dừng ở đây").
 - Đã có cả `tiktok` và `facebook` → `Đã hẹn giờ Facebook`.
 - Có `tiktok`, chưa có `facebook` → `Đã hẹn giờ TikTok` (vòng sau Điều phối giao `schedule_facebook`).
-- Có `facebook`, chưa có `tiktok`, `ROUTE` = `thu_cong` → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6.
+- Có `facebook`, chưa có `tiktok`, clip đi đường tay → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6 (kèm câu mở đầu "Clip <SO> …" của chế độ `chrome`). `ghi_lich` không tính lại `ROUTE` và không cần file clip: đường tay = `MODE` = `thu_cong`, hoặc `MODE` = `chrome` và `$OUT/dang-tiktok.txt` có (`ls "$OUT/dang-tiktok.txt"`); `MODE` = `trinh_duyet` không bao giờ là đường tay.
 
 `outputs` luôn có các cột vừa ghi (`Hẹn TikTok`/`Link TikTok` hay `Hẹn Facebook`/`Link Facebook`; nền tảng bị bỏ: `Hẹn …` = `bỏ`), kể cả khi `next` là `Chờ anh`. Mã băm gói đã được Điều phối kiểm trước khi giao `ghi_lich` TikTok; em không ghi lịch nếu lời giao việc không nói đã kiểm.
 
@@ -216,9 +218,12 @@ Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `ROUTE` = `thu_cong`)
  "log":"gói đăng đủ 5 file; facebook scheduled …"}
 ```
 
-- Chế độ `chrome` mà clip nặng (`ROUTE` = `thu_cong`): `needs_owner` mở đầu bằng "Clip <SO> nặng <dung lượng, MB, một chữ số thập phân> MB, quá 10 MB nên em không hẹn qua Chrome được: anh đăng tay TikTok clip này giúp em." rồi nguyên câu hỏi trên (`SO` trống thì "Clip <mã>"; ngưỡng khác 10 MB thì ghi đúng ngưỡng). Chủ kênh nhìn câu này là biết clip nào phần mình.
+- Chế độ `chrome`, đường tay: `needs_owner` mở đầu bằng một câu nói vì sao clip này phần chủ kênh, rồi nguyên câu hỏi trên (`SO` trống thì "Clip <mã>"):
+  - clip nặng (`ROUTE` = `thu_cong`): "Clip <SO> nặng <mb> MB, hơn mức <nguong_mb> MB nên em không hẹn qua Chrome được: anh đăng tay TikTok clip này giúp em." (`mb`, `nguong_mb` lấy nguyên từ `DUONG`, không tự làm tròn);
+  - clip nhẹ mà công cụ Chrome không nhận file: "Clip <SO>: công cụ Chrome không nhận file (<lý do nguyên văn>) nên em không hẹn được: anh đăng tay TikTok clip này giúp em."
+  Chủ kênh nhìn câu này là biết clip nào phần mình.
 - `ghi_lich` TikTok: `outputs` có `Hẹn TikTok` (giờ Việt Nam `YYYY-MM-DD HH:MM`, `bỏ` khi `Bỏ`) và `Link TikTok`. `ghi_lich` Facebook, `schedule_facebook`: `outputs` có `Hẹn Facebook`, `Link Facebook`.
-- Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` câu "Gói đăng TikTok đã sẵn ở <OUT>/dang-tiktok.txt, anh hẹn được ngay". Câu hỏi TikTok được hỏi sau khi Facebook xong.
+- Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` câu "Gói đăng TikTok đã sẵn ở <OUT>/dang-tiktok.txt, anh hẹn được ngay" (chế độ `chrome`: đặt câu mở đầu "Clip <SO> …" ở trên ngay trước câu này). Câu hỏi TikTok được hỏi sau khi Facebook xong.
 - Điều kiện mục 1 không đạt: `ok:false`, `next` = trạng thái hiện tại, `log` nêu điều kiện. Lỗi luôn kèm: nền tảng, chữ lỗi hoặc mã thoát nguyên văn, việc chủ kênh cần làm.
 
 ## 7. Lần đăng thử có chủ kênh theo dõi (trước khi bật tự đăng)

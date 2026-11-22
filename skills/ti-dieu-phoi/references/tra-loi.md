@@ -31,7 +31,7 @@ Mỗi câu trả lời, theo thứ tự:
 | `hoi` Duyệt, `can_dang_nhap` Duyệt, `loi` Duyệt | → `Trạng thái trước`, giao vai của trạng thái đó kèm ghi chú |
 | Bỏ trước bước đăng (`kiem_duyet`, `ke_hoach`, `nhay_cam`, `hoi` với trước từ `Chờ duyệt kế hoạch` tới `Đang dựng`) | → `Ý tưởng`, `Lý do` = lý do chủ kênh ghi |
 | Bỏ ở bước đăng (`hoi`, `can_dang_nhap` với trước từ `Sẵn sàng`): "dừng ở đây" | → `Lỗi`, `Lý do` = "chủ kênh dừng clip này", `Chờ vì` = `loi`. Không đăng thêm gì |
-| `dang_tiktok_khong_ro` Duyệt | Giao `ti-dang-bai` `ghi_lich` (chỉ ghi lịch, không tải) → `Đã hẹn giờ TikTok` |
+| `dang_tiktok_khong_ro` Duyệt | Giao `ti-dang-bai` `ghi_lich` (chỉ ghi lịch, không tải) kèm ghi chú của chủ kênh (giờ đúng nếu anh đã sửa tay) → `Đã hẹn giờ TikTok` |
 | `dang_tiktok_khong_ro` Sửa | → `Sẵn sàng`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true`. Một lần cho mỗi mã và nền tảng (đếm trong `Nhật ký`); lần thứ hai thì hỏi lại |
 | `dang_tiktok_khong_ro` Bỏ | `ghi_lich` TikTok `skipped` → `Đã hẹn giờ TikTok` (Facebook đi tiếp) |
 | `dang_facebook_khong_ro` Duyệt / Bỏ | `ghi_lich` Facebook (ghi lịch, hoặc `skipped`). Trước = `Sẵn sàng` (đường tay: `thu_cong`, hay `chrome` với clip nặng): chỉ đổi `Chờ vì` sang `tu_dang_tiktok`; trước = `Đã hẹn giờ TikTok` (`trinh_duyet`, `chrome` với clip nhẹ): → `Đã hẹn giờ Facebook` |
