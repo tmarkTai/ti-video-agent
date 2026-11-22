@@ -286,3 +286,13 @@ test("classifyReviewHits: đếm giu theo pattern; dư mà có cat/che -> ky_thu
   assert.equal(k("m", "transcript", 2), "co9", "tier C mà action dừng -> cờ 9");
   assert.equal(r.length, hits.length);
 });
+
+test("m-2: hai pattern cùng chuẩn hoá về một chuỗi (\"đm\", \"đ.m\") chỉ ra một hit, giữ pattern đứng trước", () => {
+  const list = loadList([{ tier: "B", category: "chui_the", patterns: ["đm", "đ.m"], action: "de_nghi_che" }]);
+  const t = { segments: [seg([W("Ôi", 1, 1.2), W("đ.m", 1.3, 1.5), W("mệt", 1.6, 1.9)])] };
+  const r = scanTranscript(t, list);
+  assert.equal(r.hits.length, 1);
+  assert.equal(r.hits[0].pattern, "đm");
+  assert.equal(r.counts.B, 1);
+  assert.equal(scanText("đm thật", list).hits.length, 1);
+});

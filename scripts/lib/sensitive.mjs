@@ -103,7 +103,7 @@ function findHits(flat, list, source, { duration = Infinity } = {}) {
   const seen = new Set();
   const hits = [];
   for (const { e, p, i, j } of kept) {
-    const key = `${e.category}|${p.text}|${i}`;
+    const key = `${e.category}|${i}|${j}`; // hai pattern chuẩn hoá về cùng chuỗi chỉ ra một hit (giữ pattern đứng trước)
     if (seen.has(key)) continue;
     seen.add(key);
     const first = flat[i];
