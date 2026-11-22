@@ -6,7 +6,8 @@
  *
  *   node scripts/caption-sync-check.mjs <thư mục dự án> [--voice <wav>] [--captions <html>]
  *
- * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, spots:[{index,start,text,onset,offset,state}], groups}.
+ * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, spots:[{index,start,text,onset,offset,state}], bo_qua:{n, onsets}, groups}.
+ * bo_qua: onset không đo vì một nhóm hiện từ trước chỗ ngừng còn hiện qua nó (m-3); n lớn thì kiểm tay các onset đó.
  * state: khop | som (hiện sớm, offset âm) | tre (trễ sau onset, offset dương; chỉ khi chính onset đó đo được) | khong_do_duoc
  * (thiếu điểm đo: nhóm rải đều để kiểm tay, onset/offset null) | khong_co_tieng. coverage = số điểm đo được / 5 (ít nhóm hơn thì / số
  * nhóm). ok khi không điểm đo được nào lệch quá 0,25 s VÀ coverage ≥ 0,5. Thoát 0 khi ok, 3 khi không ok, 1 khi thiếu file/đối số.

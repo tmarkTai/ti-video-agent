@@ -56,16 +56,17 @@ const r3 = (x) => Math.round(x * 1000) / 1000;
  * Với mỗi onset ≥ `from` (giờ tắt thẻ tiêu đề − dung sai: phụ đề không được hiện trước đó), ghép nhóm phụ đề có giờ bắt đầu gần onset
  * nhất trong ±LATE_REACH, chỉ lấy nhóm bắt đầu trong khoảng lặng ngay trước onset hoặc trong chính đoạn tiếng đó (nhóm giữa đoạn tiếng
  * trước thuộc đoạn trước). Onset không có nhóm nào như vậy, hay đang có một nhóm hiện từ trước chỗ ngừng và còn hiện qua onset (có `e`),
- * thì không đo được (bỏ). Từ các onset đo được, chọn tối đa `count` điểm rải đều.
+ * thì không đo được (bỏ; onset bỏ vì nằm dưới nhóm trước được đẩy vào mảng `skipped` nếu truyền vào, m-3). Từ các onset đo được, chọn tối đa `count` điểm rải đều.
  * Trả [{index, start, text, onset, offset, state}] với state khop | som | tre (chỉ khi chính onset đó có nhóm để so).
  */
-export function pickOnsetSpots(groups, speech, { tolerance = TOLERANCE, from = -Infinity, count = SPOTS } = {}) {
+export function pickOnsetSpots(groups, speech, { tolerance = TOLERANCE, from = -Infinity, count = SPOTS, skipped = null } = {}) {
   const usable = [];
   speech.forEach((iv, k) => {
     if (iv.start < from - 1e-9) return;
     const lo = k > 0 ? speech[k - 1].end - ONSET_SLACK : -Infinity;
     // một nhóm hiện từ trước chỗ ngừng và còn hiện qua onset: chữ đầu đoạn tiếng đã nằm trong nhóm đó, không có mốc để đo
-    if (groups.some((g) => g.e !== null && g.e !== undefined && g.s < iv.start - tolerance && g.e > iv.start + 1e-9)) return;
+    const under = groups.findIndex((g) => g.e !== null && g.e !== undefined && g.s < iv.start - tolerance && g.e > iv.start + 1e-9);
+    if (under >= 0) { skipped?.push({ onset: r3(iv.start), under }); return; }
     let best = -1;
     groups.forEach((g, i) => {
       if (g.s < lo || g.s >= iv.end || Math.abs(g.s - iv.start) > LATE_REACH) return;
@@ -136,7 +137,8 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
   const speech = raw.length ? refineOnsets(decode(voice), raw) : raw;
   const tEnd = titleEnd !== undefined ? titleEnd : titleEndOf(projectDir);
   const target = Math.min(SPOTS, groups.length);
-  const measured = speech.length ? pickOnsetSpots(groups, speech, { tolerance, from: tEnd === null ? -Infinity : tEnd - tolerance, count: target }) : [];
+  const skipped = [];
+  const measured = speech.length ? pickOnsetSpots(groups, speech, { tolerance, from: tEnd === null ? -Infinity : tEnd - tolerance, count: target, skipped }) : [];
   const used = new Set(measured.map((x) => x.index));
   const fill = pickSpots(groups).filter((i) => !used.has(i)).slice(0, target - measured.length)
     .map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, onset: null, offset: null, state: speech.length ? "khong_do_duoc" : "khong_co_tieng" }));
@@ -151,6 +153,7 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
     maxAbsOffset: measured.length ? Math.max(...measured.map((x) => Math.abs(x.offset))) : null,
     titleEnd: tEnd,
     spots,
+    bo_qua: { n: skipped.length, onsets: skipped.map((x) => x.onset) },
     groups: groups.length,
     voice,
     captions,

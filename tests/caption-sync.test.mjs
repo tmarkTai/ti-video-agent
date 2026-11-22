@@ -189,3 +189,17 @@ test("A5/B3 tiếng hít hơi nhỏ trước câu: onset lấy ở chỗ tiếng
   assert.equal(m[0].state, "khop");
   assert.equal(r.ok, true);
 });
+
+test("m-3 onset bị bỏ vì nằm dưới đuôi nhóm trước được đếm ra (bo_qua), không bỏ im lặng", async () => {
+  // nhóm 1 bắt đầu 3,0 (trong chỗ ngừng 3,0–3,4), data-e 3,5 > onset 3,4 -> onset 3,4 không đo được
+  const P = project([[1, 3], [3.4, 6], [7, 9]], [1.0, 3.0, 7.02]);
+  const r = await checkCaptionSync(P);
+  assert.equal(r.bo_qua.n, 1, JSON.stringify(r.bo_qua));
+  assert.ok(Math.abs(r.bo_qua.onsets[0] - 3.4) < 0.03);
+  assert.deepEqual(r.spots.filter((x) => x.offset !== null).map((x) => x.index), [0, 2]);
+  const sp = [{ start: 1, end: 3 }, { start: 3.8, end: 6 }];
+  const g = [{ s: 1.0, e: 2.0, text: "a" }, { s: 2.5, e: 4.6, text: "b" }];
+  const boQua = [];
+  pickOnsetSpots(g, sp, { skipped: boQua });
+  assert.deepEqual(boQua, [{ onset: 3.8, under: 1 }]);
+});
