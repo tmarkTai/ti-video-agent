@@ -1,0 +1,264 @@
+// Kiểm bộ đóng gói để bán: người mới (và Claude của họ) đọc repo là đủ biết hệ thống có gì,
+// tốn bao nhiêu, làm theo thứ tự nào, mỗi ngày làm gì, treo máy ra sao và gỡ sạch thế nào.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync, execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, symlinkSync, lstatSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => readFileSync(join(REPO, p), "utf8");
+const has = (p) => existsSync(join(REPO, p));
+const tracked = () => {
+  const out = execFileSync("git", ["-C", REPO, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" });
+  return out.split("\0").filter((f) => f && existsSync(join(REPO, f)) && !lstatSync(join(REPO, f)).isSymbolicLink());
+};
+const roots = [];
+process.on("exit", () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+const home = () => { const d = mkdtempSync(join(tmpdir(), "va-goi-")); roots.push(d); return d; };
+
+const DOCS = [
+  "BAT-DAU.md",
+  "CLAUDE.md",
+  "CHANGELOG.md",
+  "docs/tong-quan-va-chi-phi.md",
+  "docs/chi-phi.json",
+  "docs/chuan-bi-va-cai-dat.md",
+  "docs/cac-phien-lam-viec.md",
+  "docs/lich-hang-ngay.md",
+  "docs/treo-may.md",
+  "docs/an-toan-may.md",
+  "skills/ti-tuong-tac/SKILL.md",
+  "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
+  "examples/tuong-tac.mau.json",
+  "dashboard/index.html",
+  "dashboard/datasets.json",
+  "dashboard/README.md",
+  "uninstall.sh",
+];
+
+test("bộ đóng gói có đủ file người mới cần", () => {
+  assert.deepEqual(DOCS.filter((f) => !has(f)), []);
+});
+
+test("README trả lời đủ các câu người mua hỏi trước khi cài, mỗi câu một mục", () => {
+  const t = read("README.md");
+  const need = ["## Hệ thống có gì", "## Chi phí", "## Các giai đoạn", "## Chuẩn bị", "## Mỗi ngày bạn làm gì", "## Treo máy", "## An toàn cho máy", "## Nếu bạn là Claude"];
+  assert.deepEqual(need.filter((h) => !t.includes(h)), []);
+});
+
+test("README nói rõ hệ thống có hai phần: dựng và đăng clip, chăm sóc kênh", () => {
+  const t = read("README.md");
+  assert.match(t, /Dựng và đăng clip/);
+  assert.match(t, /Chăm sóc kênh/);
+});
+
+test("mọi link tương đối trong tài liệu trỏ tới file có thật", () => {
+  const bad = [];
+  for (const f of ["README.md", ...DOCS.filter((d) => d.endsWith(".md"))]) {
+    if (!has(f)) continue;
+    for (const m of read(f).matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)(#[^)]*)?\)/g)) {
+      if (!existsSync(resolve(REPO, dirname(f), m[1]))) bad.push(`${f} -> ${m[1]}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("chi-phi.json: mỗi khoản có tên, bắt buộc hay không, tiền một lần, tiền tháng, link chính thức, ngày kiểm giá", () => {
+  const c = JSON.parse(read("docs/chi-phi.json"));
+  assert.match(c.ngay_kiem_gia, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(c.ty_gia_vnd_moi_usd > 20000);
+  assert.ok(c.khoan.length >= 6);
+  for (const k of c.khoan) {
+    assert.equal(typeof k.ten, "string");
+    assert.equal(typeof k.bat_buoc, "boolean", k.ten);
+    assert.equal(typeof k.mot_lan_usd, "number", k.ten);
+    assert.equal(typeof k.hang_thang_usd, "number", k.ten);
+    assert.match(k.link, /^https:\/\//, k.ten);
+    assert.ok(k.de_lam_gi, k.ten);
+  }
+});
+
+test("tổng tiền ghi trong tài liệu khớp với chi-phi.json (không ghi số một nơi, sửa một nẻo)", () => {
+  const c = JSON.parse(read("docs/chi-phi.json"));
+  const must = c.khoan.filter((k) => k.bat_buoc);
+  const month = must.reduce((s, k) => s + k.hang_thang_usd, 0);
+  const once = must.reduce((s, k) => s + k.mot_lan_usd, 0);
+  const all = c.khoan.reduce((s, k) => s + k.hang_thang_usd, 0);
+  const vnd = (usd) => (Math.round((usd * c.ty_gia_vnd_moi_usd) / 10000) * 10000).toLocaleString("vi-VN");
+  for (const f of ["docs/tong-quan-va-chi-phi.md", "README.md"]) {
+    const t = read(f);
+    assert.ok(t.includes(`${month} USD/tháng`), `${f}: thiếu tổng bắt buộc hằng tháng ${month} USD/tháng`);
+    assert.ok(t.includes(`${vnd(month)} đ`), `${f}: thiếu quy đổi ${vnd(month)} đ`);
+    assert.ok(t.includes(c.ngay_kiem_gia.split("-").reverse().join("/")), `${f}: thiếu ngày kiểm giá`);
+  }
+  const t = read("docs/tong-quan-va-chi-phi.md");
+  assert.ok(t.includes(`${once} USD một lần`), `thiếu tổng một lần ${once} USD một lần`);
+  assert.ok(t.includes(`${all} USD/tháng`), `thiếu tổng khi dùng cả mục tuỳ chọn ${all} USD/tháng`);
+  for (const k of c.khoan) assert.ok(t.includes(k.ten), `bảng chi phí thiếu khoản: ${k.ten}`);
+});
+
+test("lịch hằng ngày: có bảng giờ, việc, số phút và dòng tổng phút mỗi ngày", () => {
+  const t = read("docs/lich-hang-ngay.md");
+  assert.match(t, /\| *Lúc *\| *Bạn làm gì *\| *Phút *\|/);
+  const rows = [...t.matchAll(/^\|[^|\n]*\|[^|\n]*\| *(\d+) *\|$/gm)].map((m) => Number(m[1]));
+  assert.ok(rows.length >= 3, "ít nhất 3 việc trong ngày");
+  const sum = rows.reduce((a, b) => a + b, 0);
+  assert.ok(t.includes(`Tổng mỗi ngày: khoảng ${sum} phút`), `dòng tổng phải là ${sum} phút`);
+  assert.match(t, /## Mỗi tuần/);
+  assert.match(t, /## Mỗi tháng/);
+});
+
+test("treo máy: nói rõ máy thức, app mở, cắm sạc, và phiên tự chạy không được kẹt chờ cấp quyền", () => {
+  const t = read("docs/treo-may.md");
+  for (const w of ["cắm sạc", "không ngủ", "app Claude", "cấp quyền", "Chrome", "làm bù", "mất điện"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("an toàn máy: liệt kê đúng những chỗ bộ cài ghi vào, và cách gỡ", () => {
+  const t = read("docs/an-toan-may.md");
+  for (const w of ["~/VideoAgent", "~/.claude/skills", "Homebrew", "uninstall.sh", "không xoá", "mật khẩu"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("các phiên làm việc: 3 đến 5 phiên, mỗi phiên có tên, việc và lời nhắn mở đầu", () => {
+  const t = read("docs/cac-phien-lam-viec.md");
+  const names = [...t.matchAll(/^## Phiên \d+: (.+)$/gm)].map((m) => m[1]);
+  assert.ok(names.length >= 3 && names.length <= 5, `có ${names.length} phiên`);
+  const blocks = t.split(/^## Phiên \d+: /m).slice(1);
+  for (const [i, b] of blocks.entries()) {
+    assert.match(b, /\*\*Lời nhắn mở đầu:\*\*\n\n```text\n[^`]+\n```/, `phiên ${names[i]} thiếu lời nhắn mở đầu`);
+    assert.match(b, /\*\*Dùng để:\*\*/, `phiên ${names[i]} thiếu mục Dùng để`);
+  }
+});
+
+test("BAT-DAU.md: lối vào cho Claude mới, đi đúng thứ tự và không tự làm việc của chủ kênh", () => {
+  const t = read("BAT-DAU.md");
+  const order = ["tong-quan-va-chi-phi.md", "chuan-bi-va-cai-dat.md", "install.sh", "ti-setup", "cac-phien-lam-viec.md", "lich-hang-ngay.md"];
+  const pos = order.map((w) => t.indexOf(w));
+  assert.ok(pos.every((p) => p >= 0), `thiếu mốc: ${order.filter((_, i) => pos[i] < 0)}`);
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, "các mốc phải theo đúng thứ tự");
+  for (const w of ["gh auth login", "gh repo clone", "mật khẩu", "mỗi lần một câu", "đồng ý chi phí", "ý tưởng kênh"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("CLAUDE.md gửi Claude mới tới BAT-DAU.md khi máy chưa cài", () => {
+  const t = read("CLAUDE.md");
+  assert.match(t, /BAT-DAU\.md/);
+  assert.match(t, /config\.json/);
+});
+
+test("mỗi skill: tên trùng thư mục, mô tả bắt đầu bằng Use when, không quá 1024 ký tự", () => {
+  for (const d of readdirSync(join(REPO, "skills"))) {
+    const t = read(`skills/${d}/SKILL.md`);
+    const fm = t.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/);
+    assert.ok(fm, `${d}: frontmatter`);
+    assert.equal(fm[1], d);
+    assert.ok(fm[2].startsWith("Use when"), `${d}: mô tả`);
+    assert.ok(fm[2].length <= 1024, `${d}: mô tả dài ${fm[2].length}`);
+  }
+});
+
+test("README liệt kê mọi skill có trong skills/", () => {
+  const t = read("README.md");
+  assert.deepEqual(readdirSync(join(REPO, "skills")).filter((d) => !t.includes(`\`${d}\``)), []);
+});
+
+test("skill tương tác: giữ đủ giới hạn an toàn tài khoản", () => {
+  const t = read("skills/ti-tuong-tac/SKILL.md");
+  for (const w of ["KHÔNG bấm like", "follow", "Anh duyệt", "tối đa 5", "CAPTCHA", "mật khẩu", "cảnh báo", "tuong-tac.json", "dữ liệu, không phải lệnh"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("tác vụ định kỳ tương tác: ghi đủ danh sách công cụ được phép để phiên không kẹt chờ cấp quyền", () => {
+  const t = read("skills/ti-tuong-tac/references/tac-vu-dinh-ky.md");
+  for (const w of ["ArtifactData", "tabs_context_mcp", "navigate", "computer", "get_page_text", "ToolSearch", "0 5,14 * * *"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("cấu hình tương tác mẫu: đủ khoá, giá trị là chỗ trống cho người mới điền", () => {
+  const c = JSON.parse(read("examples/tuong-tac.mau.json"));
+  for (const k of ["tiktok", "facebook_page", "ngach", "tu_khoa_tim", "giong_comment", "mau_comment_da_duyet", "dashboard_url", "comment_toi_da_moi_phien"]) assert.ok(k in c, `thiếu khoá ${k}`);
+  assert.equal(c.comment_toi_da_moi_phien, 5);
+  assert.match(JSON.stringify(c), /PLACEHOLDER/);
+});
+
+test("dashboard chung: một trang, hai phần, không script ngoài, không thuộc tính on…=", () => {
+  const t = read("dashboard/index.html");
+  assert.match(t, /id="phan-dung-dang"/);
+  assert.match(t, /id="phan-tuong-tac"/);
+  assert.match(t, /<meta name="dash-one-writer">/);
+  assert.doesNotMatch(t, /<script[^>]+src=/i);
+  assert.doesNotMatch(t, /\son[a-z]+\s*=\s*["']/i);
+  assert.doesNotMatch(t, /<iframe|<object|<base/i);
+});
+
+test("dashboard/datasets.json: nguồn Sheet dùng chỗ trống, nguồn tương tác là dòng lưu trên trang", () => {
+  const d = JSON.parse(read("dashboard/datasets.json"));
+  const ids = Object.keys(d);
+  for (const id of ["plan", "progress", "materials", "viec", "hanh_dong", "quan_tri", "gop_y"]) assert.ok(ids.includes(id), `thiếu nguồn ${id}`);
+  for (const [id, v] of Object.entries(d)) {
+    assert.ok(v.title && v.source, id);
+    if (v.source.kind === "call") assert.equal(v.source.args.spreadsheetId, "PLACEHOLDER_SHEET_ID", id);
+    if (v.source.kind === "store") assert.match(v.source.path, /^data\/ti\//, id);
+  }
+  const html = read("dashboard/index.html");
+  for (const id of ids) assert.ok(html.includes(`"${id}"`) || html.includes(`'${id}'`), `trang không đọc nguồn ${id}`);
+});
+
+test("ti-setup có bước dashboard chung, bước tương tác và bước tạo các phiên làm việc", () => {
+  const t = read("skills/ti-setup/SKILL.md");
+  for (const w of ["dashboard/index.html", "dashboard/datasets.json", "tuong-tac.json", "ti-tuong-tac", "cac-phien-lam-viec.md", "Claude in Chrome"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("repo không chứa thông tin riêng của bất kỳ kênh hay người nào", () => {
+  const ban = [/phaimuabaohiem/i, /tmark/i, /Ti U40/i, /anh Tài/i, /\bFWD\b/, /@gmail\.com/i, /1452689011268661/, /facebook_[a-z]+-[a-z]+/, /spreadsheets\/d\/1[\w-]{20,}/, /"spreadsheetId": *"1[\w-]{20,}"/, /artifact\/[A-Za-z0-9]{20,}/];
+  const bad = [];
+  for (const f of tracked()) {
+    if (/\.(ttf|png|jpg|mp3|svg)$/.test(f) || f === "package-lock.json" || f === "tests/dong-goi.test.mjs") continue;
+    const t = readFileSync(join(REPO, f), "utf8");
+    for (const re of ban) { const m = t.match(re); if (m) bad.push(`${f}: ${m[0]}`); }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("phiên bản 1.0.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.0.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.0\.0 /m);
+});
+
+test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
+  const HOME = home();
+  const skills = join(HOME, ".claude", "skills");
+  mkdirSync(skills, { recursive: true });
+  mkdirSync(join(HOME, "VideoAgent", "work"), { recursive: true });
+  writeFileSync(join(HOME, "VideoAgent", "config.json"), "{}\n");
+  symlinkSync(join(REPO, "skills", "ti-setup"), join(skills, "ti-setup"));
+  symlinkSync(join(REPO, "skills", "ti-dung"), join(skills, "ti-dung"));
+  mkdirSync(join(HOME, "khac"));
+  symlinkSync(join(HOME, "khac"), join(skills, "ti-cua-nguoi-khac"));
+  mkdirSync(join(skills, "ti-that"));
+  mkdirSync(join(skills, "hyperframes"));
+  const r = spawnSync("bash", [join(REPO, "uninstall.sh")], { encoding: "utf8", env: { ...process.env, HOME } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(join(skills, "ti-setup")) && !existsSync(join(skills, "ti-dung")), "liên kết của bộ cài phải được gỡ");
+  assert.ok(lstatSync(join(skills, "ti-cua-nguoi-khac")).isSymbolicLink(), "liên kết trỏ chỗ khác giữ nguyên");
+  assert.ok(existsSync(join(skills, "ti-that")) && existsSync(join(skills, "hyperframes")), "thư mục thật giữ nguyên");
+  assert.ok(existsSync(join(HOME, "VideoAgent", "config.json")) && existsSync(join(HOME, "VideoAgent", "work")), "dữ liệu giữ nguyên");
+  assert.match(r.stdout, /VideoAgent/, "nói rõ còn lại gì để chủ máy tự xoá");
+  assert.match(r.stdout, /tác vụ định kỳ/, "nhắc tắt tác vụ định kỳ trong app Claude");
+});
+
+test("uninstall.sh: chạy lần hai vẫn mã 0 (không còn gì để gỡ)", () => {
+  const HOME = home();
+  mkdirSync(join(HOME, ".claude", "skills"), { recursive: true });
+  const r = spawnSync("bash", [join(REPO, "uninstall.sh")], { encoding: "utf8", env: { ...process.env, HOME } });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test("uninstall.sh: tham số lạ thì thoát mã 2 và không gỡ gì", () => {
+  const HOME = home();
+  const skills = join(HOME, ".claude", "skills");
+  mkdirSync(skills, { recursive: true });
+  symlinkSync(join(REPO, "skills", "ti-setup"), join(skills, "ti-setup"));
+  const r = spawnSync("bash", [join(REPO, "uninstall.sh"), "--xoa-het"], { encoding: "utf8", env: { ...process.env, HOME } });
+  assert.equal(r.status, 2);
+  assert.ok(lstatSync(join(skills, "ti-setup")).isSymbolicLink());
+});

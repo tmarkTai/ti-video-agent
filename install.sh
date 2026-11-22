@@ -82,7 +82,7 @@ if [[ -d "/Applications/Google Chrome.app" ]] || [[ -n "$(mdfind "kMDItemCFBundl
   SUMMARY+=("Google Chrome: đã cài")
 else
   echo "Thiếu: Google Chrome. Tự tải và cài từ https://www.google.com/chrome rồi chạy lại install.sh (script này không cài Chrome)."
-  SUMMARY+=("Google Chrome: THIẾU (cần để đăng TikTok)")
+  SUMMARY+=("Google Chrome: THIẾU (cần để dựng clip và chăm sóc kênh)")
   PROBLEMS=$((PROBLEMS + 1))
 fi
 

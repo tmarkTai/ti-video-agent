@@ -1,0 +1,57 @@
+# Chuẩn bị và cài đặt
+
+Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong, sau đó chỉ còn: ý tưởng, quay, duyệt, đăng.
+
+## Chuẩn bị (làm trước buổi cài, 30 đến 60 phút)
+
+**Máy và đồ đạc**
+
+- [ ] Máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB, cắm sạc được cả ngày.
+- [ ] Điện thoại quay video dọc, nên có micro cài áo hoặc tai nghe có mic.
+- [ ] Hai bài nhạc không lời bạn có quyền dùng: một bài êm, một bài sáng.
+- [ ] Ý tưởng kênh, nói được trong vài câu: kênh kể chuyện của ai, cho ai xem, để làm gì.
+- [ ] Danh sách điều công ty bạn cấm nói trên mạng (tên sản phẩm, cam kết thu nhập, tài liệu nội bộ). Trợ lý sẽ hỏi để lập danh sách từ cấm.
+
+**Tài khoản (tự đăng ký, tự đặt mật khẩu; trợ lý không bao giờ nhập mật khẩu thay bạn)**
+
+| Tài khoản | Đăng ký ở | Trả tiền |
+|---|---|---|
+| Claude, gói Max | https://claude.com/pricing | Có |
+| GitHub (để nhận bộ cài; người bán mời bạn vào repo) | https://github.com/signup | Không |
+| Google (Drive, Sheets) | https://accounts.google.com | Không |
+| TikTok, mở được TikTok Studio | https://www.tiktok.com/tiktokstudio | Không |
+| Fanpage Facebook mà bạn là quản trị viên | https://www.facebook.com/pages/create | Không |
+| Composio | https://composio.dev | Không |
+| Telegram | https://telegram.org | Không |
+
+**Phần mềm tự cài trước**
+
+- [ ] App Claude cho Mac: https://claude.com/download
+- [ ] Google Chrome: https://www.google.com/chrome
+- [ ] Tiện ích Claude in Chrome (cho phần chăm sóc kênh): cài từ trang của Claude, rồi đăng nhập TikTok và Facebook sẵn trong Chrome.
+- [ ] Google Drive cho máy tính, đã đăng nhập và đồng bộ: https://www.google.com/drive/download
+- [ ] Homebrew: https://brew.sh
+
+Mọi thứ khác (FFmpeg, Node, whisper, yt-dlp, model chép lời, skill HyperFrames) do `install.sh` cài hoặc nhắc lệnh cài. Không cần cài thêm repo hay plugin nào khác.
+
+## Buổi cài đặt (3 đến 4 giờ liền)
+
+| Bước | Ai làm | Khoảng | Xong khi |
+|---|---|---|---|
+| 1. Lấy bộ cài về máy | Trợ lý, bạn bấm cho phép | 5 phút | Thư mục bộ cài nằm ở `~/VideoAgent/repo` |
+| 2. `bash install.sh --install` | Trợ lý chạy | 20 đến 40 phút (tải model 1,6 GB) | Script in "Xong" |
+| 3. Kết nối: Google, Composio với Facebook, Telegram | Bạn bấm kết nối và đăng nhập | 30 phút | Tin thử tới Telegram |
+| 4. Cấu hình kênh: thư mục, giờ đăng, từ cấm | Trợ lý hỏi từng câu | 20 phút | `config.json` không còn chỗ trống |
+| 5. Hồ sơ nhân vật | Trợ lý phỏng vấn bạn | 30 đến 45 phút | Bạn duyệt hồ sơ |
+| 6. Bảng phong cách, màu, nhạc | Bạn chọn và duyệt | 20 phút | Bạn duyệt bản xem thử |
+| 7. Clip thử | Bạn thả một clip, trợ lý dựng | 30 đến 45 phút | Bạn duyệt clip thử |
+| 8. Dashboard chung và phần chăm sóc kênh | Trợ lý tạo, bạn duyệt giọng comment | 20 phút | Dashboard mở được, có hai phần |
+| 9. Lịch tự chạy và các phiên làm việc | Trợ lý tạo, bạn bấm cho phép lần đầu | 20 phút | Mỗi tác vụ chạy thử một lần không kẹt |
+
+Bước 3 trở đi do skill `ti-setup` dẫn. Bước nào chưa đạt thì dừng ở đó; không nhảy bước.
+
+## Sau buổi cài
+
+- Giai đoạn 2: trợ lý soạn kế hoạch tháng từ ý tưởng kênh, bạn duyệt trên Google Sheet, rồi đăng thử một clip trên mỗi kênh.
+- Giai đoạn 3: bật tự chạy. Việc của bạn từ đây ở [lịch hằng ngày](lich-hang-ngay.md); cách để máy chạy không cần ngồi cạnh ở [treo máy](treo-may.md).
+- Các phiên chat nên có: [các phiên làm việc](cac-phien-lam-viec.md).

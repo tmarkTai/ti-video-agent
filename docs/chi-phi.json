@@ -1,0 +1,88 @@
+{
+  "ngay_kiem_gia": "2026-11-22",
+  "ty_gia_vnd_moi_usd": 26000,
+  "ghi_chu": "Giá do các hãng tự đặt và có thể đổi. Trước khi trả tiền, mở link chính thức của từng khoản để xem giá hôm đó. Chưa gồm giá mua bộ cài này và chưa gồm máy Mac, điện thoại.",
+  "khoan": [
+    {
+      "ten": "Claude gói Max",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 100,
+      "link": "https://claude.com/pricing",
+      "de_lam_gi": "Bộ não của cả hệ thống: lên kế hoạch, dựng clip, kiểm duyệt, chăm sóc kênh, chạy theo lịch.",
+      "luu_y": "Gói Pro rẻ hơn mở được app nhưng chưa được đo với khối lượng 5 clip mỗi tuần cộng hai phiên chăm sóc kênh mỗi ngày; hết lượt giữa chừng thì lịch tự chạy dừng."
+    },
+    {
+      "ten": "Composio (gói miễn phí)",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://composio.dev/pricing",
+      "de_lam_gi": "Cầu nối để hẹn giờ Reels lên fanpage Facebook.",
+      "luu_y": "Hệ thống chỉ gọi vài chục lượt mỗi tháng, nằm trong hạn mức miễn phí."
+    },
+    {
+      "ten": "Google Drive và Google Sheets (15 GB miễn phí)",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://one.google.com/about/plans",
+      "de_lam_gi": "Đưa clip từ điện thoại về máy; bảng kế hoạch và tiến độ.",
+      "luu_y": "Clip 4K nặng. Hết 15 GB thì mua thêm ở khoản tuỳ chọn bên dưới."
+    },
+    {
+      "ten": "TikTok và fanpage Facebook",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://www.tiktok.com/tiktokstudio",
+      "de_lam_gi": "Hai nơi đăng clip.",
+      "luu_y": "Hệ thống không chạy quảng cáo và không tiêu tiền trên hai nền tảng này."
+    },
+    {
+      "ten": "Bot Telegram",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://core.telegram.org/bots",
+      "de_lam_gi": "Nhận thông báo khi hệ thống cần bạn quyết.",
+      "luu_y": "Tạo miễn phí qua @BotFather."
+    },
+    {
+      "ten": "HyperFrames và công cụ trên máy",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://github.com/heygen-com/hyperframes",
+      "de_lam_gi": "Dựng clip, chép lời, cắt ghép, tất cả chạy ngay trên máy bạn.",
+      "luu_y": "Mã nguồn mở, miễn phí: HyperFrames, FFmpeg, Node, whisper, yt-dlp, Homebrew. Không dùng dịch vụ dựng trên mây có tính tiền."
+    },
+    {
+      "ten": "Hai bài nhạc nền bạn có quyền dùng",
+      "bat_buoc": true,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 0,
+      "link": "https://www.youtube.com/audiolibrary",
+      "de_lam_gi": "Nhạc nhỏ dưới lời kể.",
+      "luu_y": "Dùng nhạc miễn phí có giấy phép rõ ràng, hoặc nhạc bạn đã mua. Hệ thống không tự tìm hay tạo nhạc."
+    },
+    {
+      "ten": "Google One 100 GB",
+      "bat_buoc": false,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 2,
+      "link": "https://one.google.com/about/plans",
+      "de_lam_gi": "Thêm chỗ chứa clip khi 15 GB miễn phí đầy.",
+      "luu_y": "Giá ở Việt Nam khoảng 45.000 đ mỗi tháng."
+    },
+    {
+      "ten": "Nâng Claude lên gói cao hơn",
+      "bat_buoc": false,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 100,
+      "link": "https://claude.com/pricing",
+      "de_lam_gi": "Chỉ cần khi báo cáo tuần cho thấy bạn thường xuyên hết lượt.",
+      "luu_y": "Đây là phần chênh thêm so với gói Max ở trên."
+    }
+  ]
+}

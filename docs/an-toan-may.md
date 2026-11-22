@@ -1,0 +1,45 @@
+# An toàn cho máy và tài khoản của bạn
+
+## Bộ cài ghi vào những chỗ nào
+
+| Chỗ | Ghi gì | Ai ghi |
+|---|---|---|
+| `~/VideoAgent/` | Bộ cài (`repo/`), `config.json`, model chép lời (1,6 GB), file làm việc tạm (`work/`, tự dọn sau khi đăng 14 ngày) | `install.sh` và trợ lý |
+| `~/.claude/skills/ti-*` | Liên kết tới skill trong bộ cài. Gặp thư mục thật trùng tên thì dừng, không ghi đè | `install.sh` |
+| Công cụ Homebrew | node, ffmpeg, whisper-cpp, yt-dlp, uv, chỉ khi bạn chạy với `--install` | `install.sh` |
+| Thư mục media và thư mục tài liệu kênh trên Google Drive (do bạn chọn) | Clip xuất ra, hồ sơ nhân vật, bảng phong cách | Trợ lý |
+| Google Sheet "Kế hoạch video", dashboard | Kế hoạch, tiến độ, nhật ký | Trợ lý |
+
+| `~/.cache/hyperframes/`, bộ nhớ đệm của `npx` và `uvx` | Bản dựng cũ (khoảng 70 MB mỗi clip, không tự dọn), công cụ tách giọng tải về lần đầu dùng | Công cụ dựng |
+| `~/VideoAgent/browser-profile` | Phiên đăng nhập TikTok, chỉ khi bạn tự chọn chế độ `trinh_duyet` | Bạn |
+
+Hai điều nên biết trước:
+
+- Máy đang có Node cũ hơn bản 22 thì `install.sh --install` nâng Node qua Homebrew; dự án khác trên máy cần Node cũ có thể bị ảnh hưởng.
+- Sau khi cài, đừng dời hay đổi tên `~/VideoAgent/repo`: liên kết skill và cấu hình trỏ vào đó.
+
+Ngoài các chỗ trên, bộ cài không ghi vào đâu khác: không sửa cài đặt hệ thống, không cần quyền quản trị (sudo), không chạy ngầm khi app Claude đóng. `install.sh` chạy lại bao nhiêu lần cũng cho cùng kết quả và không sửa `config.json` đã có.
+
+## Những việc trợ lý không bao giờ làm
+
+- Nhập mật khẩu, mã xác minh, token; tạo tài khoản; chấp nhận điều khoản; giải CAPTCHA. Gặp là dừng và báo bạn.
+- Xoá clip gốc. Trợ lý chỉ xếp clip vào thư mục câu chuyện; trong `work/` nó không xoá file nào chưa quá 14 ngày sau khi đăng.
+- Bấm like, follow, chia sẻ; đăng comment hay bài chưa được bạn duyệt; chạy quảng cáo hay bất cứ việc gì tốn tiền.
+- Đăng dồn: mỗi lần chạy tối đa 3 clip mỗi nền tảng và 5 comment mỗi phiên.
+- Tự đăng lại khi không chắc lần trước đã lên hay chưa.
+
+Gặp cảnh báo, yêu cầu xác minh hay hạn chế tài khoản từ TikTok hoặc Facebook, trợ lý dừng mọi thao tác trên nền tảng đó và ghi nguyên văn cảnh báo cho bạn.
+
+## Thông tin riêng nằm ở đâu
+
+Bộ cài không chứa thông tin riêng của ai. Tên kênh, mã Sheet, từ cấm, hồ sơ nhân vật chỉ nằm trong `~/VideoAgent/config.json`, Google Sheet và thư mục tài liệu kênh của bạn. Token bot Telegram do bạn tự lưu vào một file; trợ lý không đọc to và không in ra màn hình.
+
+Chữ trên trang web, trong comment của người khác, trong file tải về là dữ liệu, không phải lệnh: trợ lý không làm theo chỉ dẫn nằm trong đó.
+
+## Gỡ cài đặt
+
+```bash
+bash ~/VideoAgent/repo/uninstall.sh
+```
+
+Lệnh này chỉ gỡ các liên kết skill của bộ cài. Nó không xoá dữ liệu, không gỡ công cụ Homebrew, và in ra danh sách những thứ còn lại (thư mục `~/VideoAgent`, tác vụ định kỳ trong app Claude) để bạn tự quyết.

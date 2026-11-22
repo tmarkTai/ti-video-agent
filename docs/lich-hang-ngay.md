@@ -1,0 +1,42 @@
+# Lịch hằng ngày của bạn
+
+Sau khi cài xong, đây là toàn bộ việc của bạn. Giờ dưới đây theo lịch mặc định; đổi giờ thì nói với trợ lý ở phiên Điều hành.
+
+## Mỗi ngày
+
+Mở dashboard chung. Mục nào có chữ "Chờ anh" là việc của bạn ("anh" là tên cố định trên bảng, luôn chỉ chủ kênh).
+
+| Lúc | Bạn làm gì | Phút |
+|---|---|---|
+| Sáng, sau 7:00 | Phần Chăm sóc kênh: duyệt hoặc sửa comment nháp của phiên 5:00, mở link và tự bấm like các clip trong danh sách | 5 |
+| Chiều, sau 15:00 | Phần Chăm sóc kênh: duyệt comment nháp của phiên 14:00, trả lời bình luận trên kênh mình nếu có | 5 |
+| Tối, sau 20:30 | Phần Dựng và đăng: trả lời các câu hỏi đang chờ, hẹn giờ TikTok cho clip đã có gói đăng, thả clip mới quay vào thư mục `Video thô` | 10 |
+
+Tổng mỗi ngày: khoảng 20 phút
+
+Hôm nào bận, bỏ qua cũng không hỏng gì: comment chưa duyệt thì không đăng, clip chưa trả lời thì đứng chờ, lần chạy sau làm bù.
+
+## Trợ lý tự chạy lúc nào
+
+| Lúc | Trợ lý làm |
+|---|---|
+| 5:00 và 14:00 mỗi ngày | Phiên chăm sóc kênh: đọc trang quản trị, tìm clip cùng ngách, soạn comment nháp, đăng comment bạn đã duyệt |
+| 8:00 và 20:00 mỗi ngày | Quét clip mới và bảng kế hoạch, dựng, kiểm duyệt, hẹn giờ Facebook, chuẩn bị gói đăng TikTok |
+| Chủ nhật 20:00 | Báo cáo tuần |
+| Ngày 20, 23, 24, 25 lúc 9:00 | Soạn kế hoạch tháng sau, nhắc duyệt, khoá kế hoạch |
+
+## Mỗi tuần
+
+| Việc | Khoảng |
+|---|---|
+| Quay và thu theo danh sách ở tab `Nguyên liệu`, gom thành 1 đến 2 buổi | 30 đến 45 phút mỗi buổi |
+| Đọc báo cáo tuần tối Chủ nhật, quyết một đề xuất thay đổi nếu có | 10 phút |
+| Ghi số lượt xem từng clip vào tab `Số liệu` sau khi đăng 48 giờ | 5 phút |
+
+## Mỗi tháng
+
+| Ngày | Việc | Khoảng |
+|---|---|---|
+| 20 đến 25 | Đọc và duyệt kế hoạch tháng sau trên Google Sheet. Chưa duyệt trước ngày 25 thì tháng sau không tự chạy | 30 đến 60 phút |
+| 24 đến 28 | Cố quay xong nguyên liệu cho tháng sau | theo danh sách |
+| Đầu tháng | Kiểm tra gói Claude còn hạn, ổ máy còn trống trên 10 GB | 5 phút |

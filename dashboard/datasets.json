@@ -1,0 +1,141 @@
+{
+  "plan": {
+    "title": "Kế hoạch tháng",
+    "description": "Mã, ngày giờ đăng, câu chuyện, chủ đề và tiêu đề của từng clip.",
+    "source": {
+      "args": {
+        "range": "Kế hoạch tháng!A1:F400",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "progress": {
+    "title": "Tiến độ",
+    "description": "Trạng thái, cờ, lý do, giờ hẹn đăng, lý do chờ và câu hỏi cho anh của từng clip.",
+    "source": {
+      "args": {
+        "range": "Tiến độ!A1:N400",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "materials": {
+    "title": "Nguyên liệu",
+    "description": "Mỗi thứ một clip cần quay hoặc thu âm: đã có hay còn thiếu, hạn và nhận xét.",
+    "source": {
+      "args": {
+        "range": "Nguyên liệu!A1:L400",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "log": {
+    "title": "Nhật ký",
+    "description": "Mỗi việc các vai đã làm, theo thời điểm.",
+    "source": {
+      "args": {
+        "range": "Nhật ký!A1:F3000",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "config": {
+    "title": "Cấu hình",
+    "description": "Giai đoạn, tự đăng, giờ đăng và tên kênh.",
+    "source": {
+      "args": {
+        "range": "Cấu hình!A1:B50",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "metrics": {
+    "title": "Số liệu",
+    "description": "Số liệu từng clip trên TikTok và Facebook, anh tự điền sau 48 giờ.",
+    "source": {
+      "args": {
+        "range": "Số liệu!A1:O2000",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "tasks": {
+    "title": "Việc đã giao",
+    "description": "Những việc cài đặt anh đã giao, theo giai đoạn, kèm trạng thái và việc cần anh làm.",
+    "source": {
+      "args": {
+        "range": "Việc đã giao!A1:G200",
+        "spreadsheetId": "PLACEHOLDER_SHEET_ID"
+      },
+      "connector": "Google Sheets",
+      "kind": "call",
+      "tool": "get_values"
+    }
+  },
+  "viec": {
+    "title": "Việc theo ngày",
+    "description": "Danh sách việc của từng phiên tương tác, do trợ lý ghi sau mỗi phiên.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/viec"
+    }
+  },
+  "hanh_dong": {
+    "title": "Nhật ký hành động",
+    "description": "Từng thao tác trợ lý đã làm trên TikTok và Facebook, kèm comment nháp.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/hanh_dong"
+    }
+  },
+  "quan_tri": {
+    "title": "Số liệu trang quản trị",
+    "description": "Số liệu trợ lý đọc được trên TikTok Studio và Meta Business Suite.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/quan_tri"
+    }
+  },
+  "quy_tac": {
+    "title": "Quy tắc nền tảng",
+    "description": "Quy tắc của TikTok và Facebook do trợ lý tóm tắt, kèm cách thực hiện trong phiên.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/quy_tac"
+    }
+  },
+  "mau_ngay": {
+    "title": "Việc cố định mỗi ngày",
+    "description": "Danh sách việc dự kiến cho phiên 5h và 14h.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/mau_ngay"
+    }
+  },
+  "gop_y": {
+    "title": "Góp ý",
+    "description": "Góp ý nhập trên trang và câu trả lời của trợ lý.",
+    "source": {
+      "kind": "store",
+      "path": "data/ti/gop_y"
+    }
+  }
+}
