@@ -32,14 +32,18 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 - [ ] Google Drive cho máy tính, đã đăng nhập và đồng bộ: https://www.google.com/drive/download
 - [ ] Homebrew: https://brew.sh
 
-Mọi thứ khác (FFmpeg, Node, whisper, yt-dlp, model chép lời, skill HyperFrames) do `install.sh` cài hoặc nhắc lệnh cài. Không cần cài thêm repo hay plugin nào khác.
+- [ ] GitHub CLI (`gh`) để lấy bộ cài: trợ lý cài bằng Homebrew ở bước đầu.
+
+FFmpeg, Node, whisper, yt-dlp và model chép lời do `install.sh --install` cài. Bộ skill HyperFrames là thứ duy nhất lấy từ nơi khác: `install.sh` kiểm và nhắc lệnh `npx skills add heygen-com/hyperframes --all`, trợ lý chạy lệnh đó khi bạn đồng ý. Không cần repo hay plugin nào khác.
+
+Người chưa vào được repo thì chưa đọc được trang này; phần phải làm trước khi có repo nằm ở [thư gửi người mua](gui-nguoi-mua.md).
 
 ## Buổi cài đặt (3 đến 4 giờ liền)
 
 | Bước | Ai làm | Khoảng | Xong khi |
 |---|---|---|---|
 | 1. Lấy bộ cài về máy | Trợ lý, bạn bấm cho phép | 5 phút | Thư mục bộ cài nằm ở `~/VideoAgent/repo` |
-| 2. `bash install.sh --install` | Trợ lý chạy | 20 đến 40 phút (tải model 1,6 GB) | Script in "Xong" |
+| 2. `bash install.sh --install`, rồi cài skill HyperFrames khi script nhắc | Trợ lý chạy | 20 đến 40 phút (tải model 1,6 GB) | Script in "Xong" |
 | 3. Kết nối: Google, Composio với Facebook, Telegram | Bạn bấm kết nối và đăng nhập | 30 phút | Tin thử tới Telegram |
 | 4. Cấu hình kênh: thư mục, giờ đăng, từ cấm | Trợ lý hỏi từng câu | 20 phút | `config.json` không còn chỗ trống |
 | 5. Hồ sơ nhân vật | Trợ lý phỏng vấn bạn | 30 đến 45 phút | Bạn duyệt hồ sơ |
@@ -53,5 +57,5 @@ Bước 3 trở đi do skill `ti-setup` dẫn. Bước nào chưa đạt thì d�
 ## Sau buổi cài
 
 - Giai đoạn 2: trợ lý soạn kế hoạch tháng từ ý tưởng kênh, bạn duyệt trên Google Sheet, rồi đăng thử một clip trên mỗi kênh.
-- Giai đoạn 3: bật tự chạy. Việc của bạn từ đây ở [lịch hằng ngày](lich-hang-ngay.md); cách để máy chạy không cần ngồi cạnh ở [treo máy](treo-may.md).
+- Giai đoạn 3: bật tự đăng clip. Việc của bạn từ đây ở [lịch hằng ngày](lich-hang-ngay.md); cách để máy chạy không cần ngồi cạnh ở [treo máy](treo-may.md).
 - Các phiên chat nên có: [các phiên làm việc](cac-phien-lam-viec.md).

@@ -11,10 +11,10 @@ Bạn chỉ làm: đưa ý tưởng kênh, bấm cho phép những gì cần, du
 
 Được đưa link repo này và nhờ dẫn một người mới: đọc [BAT-DAU.md](BAT-DAU.md) và làm đúng thứ tự trong đó. Không tự điền con số nào tài liệu không ghi.
 
-Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu:
+Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu dưới đây. Người bán gửi câu này cùng các việc cần làm trước; bản đó ở [docs/gui-nguoi-mua.md](docs/gui-nguoi-mua.md).
 
 ```text
-Tôi mới mua bộ này. Hãy lấy repo về máy, đọc BAT-DAU.md và dẫn tôi từ đầu, hỏi tôi mỗi lần một câu.
+Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
 ```
 
 ## Hệ thống có gì
@@ -38,13 +38,13 @@ Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duy
 | Giai đoạn | Làm gì | Bao lâu | Mẫu bạn duyệt |
 |---|---|---|---|
 | 0. Chuẩn bị | Mua Claude, đăng ký tài khoản, cài vài app | 30 đến 60 phút | Đủ danh sách chuẩn bị |
-| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách, dashboard, lịch tự chạy | 3 đến 4 giờ liền | Một clip thử dựng trọn quy trình |
+| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách, dashboard, lịch tự chạy, hai phiên chăm sóc kênh (chỉ soạn nháp, chưa có gì tự đăng) | 3 đến 4 giờ liền | Một clip thử dựng trọn quy trình |
 | 2. Kế hoạch | Kế hoạch tháng đầu, đăng thử có trợ lý đi cùng | 1 đến 2 giờ | Bảng kế hoạch tháng và một bài đăng thử mỗi kênh |
-| 3. Tự chạy | Bật tự đăng và hai phiên chăm sóc kênh | khoảng 20 phút mỗi ngày | Báo cáo tuần đầu tiên |
+| 3. Tự chạy | Bật tự đăng clip | khoảng 20 phút mỗi ngày | Báo cáo tuần đầu tiên |
 
 ## Chuẩn bị
 
-Máy Mac chip Apple còn trống 10 GB, điện thoại quay dọc, hai bài nhạc nền có quyền dùng, ý tưởng kênh, danh sách điều công ty bạn cấm nói. Tài khoản: Claude gói Max, GitHub, Google, TikTok, fanpage Facebook, Composio, Telegram. App tự cài trước: Claude, Google Chrome kèm tiện ích Claude in Chrome, Google Drive cho máy tính, Homebrew. Không cần repo hay plugin nào khác; skill HyperFrames và các công cụ còn lại do `install.sh` cài hoặc nhắc lệnh.
+Máy Mac chip Apple còn trống 10 GB, điện thoại quay dọc, hai bài nhạc nền có quyền dùng, ý tưởng kênh, danh sách điều công ty bạn cấm nói. Tài khoản: Claude gói Max, GitHub, Google, TikTok, fanpage Facebook, Composio, Telegram. App tự cài trước: Claude, Google Chrome kèm tiện ích Claude in Chrome, Google Drive cho máy tính, Homebrew. Một bộ skill ngoài cần cài thêm là HyperFrames (`npx skills add heygen-com/hyperframes --all`, `install.sh` kiểm và nhắc); không cần repo hay plugin nào khác. Các công cụ còn lại do `install.sh --install` cài.
 
 Danh sách đầy đủ kèm link và từng bước của buổi cài: [Chuẩn bị và cài đặt](docs/chuan-bi-va-cai-dat.md).
 
@@ -58,7 +58,7 @@ Lịch chỉ chạy khi máy thức và app Claude mở: cắm sạc, tắt tự
 
 ## An toàn cho máy
 
-Bộ cài chỉ ghi vào `~/VideoAgent`, tạo liên kết trong `~/.claude/skills`, và cài vài công cụ Homebrew khi bạn cho phép; không cần quyền quản trị, không sửa cài đặt hệ thống. Trợ lý không bao giờ nhập mật khẩu, không xoá clip gốc, không tự like hay follow, không đăng thứ bạn chưa duyệt. Gỡ bằng `bash uninstall.sh`. Chi tiết: [An toàn cho máy](docs/an-toan-may.md).
+Bộ cài chỉ ghi vào `~/VideoAgent`, tạo liên kết trong `~/.claude/skills`, và cài vài công cụ Homebrew khi bạn cho phép; không sửa cài đặt hệ thống. Bộ cài không dùng quyền quản trị; riêng Homebrew, nếu máy chưa có, bạn tự cài và nó hỏi mật khẩu máy một lần. Trợ lý không bao giờ nhập mật khẩu, không xoá clip gốc, không tự like hay follow, không đăng thứ bạn chưa duyệt. Gỡ bằng `bash uninstall.sh`. Chi tiết: [An toàn cho máy](docs/an-toan-may.md).
 
 ## Cách bạn và trợ lý trao đổi
 
@@ -84,16 +84,6 @@ npx --yes hyperframes@0.9.77 preview
 ```
 
 Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`mau_nhan`, `mau_chu`, `mau_nen`) của bạn nằm ở `<docsDir>/kenh.json`; mỗi clip được chép đè file này vào `data/kenh.json`. Muốn đổi sâu hơn (phông, dáng người que) thì chép khuôn sang `<docsDir>/template/` và sửa bản chép. Chi tiết các nút chỉnh: `template/README.md`.
-
-## Mẫu duyệt của từng giai đoạn
-
-Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duyệt thì không sang giai đoạn sau.
-
-| Giai đoạn | Làm gì | Mẫu bạn duyệt |
-|---|---|---|
-| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách | Một clip thử dựng trọn quy trình, mở sửa được trong HyperFrames Studio |
-| 2. Kế hoạch | Kế hoạch tháng đầu trên Sheet, đăng thử có bạn theo dõi (TikTok: bạn làm theo `dang-tiktok.txt` lần đầu cùng agent) | Bảng kế hoạch tháng và một bài đăng thử trên mỗi kênh |
-| 3. Tự chạy | Bật tự đăng (`tu_dang`), lịch chạy tự động đã tạo lúc cài | Báo cáo tuần đầu tiên: đã đăng gì, dừng ở đâu, vì sao |
 
 ## Tám vai
 
