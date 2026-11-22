@@ -5,10 +5,11 @@
  *
  * --by âm: xoá khoảng [from, from+|by|) khỏi timeline; --by dương: chèn |by| giây trống tại from.
  * Dời trong data/cat.json: video[] (đoạn vắt qua thì tách/cắt, `in` của phần sau tiến lên đúng), covers, stickman, punchIn,
- * scenes, title, stat, endcard, duration; và data/phu-de.json (từng từ; câu hết từ bị bỏ). Ghi nguyên tử, rồi kiểm bằng
+ * scenes, title, stat, endcard, duration; và data/phu-de.json (từng từ; câu hết từ bị bỏ). Mẩu hình < 0,1 s còn lại ở chỗ cắt (đoạn
+ * video[], cảnh người que nền nen) được gộp vào cảnh kề liền, không có thì bỏ (report.<trường>.merged / dropped). Ghi nguyên tử, rồi kiểm bằng
  * `node tools/nap-cat.mjs --kiem --repo <repo>` của dự án (repo = `repoPath` trong config.json, mặc định thư mục gốc của gói; khuôn cần --repo khi dự án là bản sao ngoài gói); kiểm hỏng thì khôi phục nguyên trạng và thoát 3.
  * Không đụng data/loi-cat.json, media/loi.wav (cắt lời: cut-voice.mjs) và compositions/captions.html (chạy lại tools/nap-phu-de.mjs).
- * In {from, by, written, validated, duration:{old,new}, report:{trường:{moved,resized,dropped,split}}, dropped:[…], captions}.
+ * In {from, by, written, validated, duration:{old,new}, report:{trường:{moved,resized,dropped,split,merged?}}, dropped:[…], captions}.
  * Thoát 0 xong; 3 kiểm hỏng (đã khôi phục); 1 sai đối số hoặc lỗi.
  */
 import { parseArgs, isMain } from "./lib/media.mjs";

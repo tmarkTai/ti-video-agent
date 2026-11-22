@@ -8,6 +8,8 @@ export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const EPS = 1e-6;
+/** Mẩu hình ngắn hơn ngần này (giây) sau khi dời là một cú chớp: gộp vào cảnh kề, không được thì bỏ (C1). */
+export const MIN_SLIVER = 0.1;
 
 function checkArgs(from, by) {
   if (!Number.isFinite(from) || from < 0) throw new Error(`--from phải là số giây ≥ 0 (nhận ${from})`);
@@ -45,7 +47,8 @@ export function mapPoint(p, from, by) {
 }
 
 function bump(report, field, key) {
-  (report[field] ??= { moved: 0, resized: 0, dropped: 0, split: 0 })[key]++;
+  const r = (report[field] ??= { moved: 0, resized: 0, dropped: 0, split: 0 });
+  r[key] = (r[key] ?? 0) + 1;
 }
 
 /** Đoạn hình video[] {src,in,out,at}: có thể tách đôi (vắt qua khoảng xoá/chèn), cắt, hoặc bỏ. */
@@ -98,9 +101,67 @@ function shiftSceneProps(scene, m, from, by) {
 }
 
 /**
+ * Gộp các mẩu hình < MIN_SLIVER (đoạn `video[]`, cảnh người que nền `nen`) vào cảnh kề liền trên timeline, để chỗ cắt không chớp một
+ * khung. Thứ tự: cùng loại trước (đoạn hình: đoạn sau cùng nguồn liền mạch → đoạn trước → đoạn sau; cảnh: cảnh trước → cảnh sau), rồi
+ * khác loại (trước → sau). Kéo dài cảnh kề đúng bằng độ dài mẩu (đoạn sau: lùi `in`/`at`; cảnh sau: lùi `start`, props dời theo).
+ * Không có cảnh kề liền thì bỏ mẩu. Cảnh nền `video` (người que đè cảnh quay) còn mẩu thì bỏ. Sửa tại chỗ `cut`.
+ */
+function mergeSlivers(cut, report, dropped) {
+  const vid = Array.isArray(cut.video) ? cut.video : [];
+  const sc = Array.isArray(cut.scenes) ? cut.scenes : [];
+  const isNen = (s) => (s.bg ?? "nen") === "nen";
+  const vEnd = (v) => v.at + v.out - v.in;
+  const near = (a, b) => Math.abs(a - b) < 1e-3;
+  const grow = {
+    video: {
+      prev: (v, len) => { v.out = r3(v.out + len); },
+      next: (v, len) => (v.in >= len - EPS ? (v.in = r3(Math.max(0, v.in - len)), v.at = r3(v.at - len), true) : false),
+    },
+    scene: {
+      prev: (s, len) => { s.end = r3(s.end + len); },
+      next: (s, len) => { s.start = r3(s.start - len); if (Array.isArray(s.props)) s.props = s.props.map((p) => ({ ...p, ...(Number.isFinite(p.at) ? { at: r3(p.at + len) } : {}), ...(p.leave && Number.isFinite(p.leave.at) ? { leave: { ...p.leave, at: r3(p.leave.at + len) } } : {}) })); return true; },
+    },
+  };
+  const items = () => [...vid.map((v) => ({ kind: "video", x: v, a: v.at, b: vEnd(v) })), ...sc.filter(isNen).map((s) => ({ kind: "scene", x: s, a: s.start, b: s.end }))];
+  for (let guard = 0; guard < 100; guard++) {
+    const all = items();
+    const sl = all.find((it) => it.b - it.a < MIN_SLIVER - EPS) ?? sc.filter((s) => !isNen(s) && s.end - s.start < MIN_SLIVER - EPS).map((s) => ({ kind: "overlay", x: s, a: s.start, b: s.end }))[0];
+    if (!sl) return;
+    const len = sl.b - sl.a;
+    const field = sl.kind === "video" ? "video" : "scenes";
+    const removeIt = () => { if (sl.kind === "video") vid.splice(vid.indexOf(sl.x), 1); else sc.splice(sc.indexOf(sl.x), 1); };
+    let done = false;
+    if (sl.kind !== "overlay") {
+      const others = all.filter((it) => it !== sl);
+      const prevs = others.filter((it) => near(it.b, sl.a));
+      const nexts = others.filter((it) => near(it.a, sl.b));
+      const order = [];
+      if (sl.kind === "video") {
+        const cont = nexts.find((it) => it.kind === "video" && it.x.src === sl.x.src && near(it.x.in, sl.x.out));
+        if (cont) order.push(["next", cont]);
+      }
+      for (const same of [true, false]) {
+        for (const it of prevs) if ((it.kind === sl.kind) === same) order.push(["prev", it]);
+        for (const it of nexts) if ((it.kind === sl.kind) === same) order.push(["next", it]);
+      }
+      for (const [side, it] of order) {
+        const g = grow[it.kind][side];
+        if (g(it.x, len) === false) continue;
+        done = true;
+        break;
+      }
+    }
+    removeIt();
+    if (done) bump(report, field, "merged");
+    else { bump(report, field, "dropped"); dropped.push({ field, index: -1, item: sl.x, reason: `mẩu ${r3(len)} s` }); }
+  }
+}
+
+/**
  * Dời mọi mục có giờ của data/cat.json (video[], covers, stickman, punchIn, scenes, title, stat, endcard) sau mốc `from` một đoạn `by`
- * (xem mapRange). `duration` cộng `by`. Props của cảnh người que tính theo đầu cảnh nên không đổi. Không sửa đầu vào.
- * Trả {cut, report:{trường:{moved,resized,dropped,split}}, dropped:[{field,index,item}], duration:{old,new}}.
+ * (xem mapRange). `duration` cộng `by`. Props của cảnh người que tính theo đầu cảnh nên không đổi. Mẩu hình < 0,1 s còn lại ở chỗ cắt
+ * được gộp vào cảnh kề hoặc bỏ (mergeSlivers). Không sửa đầu vào.
+ * Trả {cut, report:{trường:{moved,resized,dropped,split,merged}}, dropped:[{field,index,item}], duration:{old,new}}.
  */
 export function shiftCut(input, from, by) {
   checkArgs(from, by);
@@ -147,6 +208,7 @@ export function shiftCut(input, from, by) {
     const m = mapPoint(cut.endcard.start, from, by);
     if (m.changed) { bump(report, "endcard", "moved"); cut.endcard = { ...cut.endcard, start: m.p }; }
   }
+  mergeSlivers(cut, report, dropped);
   return { cut, report, dropped, duration: { old: oldDuration, new: cut.duration } };
 }
 

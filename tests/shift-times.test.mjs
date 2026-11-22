@@ -221,3 +221,49 @@ test("dự án là bản sao NGOÀI gói có cover: nap-cat --kiem của khuôn 
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).validated, true);
 });
+
+// ---- Task 19 (C1): không để lại mẩu hình < 0,1 s ở chỗ cắt ----
+import { MIN_SLIVER } from "../scripts/lib/shift-times.mjs";
+
+const base = (over) => ({ duration: 20, voice: { src: "media/loi.wav" }, music: null, endcard: { start: 18 }, ...over });
+const span = (c) => [...(c.video ?? []).map((v) => [v.at, v.at + v.out - v.in]), ...(c.scenes ?? []).filter((s) => (s.bg ?? "nen") === "nen").map((s) => [s.start, s.end])].sort((a, b) => a[0] - b[0]);
+
+test("C1: mẩu hình 0,03 s sau chỗ cắt được gộp vào cảnh liền trước (không chớp một khung), timeline vẫn liền", () => {
+  assert.equal(MIN_SLIVER, 0.1);
+  const c0 = base({ video: [{ src: "a", in: 0, out: 5, at: 0 }, { src: "b", in: 0, out: 15, at: 5 }] });
+  const { cut: c, report } = shiftCut(c0, 5.03, -3);
+  assert.deepEqual(c.video, [{ src: "a", in: 0, out: 5.03, at: 0 }, { src: "b", in: 3.03, out: 15, at: 5.03 }]);
+  assert.equal(report.video.merged, 1);
+  assert.ok(c.video.every((v) => v.out - v.in >= MIN_SLIVER));
+});
+
+test("C1: mẩu ở đầu timeline (không có cảnh trước) gộp vào cảnh sau; mẩu cùng nguồn liền mạch thì nối thẳng", () => {
+  const c0 = base({ video: [{ src: "a", in: 0, out: 10, at: 0 }, { src: "b", in: 2, out: 12, at: 10 }] });
+  const r = shiftCut(c0, 0.04, -2).cut;
+  assert.deepEqual(r.video, [{ src: "a", in: 2, out: 10, at: 0 }, { src: "b", in: 2, out: 12, at: 8 }]);
+  // mẩu b(0..0.05) đứng sau a; phần còn lại của b liền nguồn thì giữ nguyên nguồn, không kéo a
+  const c1 = base({ video: [{ src: "a", in: 0, out: 5, at: 0 }, { src: "b", in: 0, out: 15, at: 5 }] });
+  const r1 = shiftCut(c1, 10, -2).cut; // không có mẩu
+  assert.deepEqual(r1.video, [{ src: "a", in: 0, out: 5, at: 0 }, { src: "b", in: 0, out: 5, at: 5 }, { src: "b", in: 7, out: 15, at: 10 }]);
+});
+
+test("C1: cảnh người que (nền nen) còn mẩu 0,03 s thì gộp vào cảnh kề; props của cảnh sau dời theo đầu cảnh mới", () => {
+  const c0 = base({ video: [{ src: "a", in: 0, out: 8, at: 0 }, { src: "a", in: 12, out: 20, at: 12 }],
+    scenes: [{ start: 8, end: 9.5, bg: "nen" }, { start: 9.5, end: 12, bg: "nen", props: [{ name: "vi", at: 1 }] }] });
+  const { cut: c, report } = shiftCut(c0, 8.03, -1.47);
+  assert.ok(span(c).every(([a, b]) => b - a >= MIN_SLIVER), JSON.stringify(span(c)));
+  assert.deepEqual(c.scenes.map((s) => [s.start, s.end]), [[8, 10.53]]);
+  assert.deepEqual(c.video[0], { src: "a", in: 0, out: 8, at: 0 });
+  assert.equal(c.scenes[0].props[0].at, 1.03, "đồ vật vẫn hiện đúng giây tuyệt đối 9,03");
+  assert.equal(report.scenes.merged, 1);
+  // timeline liền: không hở, không chồng
+  const s = span(c);
+  for (let i = 1; i < s.length; i++) assert.ok(Math.abs(s[i][0] - s[i - 1][1]) < 1e-6, JSON.stringify(s));
+});
+
+test("C1: mẩu không có cảnh kề liền để gộp thì bị bỏ (báo dropped), mẩu cảnh bg video cũng bỏ", () => {
+  const c0 = base({ video: [{ src: "a", in: 0, out: 20, at: 0 }], scenes: [{ start: 4, end: 6, bg: "video" }] });
+  const { cut: c, dropped } = shiftCut(c0, 4.05, -1.93);
+  assert.deepEqual(c.scenes, []);
+  assert.ok(dropped.some((d) => d.field === "scenes"));
+});
