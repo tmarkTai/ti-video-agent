@@ -171,13 +171,13 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
  "file": "<N>", "sha256": "<mã băm N>", "inputs": "<dấu dự án>", "duration": 58.2,
  "flags": [{"flag": 4, "at": 12, "note": "biển số xe máy bên phải, giây 12–14, khối che chưa phủ giây 12"}],
  "technical": {"ok": true, "width": 1080, "height": 1920, "fps": 30, "hasAudio": true, "duration": 58.2, "errors": [], "warnings": []},
- "final": {"file": "<F>", "sha256": "<mã băm F>", "inputs": "<dấu dự án>", "duration": 58.2, "mode": "nhanh", "pass": true, "checkedAt": "…", "technical": {"ok": true},
+ "final": {"file": "<F>", "sha256": "<mã băm F>", "inputs": "<dấu dự án>", "duration": 58.2, "mode": "nhanh", "pass": true, "checkedAt": "…", "technical": {"ok": true}, "flags": [4],
            "cover_sha256": "<mã băm B>", "caption_sha256": "<mã băm caption.txt>"}}
 ```
 
 - Mỗi cờ một phần tử, `at` là giây trong clip, `note` nói rõ thấy gì, ở đâu, để Dựng sửa được ngay.
 - `final.cover_sha256`, `final.caption_sha256`: mã băm `cover.jpg` và `caption.txt` đúng như lúc em xem và quét (Điều phối so lại khi chủ kênh báo đã đăng TikTok).
-- `pass` = `flags` rỗng **và** `technical.ok`. `final.pass` = bản cuối đạt Bước 6 (kiểm nhanh đạt, hoặc kiểm đầy đủ không thêm cờ và kỹ thuật đạt).
+- `pass` = `flags` rỗng **và** `technical.ok`. `final.flags` = số các cờ em thấy trên bản cuối (kiểm nhanh: chép cờ của bản nháp). `final.pass` = mọi cờ của `final.flags` đều có trong `flags` của bản nháp (chủ kênh xét trên bản nháp), **và** `final.technical.ok`. Tính đúng luật đó, không tự ý: `node --input-type=module -e 'const {finalPass}=await import(process.argv[1]+"/scripts/lib/review-gate.mjs");console.log(finalPass(JSON.parse(process.argv[2])))' "REPO" '{"draftFlags":[4],"finalFlags":[4],"technicalOk":true}'`. Bản cuối có cờ mới → `final.pass` = `false` (cửa đăng chặn `final_co_moi`), `next` = `Chờ anh` hỏi chủ kênh cờ mới đó.
 - Mỗi lần kiểm ghi đè `review.json`. Xoá `<P>/_kiemduyet` sau khi ghi xong.
 - Trả đúng một khối JSON dạng chung của mọi vai:
 

@@ -216,3 +216,20 @@ test("CLI: ok thoát 0; bị chặn thoát 3 kèm reason; --accepted nhận JSON
   assert.equal(run("--accepted", `@${af}`).status, 0);
   assert.equal(spawnSync(process.execPath, [SCRIPT, P], { encoding: "utf8" }).status, 1);
 });
+
+test("m-5: final.pass chỉ đúng khi mọi cờ của bản cuối đều có trong cờ bản nháp và kỹ thuật đạt; finalPass tính đúng luật đó", async () => {
+  const { finalPass } = await import("../scripts/lib/review-gate.mjs");
+  assert.equal(finalPass({ draftFlags: [1, 9], finalFlags: [9], technicalOk: true }), true);
+  assert.equal(finalPass({ draftFlags: [9], finalFlags: [9, 3], technicalOk: true }), false, "cờ mới ở bản cuối");
+  assert.equal(finalPass({ draftFlags: [9], finalFlags: [], technicalOk: false }), false, "kỹ thuật hỏng");
+  assert.equal(finalPass({ draftFlags: [], finalFlags: [], technicalOk: true }), true);
+  // review.json ghi final.pass = true mà bản cuối có cờ mới, hay kỹ thuật bản cuối hỏng → cổng chặn
+  const a = await setup((r) => { r.pass = false; r.flags = [9]; r.final.flags = [9, 3]; });
+  const ra = await gate(a.P, a.F, { accepted: { sha256: a.review.sha256, flags: [9] } });
+  assert.equal(ra.ok, false); assert.equal(ra.reason, "final_co_moi");
+  const b = await setup((r) => { r.final.technical = { ok: false }; });
+  const rb = await gate(b.P, b.F);
+  assert.equal(rb.ok, false); assert.equal(rb.reason, "final_khong_dat");
+  const c = await setup((r) => { r.pass = false; r.flags = [9]; r.final.flags = [9]; });
+  assert.equal((await gate(c.P, c.F, { accepted: { sha256: c.review.sha256, flags: [9] } })).ok, true);
+});

@@ -23,7 +23,8 @@ const no = (reason, message, details) => ({ ok: false, reason, message, ...(deta
  *  1. review.json có và đọc được;
  *  2. `pass` = true, hoặc `accepted` ({sha256, flags}, bản ghi chủ kênh Duyệt do Điều phối đọc từ Nhật ký) có sha256 đúng
  *     sha256 bản nháp trong review.json và đúng danh sách cờ của nó;
- *  3. review.final có: pass = true, file = file này, sha256 = mã băm của file; chế độ "nhanh": final.inputs = review.inputs =
+ *  3. review.final có: pass = true (= mọi cờ của final.flags đều có trong cờ bản nháp và final.technical đạt; cổng kiểm lại
+ *     cả hai khi có), file = file này, sha256 = mã băm của file; chế độ "nhanh": final.inputs = review.inputs =
  *     dấu dự án hiện tại; thời lượng thật của file lệch final.duration (và review.duration khi nhanh) ≤ 0,05 s;
  *  4. lần kiểm (final.checkedAt) không cũ hơn lần sửa file cuối.
  * Fail closed: review.json phải có `sha256` 64 hex, mọi cờ phải là số nguyên 1–9, `final.mode` là nhanh|day_du, `checkedAt` là
@@ -31,6 +32,13 @@ const no = (reason, message, details) => ({ ok: false, reason, message, ...(deta
  * băm của file)}. Không phụ thuộc nền tảng: dùng cùng lời gọi cho TikTok và Facebook.
  * Trả {ok:true, reason:"ok"} hoặc {ok:false, reason, message}. Ném lỗi khi thiếu file/thư mục (lỗi dùng).
  */
+/** m-5: `final.pass` = mọi cờ của bản cuối đều có trong cờ của bản nháp (chủ kênh đã xét), **và** kỹ thuật bản cuối đạt. */
+export function finalPass({ draftFlags = [], finalFlags = [], technicalOk = true } = {}) {
+  const d = flagList(draftFlags), f = flagList(finalFlags);
+  if (d === null || f === null) return false;
+  return technicalOk === true && f.every((x) => d.includes(x));
+}
+
 export async function checkReviewGate({ projectDir, file, accepted = null, probeDuration = async (f) => (await probe(f)).duration }) {
   if (!projectDir || !existsSync(projectDir)) throw new Error(`Không thấy thư mục dự án: ${projectDir}`);
   if (!file || !existsSync(file) || !statSync(file).isFile()) throw new Error(`Không thấy file cần kiểm: ${file}`);
@@ -60,6 +68,13 @@ export async function checkReviewGate({ projectDir, file, accepted = null, probe
   const fin = rv.final;
   if (!fin || typeof fin !== "object") return no("thieu_final", "review.json chưa có kết quả kiểm bản cuối (final)");
   if (fin.pass !== true) return no("final_khong_dat", "Bản cuối chưa đạt kiểm (final.pass khác true)");
+  if (fin.technical && fin.technical.ok === false) return no("final_khong_dat", "Bản cuối: kiểm kỹ thuật không đạt (final.technical.ok = false)");
+  if (fin.flags !== undefined) {
+    const finalFlags = flagList(fin.flags);
+    if (finalFlags === null) return no("review_hong", "final.flags có cờ không phải số nguyên 1–9");
+    const moi = finalFlags.filter((f) => !reviewFlags.includes(f));
+    if (moi.length) return no("final_co_moi", `Bản cuối có cờ không có ở bản nháp (${JSON.stringify(moi)}): final.pass phải là false, cần chủ kênh xét lại`, { moi });
+  }
   if (fin.mode !== "nhanh" && fin.mode !== "day_du") return no("review_hong", `final.mode phải là "nhanh" hoặc "day_du" (nhận ${JSON.stringify(fin.mode)})`);
   if (typeof fin.file !== "string" || !fin.file || resolve(projectDir, fin.file) !== resolve(file)) return no("final_sai_file", `final.file (${fin.file}) không phải file này (${resolve(file)})`);
   const sha = sha256File(file);
