@@ -222,3 +222,11 @@ test("alignWordsToSpeech: từ đầu một đoạn tiếng bị trễ <= 0,6 s 
   const far = alignWordsToSpeech([w(3.5, 3.8, "x")], speech);
   near(far[0].start, 3.5);
 });
+
+test("B2: từ không đặt được chỗ (unplaced) được đánh dấu placed:false trên chính từ; từ khác không có trường này", () => {
+  const w = (start, end, text) => ({ start, end, text });
+  const d = alignWordsToSpeechDetailed([w(0, 0.3, "Nhưng"), w(1.05, 1.3, "đối"), w(1.3, 1.6, "với")], [{ start: 1, end: 10 }]);
+  assert.equal(d.unplaced, 1);
+  assert.equal(d.words[0].placed, false);
+  assert.ok(!("placed" in d.words[1]) && !("placed" in d.words[2]));
+});

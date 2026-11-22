@@ -105,7 +105,7 @@ export const MAX_SHIFT = 0.6;
  * (không trùm đoạn nào -> đoạn gần nhất). Chỉ từ nào thật sự sớm hơn đoạn của nó quá 0,15 s mới bị dời, mỗi từ đúng phần tối
  * thiểu cần thiết (từ khác giữ nguyên, không kéo theo cả câu); sớm hơn mức dời tối đa 0,6 s thì để nguyên và đếm vào unplaced.
  * Từ đầu một đoạn tiếng trễ <= 0,6 s thì kéo về lúc bắt đầu tiếng. Không từ nào bị đẩy quá cuối đoạn hay cuối file; kết thúc
- * không quá đoạn + 0,3 s; mốc đơn điệu, từ dài tối thiểu 0,08 s; luôn trả đủ số từ.
+ * không quá đoạn + 0,3 s; mốc đơn điệu, từ dài tối thiểu 0,08 s; luôn trả đủ số từ. Từ không đặt được chỗ mang `placed: false`.
  * Trả {words, moved, maxShift, unplaced}.
  */
 export function alignWordsToSpeechDetailed(words, speech, { duration = Infinity } = {}) {
@@ -132,7 +132,7 @@ export function alignWordsToSpeechDetailed(words, speech, { duration = Infinity 
     if (x.start < lowest) {
       const need = lowest - x.start;
       if (need <= MAX_SHIFT) target = Math.min(lowest, iv.end, cap);
-      else unplaced++;
+      else { unplaced++; x.placed = false; }
     } else if (i === 0 || owner[i - 1] !== owner[i]) {
       const late = x.start - iv.start; // từ đầu đoạn tiếng trễ so với lúc bắt đầu tiếng: kéo về
       if (late > 0.05 && late <= ALIGN_SNAP) target = iv.start;
