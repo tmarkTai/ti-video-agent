@@ -246,3 +246,39 @@ export function maskCaptionText(text, hit, { maskStyle, partial = true, html = f
   }
   return out;
 }
+
+// ---------- quyết của chủ kênh (cờ 9) ----------
+
+/** Hit có dừng clip (cờ 9 khi chưa quyết) không? Theo `action`, không theo tier: chỉ `chi_ghi_chu` là chỉ ghi log. */
+export function stopsClip(hit) {
+  return hit?.action !== "chi_ghi_chu";
+}
+
+/**
+ * Kiểm duyệt: đối chiếu hit quét trên bản kiểm với `clip.json.nhay_cam` (quyết của chủ kênh), theo `pattern` + `source`, không theo giờ.
+ * Trả mỗi hit kèm `kind`: `log` (chi_ghi_chu), `giu` (được giữ), `ky_thuat` (đã quyết cat/che mà còn nghe/thấy), `co9`; và `reason`.
+ *  - Chữ (`source: text`: tiêu đề, caption, caption.txt, hashtag, bìa) dừng → luôn `co9` (chữ của Biên kịch; `giu` không áp, không giao Dựng).
+ *  - Lời / phụ đề: với mỗi pattern, đếm riêng từng nguồn theo thứ tự thời gian; k ≤ số mục `giu` của pattern → `giu`;
+ *    phần dư → `ky_thuat` khi pattern có mục `cat`/`che`, không thì `co9`.
+ */
+export function classifyReviewHits(hits, decisions = []) {
+  const dec = Array.isArray(decisions) ? decisions : [];
+  const count = (pattern, ...q) => dec.filter((d) => d?.pattern === pattern && q.includes(d?.quyet)).length;
+  const seen = new Map();
+  const order = (hits ?? []).map((h, i) => ({ h, i })).sort((a, b) => (a.h.start ?? 0) - (b.h.start ?? 0) || a.i - b.i);
+  const out = new Array(order.length);
+  for (const { h, i } of order) {
+    let kind, reason;
+    if (!stopsClip(h)) { kind = "log"; reason = "chỉ ghi chú"; }
+    else if (h.source === "text") { kind = "co9"; reason = "chữ của Biên kịch (tiêu đề/caption/hashtag/bìa): giao Biên kịch viết lại; giu không áp cho chữ"; }
+    else {
+      const key = `${h.source}|${h.pattern}`, k = (seen.get(key) ?? 0) + 1;
+      seen.set(key, k);
+      if (k <= count(h.pattern, "giu")) { kind = "giu"; reason = `chủ kênh giữ (${k}/${count(h.pattern, "giu")})`; }
+      else if (count(h.pattern, "cat", "che") > 0) { kind = "ky_thuat"; reason = "chủ kênh đã quyết cắt/che mà chữ gốc vẫn còn"; }
+      else { kind = "co9"; reason = "chưa có quyết của chủ kênh"; }
+    }
+    out[i] = { ...h, kind, reason };
+  }
+  return out;
+}

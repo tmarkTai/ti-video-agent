@@ -79,22 +79,18 @@ const hits = scan(`${P}/_kiemduyet`, ...(existsSync(`${P}/compositions/captions.
 const rong = `${P}/_kiemduyet/khong-loi.json`; writeFileSync(rong, '{"segments":[]}');
 const chu = [["title", clip.title], ["caption", clip.caption], ["caption.txt", existsSync(CAP) ? readFileSync(CAP, "utf8") : ""], ["bia.title", clip.bia?.title], ...(clip.hashtags ?? []).map((t, i) => [`hashtags[${i}]`, t])];
 for (const [where, t] of chu) if (typeof t === "string" && t.trim()) hits.push(...scan(rong, "--text", t).map((h) => ({ ...h, where })));
-let n9 = 0, nKt = 0;
-for (const h of hits) {
-  const o = `${h.pattern}\t${h.source}${h.where ? " " + h.where : ""}${h.start == null ? "" : ` ${h.start}–${h.end}s`}\t${h.context}`;
-  if (h.tier === "C") { console.log(`log C\t${h.category}\t${o}`); continue; }
-  const cung = quyet.filter((q) => q.pattern === h.pattern), loi = h.source === "transcript" || h.source === "caption";
-  if (loi && cung.some((q) => q.quyet === "giu")) console.log(`giữ\t${o}`);
-  else if (cung.some((q) => q.quyet === "che" || q.quyet === "cat")) { nKt++; console.log(`KỸ THUẬT\tchưa che/cắt từ nhạy cảm\t${o}`); }
-  else { n9++; console.log(`CỜ 9\t${h.tier}\t${o}`); }
-}
+const { classifyReviewHits } = await import(`${REPO}/scripts/lib/sensitive.mjs`);
+const r = classifyReviewHits(hits, quyet), NHAN = { log: "log", giu: "giữ", ky_thuat: "KỸ THUẬT", co9: "CỜ 9" };
+for (const h of r) console.log(`${NHAN[h.kind]}\t${h.tier} ${h.category} ${h.action}\t${h.pattern}\t${h.source}${h.where ? " " + h.where : ""}${h.start == null ? "" : ` ${h.start}–${h.end}s`}\t${h.reason}\t${h.context}`);
+const n9 = r.filter((h) => h.kind === "co9").length, nKt = r.filter((h) => h.kind === "ky_thuat").length;
 console.error(`${hits.length} hit; cờ 9: ${n9}; lỗi kỹ thuật: ${nKt}`); process.exit(n9 || nKt ? 1 : 0);
 JS
 ```
 
-- `CỜ 9` → cờ 9 (`note` = cụm, nguồn, giây). Hit A/B chỉ được bỏ qua khi `clip.json.nhay_cam` có mục cùng `pattern` với `quyet` = `giu` **và** hit là lời (`source` `transcript` hoặc `caption`); `giu` không bao giờ áp cho tiêu đề, bìa, caption, hashtag.
-- `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): chủ kênh đã quyết `che`/`cat` mà chữ gốc vẫn nghe hay thấy.
-- `log C` → chỉ ghi `log`. `CỜ 8` (mã 2: thiếu `sensitiveList` hay còn PLACEHOLDER) → cờ 8 "chưa có danh sách từ nhạy cảm".
+- Hit dừng clip theo `action` (`canh_bao`, `de_nghi_che`, mọi tier); `chi_ghi_chu` → dòng `log`, chỉ ghi vào `log`. Đối chiếu bằng `classifyReviewHits` (`scripts/lib/sensitive.mjs`): mỗi pattern, lời và phụ đề đếm riêng theo thứ tự thời gian; chỉ bấy nhiêu lần bằng số mục `giu` của pattern đó được `giữ`.
+- `CỜ 9` → cờ 9 (`note` = cụm, nguồn, giây, lý do). Hit **chữ** (`source` `text`: tiêu đề, caption, `caption.txt`, hashtag, bìa) luôn là `CỜ 9`, `note` ghi "giao Biên kịch viết lại <chỗ>"; `giu` không bao giờ áp cho chữ, và đó không bao giờ là lỗi kỹ thuật của Dựng.
+- `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): lời hay phụ đề còn nhiều lần hơn số `giu`, mà chủ kênh đã quyết `che`/`cat` cho cụm đó.
+- `CỜ 8` (mã 2: thiếu `sensitiveList` hay còn PLACEHOLDER) → cờ 8 "chưa có danh sách từ nhạy cảm".
 
 ## Bước 4: Xem MỌI khung hình
 
@@ -125,7 +121,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 | 6 | Luồng 2 (`flow` = 2) mà `Nhật ký` (trong lời giao việc) chưa có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` và ô `Duyệt` của mã chưa là `Duyệt`. Luồng 1: so lời đã chép với `Kịch bản` đã duyệt: `doc_kich_ban` khác nghĩa ở câu nào; `noi_tu_nhien` có ý không thuộc ý chính nào | Có ý mới hoặc khác nghĩa |
 | 7 | Chữ `lowConfidence` của lời đã chép ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
 | 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; chưa có danh sách từ nhạy cảm (`sensitiveList` thiếu hay còn PLACEHOLDER, Bước 3); nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true`; lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
-| 9 | Bước 3, phần từ nhạy cảm: hit tier A/B của lời, phụ đề, tiêu đề, caption, `caption.txt`, bìa, hashtag mà `clip.json.nhay_cam` không có quyết `giu` cùng `pattern` (lời và phụ đề) | Có dòng `CỜ 9`. Không bao giờ sửa bằng khối che hình; chủ kênh quyết |
+| 9 | Bước 3, phần từ nhạy cảm: hit `canh_bao`/`de_nghi_che` (mọi tier) của lời, phụ đề mà quá số `giu` của chủ kênh cho cụm đó; mọi hit như vậy ở tiêu đề, caption, `caption.txt`, bìa, hashtag | Có dòng `CỜ 9`. Không bao giờ sửa bằng khối che hình; chủ kênh quyết (chữ: Biên kịch viết lại) |
 
 **Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường (hợp đồng). Không gắn cờ 8 chỉ vì "người quen có thể nhận ra khu này".
 

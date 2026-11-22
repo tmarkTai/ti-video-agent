@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeWord, loadList, scanTranscript, scanCaptionGroups, scanText, scan, maskCaptionText, GAP_ACROSS_SEGMENTS, PAD_BEFORE, PAD_AFTER } from "../scripts/lib/sensitive.mjs";
+import { normalizeWord, loadList, scanTranscript, scanCaptionGroups, scanText, scan, maskCaptionText, stopsClip, classifyReviewHits, GAP_ACROSS_SEGMENTS, PAD_BEFORE, PAD_AFTER } from "../scripts/lib/sensitive.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "sensitive-scan.mjs");
@@ -254,4 +254,35 @@ test("file ví dụ trung tính trong examples/ nạp được và không chứa
   const list = loadList(JSON.parse(spawnSync("cat", [f], { encoding: "utf8" }).stdout));
   assert.ok(list.length >= 2 && list.length <= 6);
   assert.ok(list.every((e) => ["A", "B", "C"].includes(e.tier)));
+  assert.ok(list.some(stopsClip) && list.some((e) => !stopsClip(e)), "ví dụ có cả mục dừng clip và mục chỉ ghi chú (theo action)");
+});
+
+test("stopsClip: dừng theo action, không theo tier (C canh_bao dừng, A chi_ghi_chu không)", () => {
+  assert.equal(stopsClip({ tier: "C", action: "canh_bao" }), true);
+  assert.equal(stopsClip({ tier: "C", action: "de_nghi_che" }), true);
+  assert.equal(stopsClip({ tier: "A", action: "chi_ghi_chu" }), false);
+  assert.equal(stopsClip({ tier: "B" }), true, "thiếu action: dừng cho chắc");
+});
+
+test("classifyReviewHits: đếm giu theo pattern; dư mà có cat/che -> ky_thuat, không thì co9; chữ luôn co9; chi_ghi_chu -> log", () => {
+  const h = (pattern, source, start, extra = {}) => ({ tier: "A", action: "canh_bao", pattern, source, start, end: start == null ? null : start + 1, ...extra });
+  // X nói hai lần: chủ kênh cat lần 1, giu lần 2; Dựng không cắt được lần 1 -> một giu, một ky_thuat
+  const quyet = [{ pattern: "x", quyet: "cat" }, { pattern: "x", quyet: "giu" }, { pattern: "y", quyet: "giu" }];
+  const hits = [h("x", "transcript", 40), h("x", "transcript", 5), h("x", "caption", 5.1), h("y", "transcript", 9), h("y", "transcript", 20),
+    h("z", "transcript", 30), h("y", "text", null, { where: "title" }), h("x", "text", null, { where: "caption.txt" }),
+    h("n", "transcript", 1, { tier: "C", action: "chi_ghi_chu" }), h("m", "transcript", 2, { tier: "C", action: "de_nghi_che" })];
+  const r = classifyReviewHits(hits, quyet);
+  const k = (pattern, source, start) => r.find((x) => x.pattern === pattern && x.source === source && x.start === start).kind;
+  assert.equal(k("x", "transcript", 5), "giu", "lần đầu theo giờ dùng phần giu");
+  assert.equal(k("x", "transcript", 40), "ky_thuat", "lần dư có cat -> lỗi kỹ thuật, không bị giấu");
+  assert.equal(k("x", "caption", 5.1), "giu", "phụ đề đếm riêng với lời");
+  assert.equal(k("y", "transcript", 9), "giu");
+  assert.equal(k("y", "transcript", 20), "co9", "cụm nói thêm lần nữa không ai quyết -> cờ 9");
+  assert.equal(k("z", "transcript", 30), "co9");
+  assert.equal(k("y", "text", null), "co9", "giu không áp cho chữ");
+  assert.equal(k("x", "text", null), "co9", "chữ có cat cũng là cờ 9 (giao Biên kịch), không phải lỗi kỹ thuật");
+  assert.match(r.find((x) => x.source === "text" && x.pattern === "x").reason, /Biên kịch/);
+  assert.equal(k("n", "transcript", 1), "log");
+  assert.equal(k("m", "transcript", 2), "co9", "tier C mà action dừng -> cờ 9");
+  assert.equal(r.length, hits.length);
 });

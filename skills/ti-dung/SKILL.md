@@ -122,11 +122,11 @@ Không có file → dựng không nhạc (`music: null`), ghi `log`. Không bao 
 
 Quyết của chủ kênh cho từng hit (hợp đồng mục "Từ nhạy cảm với nền tảng"). Em chỉ làm theo `quyet`, không tự quyết. Đọc trước khi chạy lệnh lời ở mục 3:
 
-- **Còn hit tier A/B chưa có `quyet`** → không dựng: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"nhay_cam"`, `log` = "còn <n> chỗ nhạy cảm chưa quyết: <cụm @ inbox giây>" (Điều phối giao Biên kịch hỏi chủ kênh).
+- **Còn mục chưa có `quyet`** (mọi mục của `nhay_cam` đều là hit dừng clip) → không dựng: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"nhay_cam"`, `log` = "còn <n> chỗ nhạy cảm chưa quyết: <cụm @ inbox giây>" (Điều phối giao Biên kịch hỏi chủ kênh).
 - `giu` → không làm gì.
 - `cat` → thêm `{start, end}` của hit (giây file gốc) vào `scenes[].bo` của cảnh cùng `inbox` chứa nó, như câu chủ kênh bảo bỏ (mục 3), rồi chạy lệnh lời.
-- `thu_lai` → câu cũ cũng vào `bo` như `cat`; lời mới là một cảnh trong `scenes` do Biên kịch thêm khi dòng `Nguyên liệu` "THU ÂM lại câu …" đóng. Dòng đó còn mở → không dựng (Điều phối đã chặn theo luật nguyên liệu; thấy thì trả như hit chưa quyết, `log` nêu dòng mở).
-- `che` → **ngay sau mỗi lần** lệnh lời ở mục 3 ghi `media/loi.wav` và `data/loi-cat.json` (không chạy hai lần trên cùng một `loi.wav`): lệnh dưới đổi khoảng của hit sang giờ timeline bằng `ranges` (`in`, `out`, `at`), chạy `mask-voice.mjs --mode beep` ra `<P>/_tam/loi-che.wav` (không bao giờ ghi vào Drive, không ghi đè file vào), thay `media/loi.wav`, rồi che chữ các từ trong khoảng ở `data/phu-de.json` bằng `maskCaptionText` (chửi thề: `***`, theo nghiên cứu kênh; còn lại chữ cái đầu).
+- `thu_lai` → **chỉ dựng khi mục có `thay_bang`** (inbox của lời thu lại, Biên kịch ghi khi thêm cảnh đó vào `scenes`); câu cũ khi đó vào `bo` như `cat`. Chưa có `thay_bang` → không bao giờ dựng: trả như mục chưa quyết (`can_bien_kich` = `"nhay_cam"`), `log` nêu `thu_lai_stt`.
+- `che` → **ngay sau mỗi lần** lệnh lời ở mục 3 ghi `media/loi.wav` và `data/loi-cat.json` (không chạy hai lần trên cùng một `loi.wav`): lệnh dưới đổi khoảng của hit sang giờ timeline bằng `ranges` (`in`, `out`, `at`), chạy `mask-voice.mjs --mode beep` ra `<P>/_tam/loi-che.wav` (không bao giờ ghi vào Drive, không ghi đè file vào), thay `media/loi.wav`, rồi che chữ các từ trong khoảng ở `data/phu-de.json` bằng `maskCaptionText` kiểu `stars` (luôn `***`, theo nghiên cứu kênh).
 
 ```bash
 node --input-type=module - "$P" "$REPO" <<'JS'
@@ -144,12 +144,11 @@ const mv = JSON.parse(execFileSync("node", [`${REPO}/scripts/mask-voice.mjs`, `$
 renameSync(`${P}/_tam/loi-che.wav`, `${P}/media/loi.wav`); rmSync(`${P}/_tam`, { recursive: true, force: true });
 const pd = JSON.parse(readFileSync(`${P}/data/phu-de.json`, "utf8")); let thieu = 0;
 for (const { h, start, end } of tl) {
-  const maskStyle = /chui|chửi|tục|swear|profan/i.test(`${h.category} ${h.note ?? ""}`) ? "stars" : "first_letters";
   for (const g of pd.segments) {
     const ws = (g.words ?? []).filter((w) => { const c = (w.start + w.end) / 2; return c >= start && c <= end; });
     if (!ws.length) continue;
-    const goc = ws.map((w) => w.text).join(" ").normalize("NFC"), m = maskCaptionText(goc, h, { maskStyle });
-    if (m === goc) { if (!/[*…]/.test(goc)) { thieu++; console.log(`KHÔNG THẤY "${h.pattern}" trong phụ đề ${start}–${end} s: "${goc}"`); } continue; }
+    const goc = ws.map((w) => w.text).join(" ").normalize("NFC"), m = maskCaptionText(goc, h, { maskStyle: "stars" });
+    if (m === goc) { if (!goc.includes("***")) { thieu++; console.log(`KHÔNG THẤY "${h.pattern}" trong phụ đề ${start}–${end} s: "${goc}"`); } continue; }
     const p = m.split(" ");
     if (p.length === ws.length) ws.forEach((w, i) => { w.text = p[i]; });
     else { ws[0].text = m; ws[0].end = ws.at(-1).end; g.words = g.words.filter((w) => !ws.slice(1).includes(w)); }

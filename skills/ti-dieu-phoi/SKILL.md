@@ -118,7 +118,7 @@ node "REPO/scripts/clean-voice.mjs" "<thư mục inbox>"
 | `Ý tưởng` | Không làm gì (chỉ `soan-ke-hoach` đụng tới) |
 | `Chờ duyệt kế hoạch` | `Duyệt` = `Duyệt` và (tháng đã khoá hoặc dòng luồng 2) → `Đã duyệt`. `Duyệt` = `Sửa` và `Nhật ký` chưa có `sua_ke_hoach` cho đúng `Ghi chú của anh` hiện tại → `ti-bien-kich` `sua_ke_hoach`. Còn lại để nguyên |
 | `Đã duyệt` | Có `<workDir>/<mã>/clip.json` có `scenes`, và `Nhật ký` có dòng `phan-canh` của mã với `next` = `Có clip thô` hoặc clip là luồng 2 (`flow` = 2, thư mục đã gán) → `Có clip thô`. Không thì chờ Phân cảnh (dưới) |
-| `Có clip thô` | `clip.json.script` rỗng, hoặc thiếu `loai` hay `bia`, hoặc `clip.json.nhay_cam` còn hit tier A/B chưa có `quyet` (cờ 9, thường gặp ở dòng luồng 2 vừa duyệt), hoặc vừa đóng dòng `Thu âm` "THU ÂM lại câu …" của một hit `thu_lai` → `ti-bien-kich` `viet_kich_ban` (chỉ khi không còn dòng `Thu âm` mở); khối trả về `Chờ anh` với `Chờ vì` = `nhay_cam` → dừng dòng (trước = `Có clip thô`). Còn dòng nguyên liệu mở → không giao Dựng; `Lý do` = `Chờ nguyên liệu: <n> mục` (Luật cứng 10). Đủ rồi → xoá `Lý do` đó, kiểm mẫu (dưới), rồi `ti-dung` `edit` |
+| `Có clip thô` | `clip.json.script` rỗng, hoặc thiếu `loai` hay `bia`, hoặc `clip.json.nhay_cam` còn mục chưa có `quyet` (cờ 9, thường gặp ở dòng luồng 2 vừa duyệt), hoặc có mục `thu_lai` mà dòng `Nguyên liệu` `<mã>#<thu_lai_stt>` đã đóng và mục chưa có `thay_bang` → `ti-bien-kich` `viet_kich_ban` (chỉ khi không còn dòng `Thu âm` mở); khối trả về `Chờ anh` với `Chờ vì` = `nhay_cam` → dừng dòng (trước = `Có clip thô`). Còn dòng nguyên liệu mở → không giao Dựng; `Lý do` = `Chờ nguyên liệu: <n> mục` (Luật cứng 10). Đủ rồi → xoá `Lý do` đó, kiểm mẫu (dưới), rồi `ti-dung` `edit` |
 | `Đang dựng` | Còn dòng nguyên liệu mở → không giao Dựng, `Lý do` = `Chờ nguyên liệu: <n> mục`. (a) Có ghi chú `Sửa` chưa giao, hoặc chưa có `renders/nhap.json`, hoặc `renders/` có `.mp4` chủ kênh xuất từ Studio mới hơn `nhap.mp4` → `ti-dung` `edit`. (b) `review.json` thiếu, hoặc `review.json.sha256` ≠ `sha256` của `nhap.json`, hoặc `review.final` thiếu hay `final.sha256` ≠ `sha256` của `renders/cuoi.json` → `ti-kiem-duyet` `review`. (c) `review.json` khớp mà chỉ có lỗi kỹ thuật → `ti-dung` `edit` kèm `review.json`; lần thứ 4 trong cùng ngày cho cùng mã → không giao nữa, dừng `Chờ anh`, `hoi`: "Dựng lại 3 lần vẫn lỗi: <lỗi>. Duyệt = thử tiếp, Bỏ = bỏ clip" |
 | `Chờ anh` | Chờ câu trả lời (trên) |
 | `Sẵn sàng` | `ti-dang-bai` `schedule_tiktok`, kèm `accepted` (dưới). `thu_cong`: nó giao gói đăng và hẹn Facebook; `trinh_duyet`: nó chạy script TikTok |
@@ -133,7 +133,7 @@ node "REPO/scripts/clean-voice.mjs" "<thư mục inbox>"
 
 **Dựng xin sửa chữ.** Khối của Dựng có `outputs.can_bien_kich` (`bia` hoặc `hinh`) → giao `ti-bien-kich` `viet_kich_ban` kèm `log` của Dựng (chỉ sửa trường đó), rồi `ti-dung` `edit` ở vòng sau. `can_bien_kich` = `nhay_cam` (còn hit chưa quyết) → `viet_kich_ban` để Biên kịch quét lại và hỏi chủ kênh (`Chờ vì` = `nhay_cam`), không giao Dựng tới khi đã quyết.
 
-**Cờ 9 (từ nhạy cảm).** Không thuộc tám cờ an toàn (hợp đồng, mục "Từ nhạy cảm với nền tảng"). Biên kịch dừng clip với `Chờ vì` = `nhay_cam`; câu trả lời `Duyệt`/`Sửa` → giao `ti-bien-kich` `ghi_nhay_cam` kèm `Câu hỏi` lúc dừng, câu trả lời và ghi chú; dòng nguyên liệu `thu_lai` nó trả về ghi như mọi `outputs.nguyen_lieu` (clip chờ nguyên liệu theo Luật cứng 10). Kiểm duyệt ra cờ 9 thì dừng `kiem_duyet` như mọi cờ; cửa đăng nhận cờ 9 trong `accepted`.
+**Cờ 9 (từ nhạy cảm).** Không thuộc tám cờ an toàn (hợp đồng, mục "Từ nhạy cảm với nền tảng"). Biên kịch dừng clip với `Chờ vì` = `nhay_cam`; câu trả lời `Duyệt`/`Sửa` → giao `ti-bien-kich` `ghi_nhay_cam` kèm `Câu hỏi` lúc dừng, câu trả lời, ghi chú và mọi dòng `Nguyên liệu` của mã; dòng nguyên liệu `thu_lai` nó trả về ghi như mọi `outputs.nguyen_lieu` (clip chờ nguyên liệu theo Luật cứng 10). Cờ 9 dừng theo `action` của hit, không theo tier (hợp đồng). Kiểm duyệt ra cờ 9 thì dừng `kiem_duyet` như mọi cờ (cờ 9 ở chữ: `Sửa` → giao Biên kịch trước, như ghi chú về tiêu đề, caption); cửa đăng nhận cờ 9 trong `accepted`.
 
 **Phân cảnh.** Clip thô **chưa gán** = `isNew: true` trong:
 
@@ -225,7 +225,7 @@ du -sh ~/.cache/hyperframes/history/ 2>/dev/null
 - Bỏ mất `Hẹn …`/`Link …` khi cùng kết quả làm dòng dừng.
 - Chép lời lại mỗi lượt cho clip không lời.
 - Coi `Duyệt` của một câu hỏi bất kỳ là duyệt file có cờ.
-- Giao Dựng khi `clip.json.nhay_cam` còn hit A/B chưa quyết, hoặc tự chọn `quyet` thay chủ kênh.
+- Giao Dựng khi `clip.json.nhay_cam` còn mục chưa quyết, hay mục `thu_lai` chưa có `thay_bang`; hoặc tự chọn `quyet` thay chủ kênh.
 - Coi thư mục inbox là "mới" vì không thấy trong `clip.json` nào (chỉ `canh.json.assigned` quyết).
 - Chỉ báo khi dòng đổi trạng thái, bỏ sót câu hỏi của Phân cảnh.
 - Quên nhả khoá khi lỗi; truyền pid của lệnh `node` thay vì `$PPID`.

@@ -10,7 +10,7 @@
     "tier": "B",
     "category": "vi-du-nhom-b",
     "patterns": ["từ mẫu"],
-    "note": "Nhóm B: cảnh báo, chủ kênh quyết.",
+    "note": "action canh_bao: dừng clip (cờ 9) tới khi chủ kênh quyết.",
     "action": "canh_bao",
     "loose": true
   },
@@ -18,7 +18,7 @@
     "tier": "C",
     "category": "vi-du-nhom-c",
     "patterns": ["từ ghi chú"],
-    "note": "Nhóm C: chỉ ghi chú, không dừng clip.",
+    "note": "action chi_ghi_chu: chỉ ghi chú, không dừng clip. Dừng hay không do action quyết, không do tier (C mà canh_bao vẫn dừng).",
     "action": "chi_ghi_chu"
   }
 ]
