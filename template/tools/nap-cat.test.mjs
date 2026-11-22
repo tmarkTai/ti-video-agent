@@ -484,3 +484,10 @@ test("E6: nhan_tap dạng \"Ngày {n}/90\" (khung đếm ngày) điền đúng s
   assert.equal(episodeLabel({ ten_nhan_vat: "Bin", nhan_tap: "Ngày {n}/90" }, 4), "Bin · Ngày 4/90");
   assert.equal(episodeLabel({ nhan_tap: "Ngày {n}/90" }, 12), "Ngày 12/90");
 });
+
+test("Fix E6: tap đã lưu dạng chuỗi \"4/90\" không thành \"4/90/90\" khi nhan_tap là \"Ngày {n}/90\"; nhan_tap \"Ngày {n}\" + tap \"4/90\" → \"Ngày 4/90\"", () => {
+  assert.equal(episodeLabel({ nhan_tap: "Ngày {n}/90" }, "4/90"), "Ngày 4/90");
+  assert.equal(episodeLabel({ nhan_tap: "Ngày {n}" }, "4/90"), "Ngày 4/90");
+  assert.equal(episodeLabel({ nhan_tap: "Ngày {n}/90" }, 4), "Ngày 4/90");
+  assert.equal(episodeLabel({ nhan_tap: "Ngày {n}" }, 0), "Ngày 0");
+});

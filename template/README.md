@@ -243,7 +243,7 @@ trái là (0, 0).
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
 | `duration` | có | 0 < giây ≤ 600; thành `data-duration` của `#root` |
-| `tap` | không | số tập; điền vào `{n}` của `nhan_tap` |
+| `tap` | không | số tập (hay chuỗi như `"4/90"`); điền vào `{n}` của `nhan_tap`. Chuỗi đã có "/" thì phần `/90` ngay sau `{n}` trong `nhan_tap` không lặp lại |
 
 **Cảnh quay, tiếng, zoom**
 

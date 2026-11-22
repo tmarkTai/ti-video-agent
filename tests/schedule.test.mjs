@@ -60,7 +60,7 @@ test("giờ không thể có như 25:99 báo lỗi", () => {
 });
 
 // E6, E9: số Clip theo thứ tự lên sóng (Ngày đăng, Giờ) của Kế hoạch tháng; nhãn "Ngày N/90" tính từ số Clip.
-import { clipNumbers, tapTheoSoClip } from "../scripts/lib/schedule.mjs";
+import { clipNumbers, clipNumbersDetailed, tapTheoSoClip, tapTheoNgayDang } from "../scripts/lib/schedule.mjs";
 import { spawnSync as spawnE6 } from "node:child_process";
 import { mkdtempSync as mkdtE6, writeFileSync as wfE6 } from "node:fs";
 import { tmpdir as tmpE6 } from "node:os";
@@ -79,8 +79,13 @@ const KH = [
 
 test("E6/E9 clipNumbers: số Clip = thứ tự Ngày đăng rồi Giờ (không theo mã); bỏ dòng Bỏ, dòng không mã; mã trùng → lỗi", () => {
   assert.deepEqual(clipNumbers(KH), { "2612-01": 1, "2611-01": 2, "2611-02": 3, "2612-02": 4, "2612-03": 5, "2612-04": 6, "2612-05": 7 });
-  assert.throws(() => clipNumbers([...KH, { "Mã": "2612-03", "Ngày đăng": "2026-12-09", "Giờ": "20:00" }]), /trùng/);
-  assert.throws(() => clipNumbers([{ "Mã": "2612-07", "Ngày đăng": "12/2026", "Giờ": "20:00" }]), /Ngày đăng/);
+  // Fix (minor): một dòng sai không làm hỏng cả bảng: dòng đó bị bỏ qua kèm cảnh báo; mã trùng giữ dòng đầu
+  const d = clipNumbersDetailed([...KH, { "Mã": "2612-03", "Ngày đăng": "2026-12-09", "Giờ": "20:00" }, { "Mã": "2612-07", "Ngày đăng": "12/2026", "Giờ": "20:00" }]);
+  assert.equal(d.so["2612-03"], 5);
+  assert.equal(d.so["2612-07"], undefined);
+  assert.deepEqual(d.bo_qua.map((x) => x.code), ["2612-03", "2612-07"]);
+  assert.match(d.bo_qua[1].ly_do, /Ngày đăng/);
+  assert.equal(clipNumbers([{ "Mã": "2612-07", "Ngày đăng": "", "Giờ": "20:00" }, { "Mã": "2612-08", "Ngày đăng": "2026-12-09" }])["2612-08"], 1);
 });
 
 test("E6 tapTheoSoClip: moc_ngay {theo_so_clip, lech, tu_clip} → tap = số Clip + lech từ Clip tu_clip; trước đó không có nhãn", () => {
@@ -102,4 +107,37 @@ test("E6 CLI so-clip: in {so_clip, tap?} của một mã từ file dòng Kế ho
   assert.deepEqual(JSON.parse(run(f, "--code", "2611-02", "--kenh", k).stdout), { code: "2611-02", so_clip: 3, NN: "03", tap: null, nhan: null });
   assert.equal(run(f, "--code", "2612-09").status, 3);
   assert.equal(JSON.parse(run(f).stdout)["2612-05"], 7);
+});
+
+test("Fix E6 tapTheoNgayDang: dem_theo ngay_dang, N = Ngày đăng − ngay_0; từ tong_tu_ngay nhãn là \"N/tong\" (chuỗi), trước đó là số", () => {
+  const moc = { dem_theo: "ngay_dang", ngay_0: "2026-11-22", tong: 90, tong_tu_ngay: "2026-11-26" };
+  assert.equal(tapTheoNgayDang("2026-11-22", moc), 0);
+  assert.equal(tapTheoNgayDang("2026-11-25", moc), 3);
+  assert.equal(tapTheoNgayDang("2026-11-26", moc), "4/90");
+  assert.equal(tapTheoNgayDang("2026-12-01", moc), "9/90");
+  assert.equal(tapTheoNgayDang("2026-11-21", moc), null, "trước ngày 0");
+  assert.equal(tapTheoNgayDang("2026-11-26", { dem_theo: "ngay_dang", ngay_0: "2026-11-22" }), 4, "không có tong: luôn là số");
+  assert.equal(tapTheoNgayDang("12/2026", moc), null);
+  assert.equal(tapTheoNgayDang("2026-11-26", { theo_so_clip: true, lech: -1, tu_clip: 5 }), null, "kiểu khác: hàm này không tính");
+});
+
+test("Fix E6 CLI so-clip: kenh.json dem_theo ngay_dang → tap theo Ngày đăng của dòng; theo_so_clip vẫn chạy; dòng sai chỉ cảnh báo", () => {
+  const d = mkdtE6(joinE6(tmpE6(), "va-e6b-"));
+  const f = joinE6(d, "kh.json"), k = joinE6(d, "kenh.json"), k2 = joinE6(d, "kenh2.json");
+  const rows = [
+    { "Mã": "2612-01", "Ngày đăng": "2026-11-22", "Giờ": "20:00" }, { "Mã": "2611-01", "Ngày đăng": "2026-11-23", "Giờ": "20:00" },
+    { "Mã": "2611-02", "Ngày đăng": "2026-11-24", "Giờ": "20:00" }, { "Mã": "2612-02", "Ngày đăng": "2026-11-25", "Giờ": "20:00" },
+    { "Mã": "2612-03", "Ngày đăng": "2026-11-26", "Giờ": "20:00" }, { "Mã": "2612-09", "Ngày đăng": "?", "Giờ": "20:00" },
+  ];
+  wfE6(f, JSON.stringify(rows));
+  wfE6(k, JSON.stringify({ nhan_tap: "Ngày {n}", moc_ngay: { dem_theo: "ngay_dang", ngay_0: "2026-11-22", tong: 90, tong_tu_ngay: "2026-11-26" } }));
+  wfE6(k2, JSON.stringify({ nhan_tap: "Ngày {n}/90", moc_ngay: { theo_so_clip: true, lech: -1, tu_clip: 5 } }));
+  const run = (...a) => spawnE6(process.execPath, [joinE6(import.meta.dirname, "..", "scripts", "so-clip.mjs"), ...a], { encoding: "utf8" });
+  const a = run(f, "--code", "2612-03", "--kenh", k);
+  assert.equal(a.status, 0, a.stderr);
+  assert.deepEqual(JSON.parse(a.stdout), { code: "2612-03", so_clip: 5, NN: "05", tap: "4/90", nhan: "Ngày 4/90" });
+  assert.match(a.stderr, /2612-09/, "dòng sai được cảnh báo");
+  assert.deepEqual(JSON.parse(run(f, "--code", "2612-02", "--kenh", k).stdout).nhan, "Ngày 3");
+  assert.deepEqual(JSON.parse(run(f, "--code", "2612-03", "--kenh", k2).stdout).nhan, "Ngày 4/90");
+  assert.equal(run(f, "--code", "2612-09", "--kenh", k).status, 1, "chính mã được hỏi có dòng sai → lỗi");
 });

@@ -622,7 +622,13 @@ const poseTen = (p) => String(POSE_TEN[p] || p || "").toLowerCase();
 export function episodeLabel(kenh, tap) {
   const parts = [];
   if (kenh && kenh.ten_nhan_vat) parts.push(String(kenh.ten_nhan_vat));
-  if (tap != null && kenh && kenh.nhan_tap) parts.push(String(kenh.nhan_tap).split("{n}").join(String(tap)));
+  if (tap != null && kenh && kenh.nhan_tap) {
+    // tap đã lưu dạng chuỗi "4/90" (clip cũ) thì bỏ "/90" có sẵn sau {n} trong nhan_tap, tránh "4/90/90"
+    const t = String(tap);
+    let s = String(kenh.nhan_tap);
+    if (t.includes("/")) s = s.replace(/\{n\}\/\d+/g, "{n}");
+    parts.push(s.split("{n}").join(t));
+  }
   return parts.join(" · ");
 }
 
