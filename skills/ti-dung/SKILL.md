@@ -62,7 +62,7 @@ Có `<docsDir>/template/` thì đó là khuôn riêng của kênh. Không bao gi
 
 **Có bản cắt** khi và chỉ khi một mục của `<workDir>/<mã>/clip.json.nhay_cam` có `quyet_facebook` và `quyet_facebook` ≠ `quyet` (điều kiện duy nhất, hợp đồng mục "Bản cắt riêng cho Facebook"). Em không bao giờ tự làm bản cắt. Dự án là `<workDir>/<mã>-fb`, một dự án đầy đủ.
 
-- **Dựng lại `<mã>` thì dựng lại cả bản cắt**, trong cùng lượt `edit`, sau khi `<mã>` xong (bản nháp, bản cuối, gói): `<mã>` đổi gì thì bản cắt theo, và Kiểm duyệt sẽ kiểm lại cả hai. Điều phối cũng giao riêng bản cắt khi nó cũ hơn `<mã>`.
+- **Dựng lại `<mã>` thì dựng lại cả bản cắt**, trong cùng lượt `edit`, sau khi `<mã>` xong (bản nháp, bản cuối, gói): `<mã>` đổi gì thì bản cắt theo, và Kiểm duyệt sẽ kiểm lại cả hai. Điều phối cũng giao riêng bản cắt khi `<mã>-fb/renders/nhap.json` chưa có, hay cũ hơn `<mã>/clip.json`, `<mã>/renders/nhap.json` hoặc `<mã>-fb/clip.json` (lượt dựng bản cắt hỏng giữa chừng thì lượt sau dựng lại).
 - Mọi quyết riêng cho Facebook chỉ nằm ở `<mã>/clip.json` (`quyet_facebook`). `<mã>-fb/clip.json` luôn được tạo lại từ đó bằng lệnh dưới, mỗi lượt; em không bao giờ sửa tay nó (kể cả thêm `scenes[].bo` theo ghi chú `Sửa` của bản Facebook: ghi chú đó phải qua Biên kịch vào `quyet_facebook` của `<mã>`; nhận được mà chưa có thì trả `outputs.can_bien_kich` = `"nhay_cam"`, `log` nêu ghi chú).
 
 ```bash
