@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,9 +39,9 @@ async function setup(over = {}) {
   writeFileSync(F, (await import("node:fs")).readFileSync(src));
   const fp = projectFingerprint(P).fingerprint;
   const sha = sha256File(F);
-  const checkedAt = new Date(Date.now() + 60000).toISOString();
+  const checkedAt = new Date(Date.now() + 1000).toISOString(); // sau lúc tạo file (mtime thật), không ở tương lai xa
   const review = {
-    pass: true, checkedAt, file: join(P, "renders/nhap.mp4"), sha256: "n".repeat(64), inputs: fp, duration: 2.0, flags: [], technical: { ok: true },
+    pass: true, checkedAt, file: join(P, "renders/nhap.mp4"), sha256: "ab".repeat(32), inputs: fp, duration: 2.0, flags: [], technical: { ok: true },
     final: { file: F, sha256: sha, inputs: fp, duration: 2.0, mode: "nhanh", pass: true, checkedAt, technical: { ok: true } },
   };
   const o = typeof over === "function" ? over(review, { P, F, fp, sha }) ?? review : { ...review, ...over };
@@ -71,7 +71,7 @@ test("pass false: chặn; có bản ghi chủ kênh duyệt đúng sha256 bản 
   const good = { sha256: review.sha256, flags: [7, 4] };
   assert.equal((await gate(P, F, { accepted: good })).ok, true);
   assert.equal((await gate(P, F, { accepted: { sha256: review.sha256, flags: [4] } })).reason, "chap_nhan_khong_khop");
-  assert.equal((await gate(P, F, { accepted: { sha256: "z".repeat(64), flags: [4, 7] } })).reason, "chap_nhan_khong_khop");
+  assert.equal((await gate(P, F, { accepted: { sha256: "cd".repeat(32), flags: [4, 7] } })).reason, "chap_nhan_khong_khop");
 });
 
 test("final thiếu / không đạt / sai file / sai sha256", async () => {
@@ -104,12 +104,80 @@ test("chế độ day_du: không đòi dấu dự án khớp bản nháp, vẫn 
   assert.equal((await gate(r.P, r.F)).reason, "thoi_luong_lech");
 });
 
-test("review cũ hơn file (file sửa sau lúc kiểm) -> chặn", async () => {
-  const r = await setup((x) => { x.final.checkedAt = "2020-01-01T00:00:00Z"; });
-  const old = new Date("2020-01-01T00:00:00Z");
+test("review cũ hơn file: mtime thật của file sau checkedAt -> chặn; trước checkedAt -> qua (thử cả hai phía của luật)", async () => {
+  const r = await setup();
+  const checked = Date.parse(JSON.parse(readFileSync(join(r.P, "review.json"), "utf8")).final.checkedAt);
+  utimesSync(r.F, new Date(checked + 10 * 60000), new Date(checked + 10 * 60000));
   assert.equal((await gate(r.P, r.F)).reason, "review_cu_hon_file");
-  utimesSync(r.F, old, old);
+  utimesSync(r.F, new Date(checked - 10000), new Date(checked - 10000));
   assert.equal((await gate(r.P, r.F)).ok, true);
+  utimesSync(r.F, new Date(checked + 500), new Date(checked + 500));
+  assert.equal((await gate(r.P, r.F)).ok, true, "trong dung sai đồng hồ 1 s");
+});
+
+test("checkedAt ở tương lai xa hoặc không phải ngày -> chặn (không để một mốc giả làm mọi file 'cũ hơn')", async () => {
+  let r = await setup((x) => { x.final.checkedAt = new Date(Date.now() + 3600000).toISOString(); });
+  assert.equal((await gate(r.P, r.F)).reason, "review_hong");
+  r = await setup((x) => { x.final.checkedAt = "không phải ngày"; });
+  assert.equal((await gate(r.P, r.F)).reason, "review_hong");
+});
+
+test("fail closed: review.json thiếu hoặc sai dạng sha256 -> review_hong, kể cả khi --accepted cũng thiếu sha256", async () => {
+  for (const bad of [undefined, "", "xyz", "ab".repeat(31), "AB".repeat(32), 123]) {
+    const r = await setup((x) => { if (bad === undefined) delete x.sha256; else x.sha256 = bad; x.pass = false; x.flags = []; });
+    assert.equal((await gate(r.P, r.F)).reason, "review_hong", String(bad));
+    assert.equal((await gate(r.P, r.F, { accepted: {} })).reason, "review_hong", `accepted {} + ${bad}`);
+    assert.equal((await gate(r.P, r.F, { accepted: { flags: [] } })).reason, "review_hong");
+  }
+  const r = await setup();
+  const ok = (await import("node:fs")).readFileSync(join(r.P, "review.json"), "utf8");
+  assert.equal(JSON.parse(ok).sha256.length, 64);
+});
+
+test("cờ phải là số nguyên 1–8: chuỗi, số lẻ, 0, 9, thiếu -> review_hong (không bị bỏ qua thành danh sách rỗng)", async () => {
+  for (const flags of [[{ flag: "4" }], ["4"], [{ flag: 0 }], [{ flag: 9 }], [{ flag: 4.5 }], [{}], [null], "4"]) {
+    const r = await setup((x) => { x.pass = false; x.flags = flags; });
+    const res = await gate(r.P, r.F, { accepted: { sha256: r.review.sha256, flags: [] } });
+    assert.equal(res.reason, "review_hong", JSON.stringify(flags));
+    assert.equal(res.ok, false);
+  }
+});
+
+test("--accepted sai dạng: không phải object, sha256 hỏng, cờ không phải số nguyên 1–8, thiếu flags -> chap_nhan_hong", async () => {
+  const r = await setup((x) => { x.pass = false; x.flags = [{ flag: 4, at: 1, note: "x" }]; });
+  const sha = r.review.sha256;
+  for (const acc of ["chuỗi", 5, [], { sha256: sha }, { sha256: sha, flags: "4" }, { sha256: sha, flags: ["4"] }, { sha256: sha, flags: [0] }, { sha256: sha, flags: [{ flag: "4" }] }, { sha256: "zz", flags: [4] }]) {
+    assert.equal((await gate(r.P, r.F, { accepted: acc })).reason, "chap_nhan_hong", JSON.stringify(acc));
+  }
+  assert.equal((await gate(r.P, r.F, { accepted: { sha256: sha, flags: [4] } })).ok, true);
+  assert.equal((await gate(r.P, r.F, { accepted: { sha256: sha, flags: [{ flag: 4 }] } })).ok, true, "chấp nhận dạng {flag}");
+});
+
+test("--accepted có finalSha256 thì phải đúng mã băm của file đang đăng", async () => {
+  const r = await setup((x) => { x.pass = false; x.flags = [{ flag: 4, at: 1, note: "x" }]; });
+  assert.equal((await gate(r.P, r.F, { accepted: { sha256: r.review.sha256, flags: [4], finalSha256: r.sha } })).ok, true);
+  assert.equal((await gate(r.P, r.F, { accepted: { sha256: r.review.sha256, flags: [4], finalSha256: "ef".repeat(32) } })).reason, "chap_nhan_khong_khop");
+});
+
+test("final.mode phải là nhanh hoặc day_du; technical.ok=false chặn; final.file tương đối tính theo thư mục dự án", async () => {
+  let r = await setup((x) => { x.final.mode = "nhnah"; });
+  assert.equal((await gate(r.P, r.F)).reason, "review_hong");
+  r = await setup((x) => { delete x.final.mode; });
+  assert.equal((await gate(r.P, r.F)).reason, "review_hong");
+  r = await setup((x) => { x.technical = { ok: false, errors: ["x"] }; });
+  assert.equal((await gate(r.P, r.F)).reason, "khong_dat");
+  r = await setup((x, c) => { x.final.file = "Xuat-ra/clip.mp4"; });
+  const other = process.cwd();
+  assert.notEqual(other, r.P);
+  assert.equal((await gate(r.P, r.F)).ok, true, "đường dẫn tương đối tính theo dự án, không theo thư mục đang đứng");
+});
+
+test("dùng cho nền tảng nào cũng được: --platform được ghi lại trong kết quả, luật không đổi", async () => {
+  const r = await setup();
+  const out = spawnSync(process.execPath, [SCRIPT, r.P, "--file", r.F, "--platform", "facebook"], { encoding: "utf8" });
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(JSON.parse(out.stdout).platform, "facebook");
+  assert.equal(spawnSync(process.execPath, [SCRIPT, r.P, "--file", r.F, "--platform", "zalo"], { encoding: "utf8" }).status, 1);
 });
 
 test("file không có -> lỗi dùng", async () => {

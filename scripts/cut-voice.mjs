@@ -1,7 +1,7 @@
 /**
  * Dựng MỘT file lời đã cắt cho clip (và chuẩn bị nhạc nền).
  *
- *   node scripts/cut-voice.mjs <thư mục inbox> --keep <json|@file> --out <wav> [--bo <json|@file>] [--clamp <start,end>] [--no-loudnorm]
+ *   node scripts/cut-voice.mjs <thư mục inbox> --keep <json|@file> --out <wav> [--bo <json|@file>] [--clamp <start,end>] [--no-loudnorm] [--config p]
  *        [--music <mp3> --length <giây> --out-music <mp3>]
  *   node scripts/cut-voice.mjs --music <mp3> --length <giây> --out-music <mp3>        (chỉ chuẩn bị nhạc)
  *
@@ -10,10 +10,12 @@
  * Cắt chính xác từng mẫu, 48 kHz mono PCM16, chỗ nối chéo mờ 10 ms theo công suất đều (không "tách"), mờ 5 ms ở hai đầu file,
  * rồi chuẩn hoá loudnorm I=-16/TP=-2/LRA=11 (--no-loudnorm để bỏ). Độ dài file = tổng các đoạn, nên `at` khớp timeline.
  * --music: lặp nếu ngắn hơn --length, cắt đúng độ dài, không đổi mức (khuôn đặt level_db).
- * In {out, duration, pieces:[{in,out,at,inbox?}], music?:{out,duration}}. Thoát 0; 1 khi lỗi/sai đối số.
+ * In {out, duration (đo trên file đã ghi), expectedDuration (tổng các đoạn), pieces:[{in,out,at,inbox?}], music?:{out,duration}}. Mọi đoạn keep/bo
+ * phải là số hợp lệ 0 ≤ start < end nằm trong file, keep không chồng nhau; sai thì thoát 1. Từ chối --out/--out-music trong Drive/CloudStorage. Thoát 0; 1 khi lỗi/sai đối số.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs, isMain } from "./lib/media.mjs";
+import { loadConfig } from "./lib/config.mjs";
 import { cutVoice, prepareMusic, subtractRanges, buildKeep, mixPieces } from "./lib/cut-voice.mjs";
 
 export { cutVoice, prepareMusic, subtractRanges, buildKeep, mixPieces };
@@ -31,17 +33,19 @@ if (isMain(import.meta.url)) {
   if (!wantVoice && !wantMusic) usage();
   try {
     const result = {};
+    let forbid = [];
+    try { const c = loadConfig(typeof flags.config === "string" ? flags.config : undefined); forbid = [c.driveMedia, c.docsDir].filter((x) => typeof x === "string" && !x.includes("PLACEHOLDER")); } catch {}
     if (wantVoice) {
       if (!positional[0] || typeof flags.keep !== "string" || typeof flags.out !== "string") usage("Cần đủ <thư mục inbox>, --keep và --out");
       const clamp = typeof flags.clamp === "string" ? (([start, end]) => ({ start, end }))(flags.clamp.split(",").map(Number)) : undefined;
       Object.assign(result, await cutVoice({
         inbox: positional[0], keep: jsonArg(flags.keep), out: flags.out,
-        bo: typeof flags.bo === "string" ? jsonArg(flags.bo) : [], clamp, loudnorm: flags["no-loudnorm"] !== true,
+        bo: typeof flags.bo === "string" ? jsonArg(flags.bo) : [], clamp, loudnorm: flags["no-loudnorm"] !== true, forbid,
       }));
     }
     if (wantMusic) {
       if (typeof flags.music !== "string" || typeof flags["out-music"] !== "string" || typeof flags.length !== "string") usage("Nhạc cần đủ --music, --length và --out-music");
-      result.music = await prepareMusic({ music: flags.music, length: Number(flags.length), out: flags["out-music"] });
+      result.music = await prepareMusic({ music: flags.music, length: Number(flags.length), out: flags["out-music"], forbid });
     }
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch (e) {

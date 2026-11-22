@@ -38,41 +38,70 @@ test("parseCaptionGroups: lấy data-s, bỏ thẻ HTML; pickSpots: 5 điểm đ
   assert.deepEqual(pickSpots([]), []);
 });
 
-test("offsetFor: trong tiếng = 0; sớm = âm; trễ sau lời = dương", () => {
-  const sp = [{ start: 1, end: 3 }, { start: 4, end: 6 }];
-  assert.equal(offsetFor(1.5, sp).offset, 0);
-  assert.equal(offsetFor(0.95, sp).offset, 0, "dung sai 0,05 s trước tiếng");
-  const early = offsetFor(3.4, sp);
-  assert.ok(Math.abs(early.offset - -0.6) < 1e-9);
-  const late = offsetFor(6.5, sp);
-  assert.ok(Math.abs(late.offset - 0.5) < 1e-9);
-  assert.equal(offsetFor(2, []).offset, null);
+test("offsetFor: đo theo ĐIỂM BẮT ĐẦU tiếng (onset): đúng lúc = khớp; sớm = âm; trễ sau onset = dương; giữa tiếng liền = không đo được", () => {
+  const sp = [{ start: 1, end: 3 }, { start: 4, end: 6 }, { start: 7, end: 20 }];
+  const f = (t) => offsetFor(t, sp);
+  assert.deepEqual([f(1.1).state, Math.round(f(1.1).offset * 100) / 100], ["khop", 0.1]);
+  assert.equal(f(0.96).state, "khop");
+  assert.equal(f(0.96).offset < 0, true);
+  assert.deepEqual([f(1.5).state, f(1.5).offset], ["tre", 0.5], "trễ 0,5 s sau onset, dù vẫn trong tiếng");
+  assert.equal(f(2.3).state, "khong_do_duoc", "giữa tiếng, xa onset: không có mốc để đo");
+  assert.equal(f(2.3).offset, null);
+  assert.equal(f(3.4).state, "som");
+  assert.ok(Math.abs(f(3.4).offset - -0.6) < 1e-9);
+  assert.ok(Math.abs(f(6.5).offset - -0.5) < 1e-9);
+  assert.equal(f(21).state, "tre", "sau lời cuối");
+  assert.equal(f(15).state, "khong_do_duoc");
+  assert.deepEqual(offsetFor(2, []), { offset: null, state: "khong_co_tieng" });
 });
 
-test("phụ đề đúng giờ -> ok:true, 5 điểm, độ lệch trong 0,25 s", async () => {
-  const P = project(BURSTS, [1.05, 1.9, 4.1, 5.0, 7.2, 8.0, 10.1]);
+test("phụ đề đúng giờ (mỗi nhóm bắt đầu ngay onset) -> ok:true, coverage 1", async () => {
+  const P = project(BURSTS, [1.05, 4.05, 4.2, 7.1, 10.1]);
   const r = await checkCaptionSync(P);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.spots.length, 5);
-  assert.ok(r.spots.every((x) => Math.abs(x.offset) <= 0.25));
+  assert.equal(r.coverage, 1);
+  assert.ok(r.spots.every((x) => x.state === "khop" && Math.abs(x.offset) <= 0.25));
   assert.equal(r.maxAbsOffset <= 0.25, true);
 });
 
 test("một nhóm hiện sớm 0,6 s trong khoảng lặng trước lời -> ok:false, báo đúng độ lệch âm", async () => {
-  const P = project(BURSTS, [0.4, 1.9, 3.4, 5.0, 6.4, 8.0, 10.1]);
+  const P = project(BURSTS, [0.4, 3.4, 6.4, 9.4]);
   const r = await checkCaptionSync(P);
   assert.equal(r.ok, false);
-  const bad = r.spots.filter((x) => Math.abs(x.offset) > 0.25);
+  const bad = r.spots.filter((x) => x.state === "som");
   assert.ok(bad.length >= 1);
-  assert.ok(bad.every((x) => x.offset < 0), "sớm = âm");
+  assert.ok(bad.every((x) => x.offset < -0.25));
   assert.ok(bad.some((x) => Math.abs(x.offset - -0.6) < 0.1), JSON.stringify(r.spots));
 });
 
-test("CLI: đúng giờ thoát 0, lệch thoát 3, thiếu file thoát 1, JSON có ok/spots", () => {
+test("ca của reviewer: tiếng liền một mạch, mọi phụ đề trễ 0,85 s -> KHÔNG được ok", async () => {
+  const P = project([[0.5, 11.5]], [1.35, 3.85, 5.85, 7.85, 9.85]); // phụ đề thật ra phải ở 0,5 / 3,0 / 5,0 / 7,0 / 9,0
+  const r = await checkCaptionSync(P);
+  assert.equal(r.ok, false, JSON.stringify(r.spots));
+  assert.equal(r.spots[0].state, "tre", "nhóm đầu trễ 0,85 s sau onset");
+  assert.ok(Math.abs(r.spots[0].offset - 0.85) < 0.08);
+  assert.ok(r.coverage < 0.5);
+  assert.ok(!r.spots.some((x) => x.state === "khop"));
+});
+
+test("ít nhất 50% điểm đo được thì mới có thể ok: 1/5 đo được và đúng -> ok:false; 3/5 đo được và đúng -> ok:true", async () => {
+  const a = await checkCaptionSync(project([[0.5, 11.5]], [0.55, 4, 6, 8, 10]));
+  assert.equal(a.coverage, 0.2);
+  assert.equal(a.ok, false);
+  assert.equal(a.spots.filter((x) => x.state === "khong_do_duoc").length, 4);
+  const b = await checkCaptionSync(project([[0.5, 2], [3, 4.5], [6, 11.5]], [0.55, 3.05, 6.05, 8.5, 10]));
+  assert.equal(b.coverage, 0.6);
+  assert.equal(b.ok, true, JSON.stringify(b.spots));
+  assert.equal(b.maxAbsOffset <= 0.25, true);
+});
+
+test("CLI: đúng giờ thoát 0, lệch thoát 3, thiếu file thoát 1, JSON có ok/coverage/spots", () => {
   const good = project(BURSTS, [1.05, 4.1, 7.2, 10.1]);
   const g = spawnSync(process.execPath, [SCRIPT, good], { encoding: "utf8" });
   assert.equal(g.status, 0, g.stderr);
   assert.equal(JSON.parse(g.stdout).ok, true);
+  assert.equal(JSON.parse(g.stdout).coverage, 1);
   const bad = project(BURSTS, [0.2, 3.5, 6.5, 9.4]);
   const b = spawnSync(process.execPath, [SCRIPT, bad], { encoding: "utf8" });
   assert.equal(b.status, 3);

@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { run, probe } from "./media.mjs";
 
 export const MAX_PER_SHEET = 6;
 export const MIN_TILE_WIDTH = 540;
 export const BOUNDARY_FPS = 10;
-export const BOUNDARY_HALF_WINDOW = 0.5;
+export const BOUNDARY_HALF_WINDOW = 1.0; // 1 giây MỖI PHÍA của mép, 10 khung/giây
+export const MARKER = ".risk-frames";
 const COLS = 3;
 const DRIVE_RE = /(\/CloudStorage\/|\/Google ?Drive|\/My Drive(\/|$)|\/Drive của tôi(\/|$)|\/Drive cua toi(\/|$))/i;
 
@@ -49,8 +50,8 @@ const ff = (args) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", 
 
 /**
  * Trích khung để soi rủi ro: `fps` khung/giây trên cả video ("tong") và 10 khung/giây trong 1 giây quanh mỗi mép của `ranges`
- * ("mep"); ghép thành tờ tối đa 6 ô (3 cột), ô rộng ≥ 540 px; ghi index.json (ô → giây). Chỉ ghi trong `out`
- * (khung/, mep/, to/, index.json — chạy lại thì dọn đúng các mục này, không đụng file khác). Từ chối `out` trong Drive/CloudStorage.
+ * ("mep", ±1 giây quanh mép); ghép thành tờ tối đa 6 ô (3 cột), ô rộng ≥ 540 px; ghi index.json (ô → giây). Chỉ ghi trong `out`
+* (khung/, mep/, to/, index.json, .risk-frames — chạy lại thì dọn đúng các mục này, không đụng file khác; chỉ chạy trong thư mục rỗng hoặc có .risk-frames). Từ chối `out` trong Drive/CloudStorage.
  */
 export async function extractRiskFrames({ video, out, fps = 2, ranges, perSheet = MAX_PER_SHEET, tileWidth = MIN_TILE_WIDTH, forbid = [] }) {
   if (!video || !existsSync(video) || !statSync(video).isFile()) throw new Error(`Không thấy video: ${video}`);
@@ -64,7 +65,14 @@ export async function extractRiskFrames({ video, out, fps = 2, ranges, perSheet 
   if (!info.hasVideo || !(info.duration > 0)) throw new Error(`Không đọc được hình/độ dài của ${video}`);
 
   const O = resolve(out);
+  if (existsSync(O)) {
+    if (!statSync(O).isDirectory()) throw new Error(`--out không phải thư mục: ${out}`);
+    if (!existsSync(join(O, MARKER)) && readdirSync(O).length) {
+      throw new Error(`Từ chối: ${out} đã có file mà không do risk-frames tạo (thiếu ${MARKER}). Dùng một thư mục mới hoặc rỗng để khỏi xoá nhầm.`);
+    }
+  }
   mkdirSync(O, { recursive: true });
+  writeFileSync(join(O, MARKER), "thư mục do risk-frames.mjs tạo; chạy lại sẽ dọn khung/, mep/, to/, index.json\n");
   for (const n of ["khung", "mep", "to", "index.json"]) rmSync(join(O, n), { recursive: true, force: true });
   for (const n of ["khung", "mep", "to"]) mkdirSync(join(O, n), { recursive: true });
 
@@ -111,6 +119,7 @@ export async function extractRiskFrames({ video, out, fps = 2, ranges, perSheet 
   const [w, h] = stdout.trim().split(",").map(Number);
   tileHeight = h;
   const index = { video: resolve(video), fps, duration: info.duration, tile: { width: w, height: tileHeight, cols, rows, perSheet }, boundaries, sheets };
-  writeFileSync(join(O, "index.json"), `${JSON.stringify(index, null, 1)}\n`);
+  writeFileSync(join(O, "index.json.part"), `${JSON.stringify(index, null, 1)}\n`);
+  renameSync(join(O, "index.json.part"), join(O, "index.json"));
   return { out: O, index: join(O, "index.json"), frames, sheets };
 }

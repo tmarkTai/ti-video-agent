@@ -56,15 +56,18 @@ test("2 khung/giây: 12 khung -> 2 tờ (6 + 6), ô rộng 540, bảng chỉ m�
   assert.ok(existsSync(join(out, idx.sheets[0].tiles[0].frame)));
 });
 
-test("--ranges: thêm khung 10/giây quanh mỗi mép (±0,5 s), tờ riêng kind mep, thời điểm đúng", async () => {
+test("--ranges: thêm khung 10/giây trong 2 giây quanh mỗi mép (±1 s), tờ riêng kind mep, thời điểm đúng", async () => {
   const out = join(tmp(), "ra");
   const r = await extractRiskFrames({ video: vid(), out, ranges: [{ start: 2, end: 3.5 }] });
   const mep = r.sheets.filter((s) => s.kind === "mep");
-  assert.ok(mep.length >= 4, "mỗi mép 10 khung -> 2 tờ");
   assert.deepEqual([...new Set(mep.map((s) => s.boundary))], [2, 3.5]);
-  const first = mep.find((s) => s.boundary === 2).tiles;
-  assert.ok(Math.abs(first[0].t - 1.5) < 1e-9);
-  assert.ok(Math.abs(first[1].t - 1.6) < 1e-9);
+  const b2 = mep.filter((s) => s.boundary === 2);
+  const ts = b2.flatMap((s) => s.tiles.map((t) => t.t));
+  assert.ok(ts.length >= 20 && ts.length <= 21, `mỗi mép ~20 khung (±1 s ở 10 khung/giây), nhận ${ts.length}`);
+  assert.ok(Math.abs(ts[0] - 1) < 1e-9, "bắt đầu 1 s trước mép");
+  assert.ok(Math.abs(ts[1] - 1.1) < 1e-9);
+  assert.ok(Math.abs(ts.at(-1) - 3) < 0.11, "kết thúc 1 s sau mép");
+  assert.equal(b2.length, 4, "20 khung / 6 ô = 4 tờ");
   assert.ok(mep.every((s) => s.tiles.length <= 6));
 });
 
@@ -75,17 +78,34 @@ test("mép sát đầu/cuối video: cửa sổ bị kẹp trong [0, độ dài]
   assert.ok(Math.min(...ts) >= 0 && Math.max(...ts) <= 6.0001);
 });
 
-test("không ghi ra ngoài --out; chạy lại dọn bản cũ trong --out nhưng không đụng file lạ", async () => {
+test("chạy lại: dọn đúng các mục của script (có file đánh dấu .risk-frames), không đụng file khác trong --out", async () => {
   const root = tmp();
   const out = join(root, "ra");
-  mkdirSync(out);
-  writeFileSync(join(out, "cua-toi.txt"), "giữ");
   writeFileSync(join(root, "ben-ngoai.txt"), "giữ");
   await extractRiskFrames({ video: vid(), out });
+  assert.ok(existsSync(join(out, ".risk-frames")), "có file đánh dấu");
+  writeFileSync(join(out, "cua-toi.txt"), "giữ");
   await extractRiskFrames({ video: vid(), out, fps: 1 });
   assert.deepEqual(readdirSync(root).sort(), ["ben-ngoai.txt", "ra"]);
   assert.equal(readFileSync(join(out, "cua-toi.txt"), "utf8"), "giữ");
   assert.equal(JSON.parse(readFileSync(join(out, "index.json"), "utf8")).fps, 1);
+});
+
+test("--out là thư mục có sẵn không do script tạo (không có .risk-frames, không rỗng) -> từ chối, không xoá gì", async () => {
+  const root = tmp();
+  const out = join(root, "tai-lieu");
+  mkdirSync(join(out, "khung"), { recursive: true });
+  mkdirSync(join(out, "to"), { recursive: true });
+  writeFileSync(join(out, "khung", "quan-trong.txt"), "đừng xoá");
+  writeFileSync(join(out, "index.json"), "của người dùng");
+  await assert.rejects(extractRiskFrames({ video: vid(), out }), /không do risk-frames/);
+  assert.equal(readFileSync(join(out, "khung", "quan-trong.txt"), "utf8"), "đừng xoá");
+  assert.equal(readFileSync(join(out, "index.json"), "utf8"), "của người dùng");
+  assert.ok(!existsSync(join(out, ".risk-frames")));
+  const empty = join(root, "rong");
+  mkdirSync(empty);
+  await extractRiskFrames({ video: vid(), out: empty });
+  assert.ok(existsSync(join(empty, "index.json")));
 });
 
 test("từ chối --out trong Drive/CloudStorage (kể cả qua symlink), --tile-width < 540, fps xấu, video không có", async () => {

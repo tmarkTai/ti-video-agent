@@ -72,11 +72,34 @@ test("chỗ nối chéo mờ 10 ms theo công suất đều: không có bước 
   assert.ok(rawStep > 0.1, "nối thô (không chéo mờ) thì có bước nhảy — xác nhận phép đo bắt được lỗi");
 });
 
-test("chéo mờ giữ nguyên độ dài và công suất: tiếng sine cùng pha qua chỗ nối không bị lõm", () => {
+const rms = (arr, from, to) => { let a = 0; for (let i = from; i < to; i++) a += arr[i] * arr[i]; return Math.sqrt(a / (to - from)); };
+const db = (x) => 20 * Math.log10(x);
+
+test("chéo mờ chạy thật (hai đoạn KHÔNG liền nhau, cùng pha): độ dài đúng bằng tổng các đoạn, RMS qua chỗ nối trong ±1 dB, không bước nhảy", () => {
+  const src = Float32Array.from(sine(N)); // 440 Hz: cách nhau 0,5 s là tròn 220 chu kỳ -> cùng pha, tương quan cao
+  const { samples } = mixPieces([{ src, start: 0.5, end: 1.0 }, { src, start: 1.5, end: 2.0 }], { edgeFade: 0 });
+  assert.equal(samples.length, 24000 + 24000, "đúng tổng, không trừ phần chồng");
+  const zone = [24000 - 240, 24000 + 240];
+  const ratio = db(rms(samples, zone[0], zone[1])) - db(rms(src, 24000 + 24000 - 240, 24000 + 24000 + 240));
+  assert.ok(Math.abs(ratio) <= 1, `RMS vùng nối lệch ${ratio.toFixed(2)} dB`);
+  let diff = 0;
+  for (let i = zone[0] - 50; i < zone[1] + 50; i++) diff = Math.max(diff, Math.abs(samples[i + 1] - samples[i]));
+  assert.ok(diff < 0.04, `bước nhảy ${diff}`);
+});
+
+test("chéo mờ với hai đoạn KHÔNG tương quan (hai tần số khác nhau): RMS vùng nối vẫn trong ±1 dB (công suất đều)", () => {
+  const a = Float32Array.from(sine(N, 440, 0.5));
+  const b = Float32Array.from(sine(N, 713, 0.5));
+  const { samples } = mixPieces([{ src: a, start: 0.5, end: 1.0 }, { src: b, start: 1.5, end: 2.0 }], { edgeFade: 0 });
+  assert.equal(samples.length, 48000);
+  const ratio = db(rms(samples, 24000 - 240, 24000 + 240)) - db(0.5 / Math.SQRT2);
+  assert.ok(Math.abs(ratio) <= 1, `RMS vùng nối lệch ${ratio.toFixed(2)} dB`);
+});
+
+test("hai đoạn liền nhau cùng nguồn: chép thẳng (không chéo mờ), khớp từng mẫu", () => {
   const src = Float32Array.from(sine(N));
-  // hai đoạn liền kề của cùng một sine: chỗ nối phải gần như không đổi gì
   const { samples } = mixPieces([{ src, start: 0.5, end: 1.0 }, { src, start: 1.0, end: 1.5 }], { edgeFade: 0 });
-  for (let i = 0; i < 48000; i++) assert.ok(Math.abs(samples[i] - src[24000 + i]) < 0.02, `mẫu ${i}`);
+  for (let i = 0; i < 48000; i++) assert.ok(Math.abs(samples[i] - src[24000 + i]) < 1e-7, `mẫu ${i}`);
 });
 
 test("đoạn đầu/cuối file có fade biên ngắn; đoạn ngắn hơn 10 ms vẫn chạy", () => {
@@ -176,4 +199,44 @@ test("CLI: cắt lời + --bo + nhạc; in {out, duration, pieces}; --keep @file
   const music = spawnSync(process.execPath, [SCRIPT, "--music", mp3, "--length", "3", "--out-music", join(d, "m2.mp3")], { encoding: "utf8" });
   assert.equal(music.status, 0, music.stderr);
   assert.ok(Math.abs(JSON.parse(music.stdout).music.duration - 3) < 0.1);
+});
+
+test("kiểm tra bo và keep: NaN, thiếu trường, ngược, âm, ngoài file, chồng nhau -> lỗi tiếng Việt, không ghi file", async () => {
+  const dir = inbox(ramp(N)); // 4 giây
+  const out = join(tmp(), "x.wav");
+  const K = [{ start: 0, end: 3 }];
+  const go = (over) => cutVoice({ inbox: dir, keep: K, out, loudnorm: false, ...over });
+  for (const bad of [{ start: 6, end: 3 }, { start: 3 }, { end: 3 }, { start: "a", end: 2 }, { start: NaN, end: 2 }, { start: -1, end: 2 }, { start: 1, end: 1 }, null, 5, { start: 10, end: 11 }, { start: 1, end: 9 }]) {
+    await assert.rejects(go({ bo: [bad] }), /bo/, JSON.stringify(bad));
+  }
+  await assert.rejects(go({ keep: [{ start: 0, end: 9 }] }), /ngoài/);
+  await assert.rejects(go({ keep: [{ start: 0, end: 2 }, { start: 1, end: 3 }] }), /chồng/);
+  await assert.rejects(go({ keep: [{ start: 0, end: 2, bo: [{ start: 2, end: 1 }] }] }), /bo/);
+  await assert.rejects(go({ bo: "không phải mảng" }), /bo/);
+  assert.ok(!existsSync(out));
+});
+
+test("duration trả về là độ dài đo trên file đã ghi (kể cả sau loudnorm), kèm expectedDuration", async () => {
+  const dir = inbox(sine(N, 300, 0.2));
+  const out = join(tmp(), "loi.wav");
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1.5 }, { start: 2, end: 3 }], out });
+  assert.equal(r.expectedDuration, 2.5);
+  assert.ok(Math.abs(r.duration - readWav(out).length / 48000) < 0.0015);
+});
+
+test("từ chối --out / --out-music nằm trong Drive/CloudStorage", async () => {
+  const dir = inbox(ramp(N));
+  const drive = join(tmp(), "CloudStorage", "GoogleDrive-x");
+  await assert.rejects(cutVoice({ inbox: dir, keep: [{ start: 0, end: 1 }], out: join(drive, "loi.wav") }), /Drive|CloudStorage/);
+  await assert.rejects(prepareMusic({ music: join(dir, "voice.wav"), length: 1, out: join(drive, "n.mp3") }), /Drive|CloudStorage/);
+  assert.ok(!existsSync(drive));
+});
+
+test("CLI: --clamp sai (NaN) và --bo hỏng thoát 1", () => {
+  const dir = inbox(ramp(N));
+  const out = join(tmp(), "loi.wav");
+  const run = (...a) => spawnSync(process.execPath, [SCRIPT, dir, "--out", out, "--no-loudnorm", ...a], { encoding: "utf8" });
+  assert.equal(run("--keep", '[{"start":0,"end":1}]', "--clamp", "a,b").status, 1);
+  assert.equal(run("--keep", '[{"start":0,"end":1}]', "--bo", "{hỏng").status, 1);
+  assert.equal(run("--keep", '[{"start":0,"end":1}]', "--bo", '[{"start":3,"end":1}]').status, 1);
 });

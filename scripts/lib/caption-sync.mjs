@@ -17,22 +17,39 @@ export function pickSpots(items) {
   return [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (items.length - 1))))];
 }
 
+export const LATE_REACH = 1.2; // mốc phụ đề trong tiếng, cách onset không quá ngần này, vẫn coi là thuộc onset đó
+export const MIN_COVERAGE = 0.5;
+
 /**
- * Độ lệch của một mốc phụ đề `t` so với tiếng nói: nằm trong đoạn có tiếng (dung sai 0,05 s trước lúc bắt đầu) → 0;
- * ngoài tiếng → âm nếu còn tiếng phía sau (hiện SỚM trước lần bắt đầu tiếng kế tiếp, như skill ti-dung), dương nếu đã quá lời cuối.
- * Giới hạn: mốc rơi giữa một đoạn tiếng liền không đo được là trễ bao nhiêu.
+ * Độ lệch của mốc phụ đề `t` so với ONSET (lúc bắt đầu của mỗi đoạn có tiếng; detectSpeech tách đoạn ở khoảng lặng ≥ 0,25 s,
+ * nên đầu mỗi đoạn là một onset, kể cả lúc nói lại sau khi ngừng):
+ *  - nằm trong đoạn tiếng: offset = t − onset của đoạn. |offset| ≤ tolerance → "khop"; lớn hơn nhưng ≤ LATE_REACH → "tre";
+ *    xa hơn → "khong_do_duoc" (giữa tiếng liền một mạch, không có onset để so: KHÔNG được coi là khớp), offset null.
+ *  - nằm trong khoảng lặng, còn tiếng phía sau: offset = −(onset kế − t) (âm = hiện SỚM); trong dung sai thì "khop", ngoài thì "som".
+ *  - sau lời cuối: offset = t − hết lời, "tre".
  */
-export function offsetFor(t, speech) {
+export function offsetFor(t, speech, { tolerance = TOLERANCE } = {}) {
   if (!speech.length) return { offset: null, state: "khong_co_tieng" };
-  if (speech.some((i) => i.start - ONSET_SLACK <= t && t < i.end)) return { offset: 0, state: "khop" };
+  const inside = speech.find((i) => i.start - ONSET_SLACK <= t && t < i.end);
+  if (inside) {
+    const offset = t - inside.start;
+    if (Math.abs(offset) <= tolerance) return { offset, state: "khop" };
+    return offset <= LATE_REACH ? { offset, state: "tre" } : { offset: null, state: "khong_do_duoc" };
+  }
   const next = speech.find((i) => i.start > t);
-  if (next) return { offset: -(next.start - t), state: "som" };
-  return { offset: t - speech.at(-1).end, state: "tre" };
+  if (next) {
+    const offset = -(next.start - t);
+    return { offset, state: Math.abs(offset) <= tolerance ? "khop" : "som" };
+  }
+  const offset = t - speech.at(-1).end;
+  return { offset, state: Math.abs(offset) <= tolerance ? "khop" : "tre" };
 }
 
 /**
- * Kiểm phụ đề khớp tiếng ở 5 điểm: so giờ bắt đầu nhóm phụ đề với các đoạn có tiếng đo trên media/loi.wav (detectSpeech).
- * ok = mọi |độ lệch| ≤ 0,25 s. Trả {ok, tolerance, maxAbsOffset, spots:[{index, start, text, offset, state}], groups, voice, captions}.
+ * Kiểm phụ đề khớp tiếng ở 5 điểm: so giờ bắt đầu nhóm phụ đề với onset đo trên media/loi.wav (detectSpeech).
+ * Điểm "khong_do_duoc" (giữa tiếng liền, xa mọi onset) không tính là khớp: `coverage` = tỷ lệ điểm đo được. ok = không điểm đo được nào
+ * sớm/trễ quá 0,25 s VÀ coverage ≥ 0,5. Trả {ok, tolerance, coverage, measurable, maxAbsOffset, spots:[{index,start,text,offset,state}], groups}.
+ * maxAbsOffset là trên các điểm đo được (null nếu không có điểm nào).
  */
 export async function checkCaptionSync(projectDir, { voice = join(projectDir, "media", "loi.wav"), captions = join(projectDir, "compositions", "captions.html"), detect = detectSpeech, tolerance = TOLERANCE } = {}) {
   if (!existsSync(voice)) throw new Error(`Không thấy file lời đã cắt: ${voice}`);
@@ -40,12 +57,16 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
   const groups = parseCaptionGroups(readFileSync(captions, "utf8"));
   if (!groups.length) throw new Error(`Không có nhóm phụ đề nào trong ${captions}`);
   const speech = await detect(voice);
-  const spots = pickSpots(groups).map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, ...offsetFor(groups[i].s, speech) }));
-  const abs = spots.map((x) => (x.offset === null ? Infinity : Math.abs(x.offset)));
+  const spots = pickSpots(groups).map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, ...offsetFor(groups[i].s, speech, { tolerance }) }));
+  const measured = spots.filter((x) => x.offset !== null);
+  const coverage = Math.round((measured.length / spots.length) * 1000) / 1000;
+  const bad = measured.some((x) => Math.abs(x.offset) > tolerance + 1e-9);
   return {
-    ok: abs.every((x) => x <= tolerance + 1e-9),
+    ok: !bad && coverage >= MIN_COVERAGE,
     tolerance,
-    maxAbsOffset: Math.max(...abs),
+    coverage,
+    measurable: measured.length,
+    maxAbsOffset: measured.length ? Math.max(...measured.map((x) => Math.abs(x.offset))) : null,
     spots,
     groups: groups.length,
     voice,

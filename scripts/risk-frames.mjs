@@ -4,8 +4,8 @@
  *   node scripts/risk-frames.mjs <proxy.mp4 | mp4> --out <thư mục> [--fps 2] [--ranges <json|@file>] [--per-sheet 6] [--tile-width 540] [--config p]
  *
  * Mặc định 2 khung/giây trên cả video ("tong"); với --ranges ([{start,end}] hoặc số giây trần, tính theo giây của video)
- * thêm 10 khung/giây trong 1 giây quanh MỖI mép ("mep", ±0,5 s). Ghi khung/, mep/, to/, index.json trong --out
- * (chạy lại dọn đúng các mục này) và không bao giờ ghi ra ngoài --out. Từ chối --out trong Drive/CloudStorage hay driveMedia/docsDir.
+ * thêm 10 khung/giây trong 1 giây MỖI PHÍA quanh MỖI mép ("mep", ±1 s). Ghi khung/, mep/, to/, index.json, .risk-frames trong --out
+ * (chạy lại dọn đúng các mục này; --out phải rỗng, chưa có, hoặc đã có .risk-frames, nếu không thì từ chối) và không bao giờ ghi ra ngoài --out. Từ chối --out trong Drive/CloudStorage hay driveMedia/docsDir.
  * In {out, index, frames, sheets:[{file, kind, boundary?, tiles:[{n, t, frame}]}]}; index.json có thêm tile {width,height,cols,rows}.
  * Ô thứ n (đếm trái→phải, trên→dưới, từ 1) của tờ ứng với tiles[n-1].t (giây). Thoát 0; 1 khi lỗi/sai đối số.
  */

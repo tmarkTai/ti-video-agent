@@ -160,3 +160,37 @@ test("CLI với công cụ nap-cat THẬT của khuôn: xoá 2 giây giữa clip
   const bad = spawnSync(process.execPath, [SCRIPT, P, "--from", "4"], { encoding: "utf8" });
   assert.equal(bad.status, 1);
 });
+
+// ---------- review vòng 3 ----------
+test("from hoặc khoảng xoá vượt quá độ dài clip -> lỗi (không lặng lẽ rút ngắn duration mà không dời gì)", () => {
+  assert.throws(() => shiftCut(cut(), 20, -1), /vượt|duration|dài/);
+  assert.throws(() => shiftCut(cut(), 25, 2), /vượt|duration|dài/);
+  assert.throws(() => shiftCut(cut(), 18, -4), /vượt|duration|dài/);
+  assert.equal(shiftCut(cut(), 18, -2).cut.duration, 18);
+});
+
+test("cảnh người que bị cắt đầu: props.at tính từ đầu cảnh phải bám theo nội dung (không trôi)", () => {
+  const c = cut();
+  c.scenes = [{ start: 6, end: 12, bg: "nen", props: [{ name: "x", at: 1 }, { name: "y", at: 4 }, { name: "z", at: 5.5, leave: { at: 5.8 } }], figure: { pose: "vay" } }];
+  // xoá [4,8): cảnh [6,12] -> [4,8]; nội dung từ 8 trở đi. y (6+4=10) -> 6 -> at 2; z (6+5.5=11.5) -> 7.5 -> at 3.5, leave 11.8 -> 7.8 -> 3.8; x (6+1=7, trong khoảng xoá) -> dính vào 4 -> at 0
+  const { cut: r } = shiftCut(c, 4, -4);
+  assert.deepEqual([r.scenes[0].start, r.scenes[0].end], [4, 8]);
+  assert.deepEqual(r.scenes[0].props.map((p) => [p.name, p.at]), [["x", 0], ["y", 2], ["z", 3.5]]);
+  assert.equal(r.scenes[0].props[2].leave.at, 3.8);
+});
+
+test("cảnh bị cắt đuôi: props nằm sau chỗ cắt bị bỏ (at phải < độ dài cảnh)", () => {
+  const c = cut();
+  c.scenes = [{ start: 6, end: 12, bg: "nen", props: [{ name: "a", at: 1 }, { name: "b", at: 5 }] }];
+  const { cut: r } = shiftCut(c, 9, -6);
+  assert.deepEqual([r.scenes[0].start, r.scenes[0].end], [6, 9]);
+  assert.deepEqual(r.scenes[0].props.map((p) => p.name), ["a"]);
+});
+
+test("cảnh vắt qua điểm chèn: props sau điểm chèn dời theo, props trước giữ nguyên", () => {
+  const c = cut();
+  c.scenes = [{ start: 6, end: 12, bg: "nen", props: [{ name: "a", at: 1 }, { name: "b", at: 4 }] }];
+  const { cut: r } = shiftCut(c, 9, 2);
+  assert.deepEqual([r.scenes[0].start, r.scenes[0].end], [6, 14]);
+  assert.deepEqual(r.scenes[0].props.map((p) => [p.name, p.at]), [["a", 1], ["b", 6]]);
+});

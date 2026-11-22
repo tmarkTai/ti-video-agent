@@ -68,6 +68,32 @@ function shiftVideoPiece(v, from, by) {
 }
 
 /**
+ * Props của cảnh người que có `at` (và `leave.at`) tính từ ĐẦU CẢNH: khi đầu cảnh bị dời/cắt thì quy đổi theo giây tuyệt đối để props
+ * bám đúng nội dung; props rơi ngoài độ dài cảnh mới thì bỏ (leave ngoài thì bỏ leave).
+ */
+function shiftSceneProps(scene, m, from, by) {
+  const len = m.e - m.s;
+  const toAt = (rel) => {
+    const q = mapPoint(scene.start + rel, from, by);
+    return Math.max(0, r3(q.p - m.s));
+  };
+  const out = [];
+  for (const p of scene.props) {
+    const q = { ...p };
+    if (Number.isFinite(p.at)) {
+      q.at = toAt(p.at);
+      if (q.at >= len - EPS) continue;
+    }
+    if (p.leave && Number.isFinite(p.leave.at)) {
+      const la = toAt(p.leave.at);
+      if (la >= len - EPS) delete q.leave; else q.leave = { ...p.leave, at: la };
+    }
+    out.push(q);
+  }
+  return out;
+}
+
+/**
  * Dời mọi mục có giờ của data/cat.json (video[], covers, stickman, punchIn, scenes, title, stat, endcard) sau mốc `from` một đoạn `by`
  * (xem mapRange). `duration` cộng `by`. Props của cảnh người que tính theo đầu cảnh nên không đổi. Không sửa đầu vào.
  * Trả {cut, report:{trường:{moved,resized,dropped,split}}, dropped:[{field,index,item}], duration:{old,new}}.
@@ -79,6 +105,7 @@ export function shiftCut(input, from, by) {
   const dropped = [];
   const oldDuration = cut.duration;
   if (!Number.isFinite(oldDuration) || oldDuration + by <= 0) throw new Error(`Độ dài mới của clip không hợp lệ (duration ${oldDuration} + ${by}): khoảng xoá dài hơn clip`);
+  if (by < 0 ? from - by > oldDuration + EPS : from > oldDuration + EPS) throw new Error(`Khoảng cần ${by < 0 ? "xoá" : "chèn"} (từ ${from}${by < 0 ? ` tới ${r3(from - by)}` : ""}) vượt quá độ dài clip ${oldDuration} s`);
   cut.duration = r3(oldDuration + by);
 
   if (Array.isArray(cut.video)) {
@@ -98,7 +125,9 @@ export function shiftCut(input, from, by) {
       const m = mapRange(x.start, x.end, from, by);
       if (!m || m.e - m.s < EPS) { bump(report, field, "dropped"); dropped.push({ field, index: i, item: x }); return; }
       if (m.changed) bump(report, field, m.s !== x.start ? "moved" : "resized");
-      out.push({ ...x, start: m.s, end: m.e });
+      const moved = { ...x, start: m.s, end: m.e };
+      if (field === "scenes" && m.changed && Array.isArray(x.props)) moved.props = shiftSceneProps(x, m, from, by);
+      out.push(moved);
     });
     cut[field] = out;
   }

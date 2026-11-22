@@ -100,3 +100,32 @@ test("CLI: --code, --status, --reassign, mã thoát 0/3/1", () => {
   assert.equal(run(d).status, 1);
   assert.equal(run().status, 1);
 });
+
+// ---------- review vòng 3 ----------
+test("assigned có nhưng sai dạng ({}, chuỗi, thiếu code): không bị ghi đè lặng lẽ khi không có --reassign", () => {
+  for (const bad of [{}, "2612-01", { code: 5 }, { at: "x" }, null]) {
+    const { d } = inbox("01_x", { canh: { summary: "s", assigned: bad } });
+    if (bad === null) { assignFootage(d, { code: "2612-01", now: NOW }); continue; } // null = chưa gán
+    assert.throws(() => assignFootage(d, { code: "2612-02" }), (e) => e.exitCode === 3 && /sai dạng/.test(e.message), JSON.stringify(bad));
+    assert.deepEqual(canh(d).assigned, bad);
+    assert.equal(assignFootage(d, { code: "2612-02", reassign: "sai-dang", now: NOW }).changed, true);
+  }
+});
+
+test("canh.json hỏng: --status không báo là clip mới (isNew:false, corrupt:true); assign từ chối", () => {
+  const { d } = inbox("01_x");
+  writeFileSync(join(d, "canh.json"), "{hỏng");
+  const st = footageStatus(d);
+  assert.equal(st.isNew, false);
+  assert.equal(st.corrupt, true);
+  assert.throws(() => assignFootage(d, { code: "2612-01" }), /canh\.json không đọc được/);
+});
+
+test("khoá đọc-sửa-ghi: có khoá <canh.json>.lock còn mới thì từ chối ghi; xong thì khoá được gỡ", () => {
+  const { d } = inbox("01_x");
+  writeFileSync(join(d, "canh.json.lock"), JSON.stringify({ pid: process.pid, nonce: "khac", at: Date.now() }));
+  assert.throws(() => assignFootage(d, { code: "2612-01" }), /lần chạy khác|khoá/);
+  rmSync(join(d, "canh.json.lock"));
+  assignFootage(d, { code: "2612-01", now: NOW });
+  assert.ok(!existsSync(join(d, "canh.json.lock")));
+});
