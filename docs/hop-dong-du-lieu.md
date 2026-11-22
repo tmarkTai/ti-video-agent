@@ -36,7 +36,7 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 | `tiktokMode` | `"thu_cong"` | `thu_cong`: chủ kênh tự hẹn giờ trong app từ gói đăng. `trinh_duyet`: `tiktok-upload.mjs` điều khiển trình duyệt (tự động hoá tài khoản, trái Điều khoản của TikTok; chủ kênh tự chịu rủi ro) | — |
 | `channelHashtag` | `""` | hashtag riêng của kênh, có trong mọi clip | — |
 | `facebookPageId` | — | mã số trang Facebook mà Đăng bài hẹn Reels. **Nguồn duy nhất** của mã trang; `page_facebook` trên tab `Cấu hình` chỉ để chủ kênh đọc | — |
-| `composioFacebookAccount` | — | tên tài khoản (kết nối) Composio thấy được trang đó. Đăng bài truyền nó vào **mọi** lời gọi Composio của Facebook; không bao giờ dùng tài khoản mặc định | — |
+| `composioFacebookAccount` | — | tên tài khoản (kết nối) Composio thấy được trang đó. Đăng bài truyền nó vào mọi lời gọi công cụ `FACEBOOK_*`; không bao giờ gọi `FACEBOOK_*` bằng tài khoản mặc định. Ngoại lệ (mục "Đăng bài", Facebook): `GOOGLEDRIVE_*` và `proxy_execute` không nhận khoá này | — |
 
 `postTime` cũ chỉ còn là giá trị dự phòng khi thiếu hai khoá giờ mới.
 
@@ -311,7 +311,9 @@ Một số từ trong lời nói dễ làm clip bị nền tảng hạn chế. D
   - Phân cảnh chuyển và đổi tên file trong `Video thô` theo thủ tục an toàn (skill `ti-phan-canh`), không xoá;
   - Biên kịch và Setup ghi vào `docsDir` (Biên kịch: `duong-day.md`; Setup: các file của kênh);
   - Setup ghi `Video mẫu`;
-  - Dựng chép gói vào `Xuất ra/<thư mục của mã>/`.
+  - Dựng chép gói vào `Xuất ra/<thư mục của mã>/` (cả `clip-facebook.mp4` của bản cắt);
+  - Đăng bài ghi `dang-tiktok.txt` vào `Xuất ra/<thư mục của mã>/` (gói đăng của clip). `posted.json`, `tiktok-ket-qua.json`, `facebook-ket-qua.json` của Đăng bài nằm ở `<workDir>/<mã>/`, ngoài Drive (mục "Dự án clip"; `--result-file` của `tiktok-upload.mjs` không được nằm trong Drive);
+  - Setup tạo các thư mục gốc lúc cài đặt; Phân cảnh tạo thư mục câu chuyện trong `Video thô`.
   
   Các nơi khác trong Drive chỉ được đọc.
 - Không ghi file tạm vào Drive: script vẫn từ chối mọi đường dẫn tạm nằm trong Drive như hiện nay.
@@ -361,7 +363,7 @@ Mỗi clip có một `cover.jpg` 1080×1920 do `node tools/tao-bia.mjs` của d�
 - Chống hai lần chạy cùng clip: `tiktok-upload.mjs` giữ khoá độc quyền `<result-file>.lock` (tạo bằng `openSync(…, "wx")`, cũ quá 30 phút thì bị phá, gỡ khi xong); lần chạy thứ hai thấy khoá còn mới thì thoát 1 ngay, chưa mở trình duyệt. Ngay trước lần bấm, script đọc lại bản ghi và chỉ bấm khi nó vẫn đúng là bản `started` của chính lần chạy này (`runNonce`); không thì thoát 6 mà không bấm. `--force-rerun` không bao giờ huỷ bản ghi bảo vệ (hay file hỏng): bản cũ được sao ra `<result-file>.<8 ký tự đầu sha256 của bản cũ>.bak` (file hỏng: `.hong.bak`) và đường dẫn được in ra stderr (`resultBackup` trong kết quả thành công). `--result-file` không được nằm trong Drive/CloudStorage hay `driveMedia`/`docsDir`; bản ghi `scheduled` của tài khoản khác với `--account` bị từ chối (mã 1).
 - Đầu ra thành công: `{ok:true, scheduledAt (UTC), scheduledLocal, timeZone, reference, screenshot}`. Thất bại: `{ok:false, exitCode, maybeScheduled, message, debugDir, screenshot}`.
 
-**Facebook (mọi chế độ):** chạy trong `COMPOSIO_REMOTE_WORKBENCH`, mọi lời gọi kèm `account = config.composioFacebookAccount`, trang = `config.facebookPageId`:
+**Facebook (mọi chế độ):** chạy trong `COMPOSIO_REMOTE_WORKBENCH`, trang = `config.facebookPageId`. Mọi lời gọi công cụ Facebook (`FACEBOOK_*`) kèm `account = config.composioFacebookAccount`. Hai ngoại lệ: `GOOGLEDRIVE_*` dùng kết nối Drive của phiên, `proxy_execute` (đọc lại) dùng kết nối mặc định của toolkit `facebook`; chốt an toàn là file tải về phải đúng `sha256` của file sắp đăng trước khi gọi Facebook, và đọc lại lỗi hay không thấy video thì coi là không rõ (giữ `calling`, `Chờ vì` = `dang_facebook_khong_ro`):
 
 1. `GOOGLEDRIVE_DOWNLOAD_FILE` với `fileId` của file sắp đăng trong `Xuất ra` → `data.downloaded_file_content.s3url` (đường tải tạm của Composio). Không bao giờ đổi quyền chia sẻ file Drive sang công khai.
 2. `FACEBOOK_PUBLISH_PAGE_REEL` với `{page_id, file_url: <s3url>, description, video_state: "SCHEDULED", scheduled_publish_time}` (mặc định của công cụ là đăng ngay: luôn ghi rõ `SCHEDULED`).
@@ -371,9 +373,12 @@ Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăn
 
 ## Bản cắt riêng cho Facebook
 
-Có khi chủ kênh quyết một hit khác nhau theo nền tảng, ví dụ `quyet` = `giu` (TikTok) và `quyet_facebook` = `cat` (Facebook), ghi trong `clip.json.nhay_cam`. Agent không tự tạo bản cắt; không có `quyet_facebook` nào khác `quyet` thì không có bản cắt, Facebook đăng `clip.mp4`.
+Có khi chủ kênh quyết một hit khác nhau theo nền tảng, ví dụ `quyet` = `giu` (TikTok) và `quyet_facebook` = `cat` (Facebook), ghi trong `clip.json.nhay_cam`. Agent không tự tạo bản cắt.
 
-- **Dự án riêng** `<workDir>/<mã>-fb/`: Dựng tạo `clip.json` riêng từ `clip.json` của mã (`code` = `<mã>-fb`, `goc` = `<mã>`, `nen_tang` = `facebook`, mỗi mục `nhay_cam` lấy `quyet_facebook` làm `quyet` khi có; câu bị bỏ vào `scenes[].bo`). Dự án được dựng đầy đủ và Kiểm duyệt kiểm đầy đủ như mọi dự án, có `review.json` riêng.
+- **Có bản cắt** khi và chỉ khi một mục của `<workDir>/<mã>/clip.json.nhay_cam` có `quyet_facebook` và `quyet_facebook` ≠ `quyet`. Đây là điều kiện duy nhất; Điều phối, `tra-loi.md`, Dựng và Đăng bài đều dùng nó, không xét thư mục `<mã>-fb` có hay không. Không có bản cắt thì Facebook đăng `clip.mp4`.
+- **Quyết riêng cho Facebook chỉ nằm ở `<mã>/clip.json`** (`quyet_facebook`). Mục có `chi_facebook: true` là hit chỉ có trên bản cắt (cờ của review `<mã>-fb`): quyết của nó là `quyet_facebook`, TikTok không xét nó (`<mã>` bỏ qua khi dựng và khi đếm hit chưa quyết). `<mã>-fb/clip.json` luôn được Dựng tạo lại từ `<mã>/clip.json`, không ai sửa tay. `Sửa` một câu hỏi "Bản Facebook:" → Biên kịch ghi quyết vào `<mã>` trước, rồi mới giao Dựng.
+
+- **Dự án riêng** `<workDir>/<mã>-fb/`: Dựng tạo `clip.json` riêng từ `clip.json` của mã (`code` = `<mã>-fb`, `goc` = `<mã>`, `nen_tang` = `facebook`, mỗi mục `nhay_cam` lấy `quyet_facebook` làm `quyet` khi có, bỏ khoá `chi_facebook`; câu bị bỏ vào `scenes[].bo`). `<mã>` dựng lại thì bản cắt dựng lại trong cùng lượt; Điều phối cũng giao Dựng bản cắt khi `<mã>/clip.json` hay `<mã>/renders/nhap.json` mới hơn `<mã>-fb/clip.json`. Dự án được dựng đầy đủ và Kiểm duyệt kiểm đầy đủ như mọi dự án, có `review.json` riêng.
 - **Gói:** Dựng chép bản cuối của `<mã>-fb` vào `Xuất ra/<thư mục của mã>/clip-facebook.mp4` (cùng thư mục, dùng chung `caption.txt`, `cover.jpg`). `review.json.final.file` của `<mã>-fb` là file đó.
 - **Cửa đăng:** Đăng bài gọi `review-gate.mjs <workDir>/<mã>-fb --file <…>/clip-facebook.mp4 --platform facebook`, `--accepted` dựng từ dòng `Nhật ký` `anh_quyet` `kiem_duyet` `Duyệt` mới nhất có `Mã` = `<mã>-fb`. `review-gate` không đổi.
-- **Sheet:** không có dòng `Tiến độ` cho `<mã>-fb`. Điều phối tạo dòng việc cho bản cắt (giao Dựng, Kiểm duyệt cho `<mã>-fb` khi dòng `<mã>` ở `Đang dựng`; `Nhật ký` ghi `Mã` = `<mã>-fb`). Dòng `<mã>` chỉ sang `Sẵn sàng` khi cả `<mã>` và `<mã>-fb` đều đạt hoặc được chủ kênh chấp nhận; cờ của bản cắt dừng dòng `<mã>` ở `Chờ anh`, `Chờ vì` = `kiem_duyet`, `Câu hỏi` mở đầu bằng "Bản Facebook:".
+- **Sheet:** không có dòng `Tiến độ` cho `<mã>-fb`. Điều phối tạo dòng việc cho bản cắt (giao Dựng, Kiểm duyệt cho `<mã>-fb` khi dòng `<mã>` ở `Đang dựng`; `Nhật ký` ghi `Mã` = `<mã>-fb`). Dòng `<mã>` chỉ sang `Sẵn sàng` khi cả `<mã>` và `<mã>-fb` đều đạt hoặc được chủ kênh chấp nhận; cờ của bản cắt dừng dòng `<mã>` ở `Chờ anh`, `Chờ vì` = `kiem_duyet`, `Câu hỏi` mở đầu bằng "Bản Facebook:". Hai luật theo trạng thái ở `Đang dựng` (Điều phối (e), (f)): (e) review của `<mã>` hay `<mã>-fb` khớp, có cờ, và `Nhật ký` chưa có `anh_quyet` `kiem_duyet` `Duyệt` đúng `sha256` của review đó (dòng có `Mã` tương ứng) → dừng `Chờ anh`, `kiem_duyet`, mỗi lần một bản, `<mã>` trước; (f) cả hai review khớp, cả hai `final.pass` = `true`, mỗi bản có `pass` hoặc `accepted` khớp → `Sẵn sàng`.

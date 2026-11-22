@@ -58,24 +58,32 @@ test -f "$DOCS/kenh.json" && cp "$DOCS/kenh.json" "$P/data/kenh.json" || echo "T
 
 Có `<docsDir>/template/` thì đó là khuôn riêng của kênh. Không bao giờ sửa khuôn gốc. `THIẾU kenh.json` → dừng, `ok:false`, `needs_owner` "thiếu kenh.json (chạy lại ti-setup)". Lịch sử có lượt của chủ kênh → bỏ dòng `cp` (mục 1).
 
-## 2b. Bản cắt riêng cho Facebook (chỉ khi Điều phối giao "bản cắt Facebook")
+## 2b. Bản cắt riêng cho Facebook
 
-Chỉ khi chủ kênh đã quyết khác nhau theo nền tảng: `clip.json.nhay_cam` của mã có `quyet_facebook` khác `quyet` (hợp đồng, mục "Bản cắt riêng cho Facebook"). Em không bao giờ tự làm bản cắt. Dự án là `<workDir>/<mã>-fb`, một dự án đầy đủ; mỗi lượt `edit` của bản cắt tạo lại `clip.json` của nó từ `clip.json` của mã (mã đổi gì thì bản cắt theo):
+**Có bản cắt** khi và chỉ khi một mục của `<workDir>/<mã>/clip.json.nhay_cam` có `quyet_facebook` và `quyet_facebook` ≠ `quyet` (điều kiện duy nhất, hợp đồng mục "Bản cắt riêng cho Facebook"). Em không bao giờ tự làm bản cắt. Dự án là `<workDir>/<mã>-fb`, một dự án đầy đủ.
+
+- **Dựng lại `<mã>` thì dựng lại cả bản cắt**, trong cùng lượt `edit`, sau khi `<mã>` xong (bản nháp, bản cuối, gói): `<mã>` đổi gì thì bản cắt theo, và Kiểm duyệt sẽ kiểm lại cả hai. Điều phối cũng giao riêng bản cắt khi nó cũ hơn `<mã>`.
+- Mọi quyết riêng cho Facebook chỉ nằm ở `<mã>/clip.json` (`quyet_facebook`). `<mã>-fb/clip.json` luôn được tạo lại từ đó bằng lệnh dưới, mỗi lượt; em không bao giờ sửa tay nó (kể cả thêm `scenes[].bo` theo ghi chú `Sửa` của bản Facebook: ghi chú đó phải qua Biên kịch vào `quyet_facebook` của `<mã>`; nhận được mà chưa có thì trả `outputs.can_bien_kich` = `"nhay_cam"`, `log` nêu ghi chú).
 
 ```bash
 node --input-type=module - "$WORK" "$MA" <<'JS'
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const [WORK, MA] = process.argv.slice(2), goc = JSON.parse(readFileSync(`${WORK}/${MA}/clip.json`, "utf8"));
-const khac = (goc.nhay_cam ?? []).filter((h) => h.quyet_facebook && h.quyet_facebook !== h.quyet);
+const khac = (goc.nhay_cam ?? []).filter((h) => h.quyet_facebook != null && h.quyet_facebook !== h.quyet);
 if (!khac.length) { console.error("Không có quyet_facebook nào khác quyet: không làm bản cắt"); process.exit(3); }
 const fb = { ...structuredClone(goc), code: `${MA}-fb`, goc: MA, nen_tang: "facebook",
-  nhay_cam: (goc.nhay_cam ?? []).map(({ quyet_facebook, ...h }) => ({ ...h, quyet: quyet_facebook ?? h.quyet })) };
+  nhay_cam: (goc.nhay_cam ?? []).map(({ quyet_facebook, chi_facebook, ...h }) => ({ ...h, quyet: quyet_facebook ?? h.quyet })) };
 mkdirSync(`${WORK}/${MA}-fb`, { recursive: true }); writeFileSync(`${WORK}/${MA}-fb/clip.json`, `${JSON.stringify(fb, null, 2)}\n`);
 console.log(JSON.stringify({ du_an: `${WORK}/${MA}-fb`, doi: khac.map((h) => `${h.pattern} @ ${h.inbox} ${h.start}: ${h.quyet} → ${h.quyet_facebook}`) }));
 JS
 ```
 
-Mã 3 → dừng, `ok:false`, `log` "không có quyết riêng cho Facebook". Rồi đặt `MA="<mã>-fb"; P="$WORK/$MA"` và làm mục 1–10 như mọi dự án (mục 3b áp `quyet` mới: `cat` vào `scenes[].bo`). Khác ở mục 10: **chỉ** chép `renders/cuoi.mp4` vào thư mục gói của mã gốc thành `clip-facebook.mp4`; không ghi `clip.mp4`, `cover.jpg`, `caption.txt`, `xem-nhanh.mp4` của gói (chúng là của mã gốc). `outputs` không có `File cuối`; `log` ghi đường dẫn `clip-facebook.mp4`.
+Mã 3 → dừng, `ok:false`, `log` "không có quyết riêng cho Facebook". Rồi đặt `MA="<mã>-fb"; P="$WORK/$MA"` và làm mục 1–10 như mọi dự án (mục 3b áp `quyet` mới: `cat` vào `scenes[].bo`). Khác ở mục 10: chạy khối đầu của mục 10 tới hết dòng `for k in nhap cuoi` (xuất, kiểm, ghi `nhap.json`/`cuoi.json`), **không** chạy từ dòng `OUT=` trở đi; thay bằng khối dưới (chỉ chép `clip-facebook.mp4` vào thư mục gói của mã gốc; `clip.mp4`, `cover.jpg`, `caption.txt`, `xem-nhanh.mp4` là của mã gốc). `outputs` không có `File cuối`; `log` ghi đường dẫn `clip-facebook.mp4`.
+
+```bash
+OUT="$(dirname "<File cuối của mã gốc, cột File cuối>")"; test -f "$OUT/clip.mp4" || { echo "KHÔNG THẤY GÓI CỦA MÃ GỐC"; exit 1; }
+cp "$P/renders/cuoi.mp4" "$OUT/clip-facebook.mp4"
+```
 
 ## 3. Media: hình, một file lời đã cắt, nhạc
 
@@ -127,7 +135,7 @@ JS
 - Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice`, thiếu `voice.wav` (chép lời hỏng, `clean-voice` chưa chạy) → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn.
 - Dòng in ra có `timing`; đọc thêm `onsetError`, `alignment` của từng `transcript.json`. Mức kiểm phụ đề ở mục 8 theo `references/phu-de.md` (bảng "Mức kiểm").
 - Hình/lời dưới 1,3 → ghi `log`; dưới 1,0 mà `clip.json.hinh` không phủ phần thiếu → `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"hinh"`, `log` = "thiếu khoảng N giây hình" (Biên kịch thêm cảnh người que hoặc dòng nguyên liệu `Quay`); không hỏi chủ kênh trực tiếp.
-- Chủ kênh bảo bỏ một câu: thêm khoảng đó (giây của file gốc) vào `scenes[].bo` của `clip.json`, chạy lại lệnh; không sửa `start`/`end` của cảnh. Dự án đã dựng xong và không muốn dựng lại `cat.json`: mục 9.
+- Chủ kênh bảo bỏ một câu: thêm khoảng đó (giây của file gốc) vào `scenes[].bo` của `clip.json` (của `<mã>`; bỏ chỉ trên Facebook thì không, mục 2b), chạy lại lệnh; không sửa `start`/`end` của cảnh. Dự án đã dựng xong và không muốn dựng lại `cat.json`: mục 9.
 
 **Nhạc:** `<docsDir>/nhac/<cutMode>.mp3`, lặp và cắt đúng độ dài clip `D` (= `duration` ở mục 4) bằng `cut-voice`:
 
@@ -141,7 +149,7 @@ Không có file → dựng không nhạc (`music: null`), ghi `log`. Không bao 
 
 Quyết của chủ kênh cho từng hit (hợp đồng mục "Từ nhạy cảm với nền tảng"). Em chỉ làm theo `quyet`, không tự quyết. Đọc trước khi chạy lệnh lời ở mục 3:
 
-- **Còn mục chưa có `quyet`** (mọi mục của `nhay_cam` đều là hit dừng clip) → không dựng: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"nhay_cam"`, `log` = "còn <n> chỗ nhạy cảm chưa quyết: <cụm @ inbox giây>" (Điều phối giao Biên kịch hỏi chủ kênh).
+- **Còn mục chưa có `quyet`** (mọi mục của `nhay_cam` đều là hit dừng clip; ở dự án `<mã>` bỏ qua mục `chi_facebook`, chúng chỉ áp cho bản cắt) → không dựng: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"nhay_cam"`, `log` = "còn <n> chỗ nhạy cảm chưa quyết: <cụm @ inbox giây>" (Điều phối giao Biên kịch hỏi chủ kênh).
 - `giu` → không làm gì.
 - `cat` → thêm `{start, end}` của hit (giây file gốc) vào `scenes[].bo` của cảnh cùng `inbox` chứa nó, như câu chủ kênh bảo bỏ (mục 3), rồi chạy lệnh lời.
 - `thu_lai` → **chỉ dựng khi mục có `thay_bang`** (inbox của lời thu lại, Biên kịch ghi khi thêm cảnh đó vào `scenes`); câu cũ khi đó vào `bo` như `cat`. Chưa có `thay_bang` → không bao giờ dựng: trả như mục chưa quyết (`can_bien_kich` = `"nhay_cam"`), `log` nêu `thu_lai_stt`.
@@ -300,7 +308,7 @@ npx --yes hyperframes@0.9.77 render --quality delivery --output renders/cuoi.mp4
 node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
 node "$REPO/scripts/project-fingerprint.mjs" "$P"     # fingerprint phải bằng $FP; khác → có gì đã đổi, xuất lại cả hai
 for k in nhap cuoi; do node -e 'const [f,o,i]=process.argv.slice(1),fs=require("fs"),{execFileSync:x}=require("child_process");const h=require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");const d=+x("ffprobe",["-v","error","-show_entries","format=duration","-of","csv=p=0",f],{encoding:"utf8"});fs.writeFileSync(o,JSON.stringify({file:f,sha256:h,duration:d,inputs:i,renderedAt:new Date().toISOString()},null,1))' "$P/renders/$k.mp4" "$P/renders/$k.json" "$FP"; done
-OUT="$MEDIA/Xuất ra/<Ngày đăng YYYY-MM-DD>_${MA}_<tên-ngắn>"; mkdir -p "$OUT"      # bản cắt Facebook: OUT = thư mục gói của mã gốc, chỉ chạy: cp renders/cuoi.mp4 "$OUT/clip-facebook.mp4"
+OUT="$MEDIA/Xuất ra/<Ngày đăng YYYY-MM-DD>_${MA}_<tên-ngắn>"; mkdir -p "$OUT"      # bản cắt Facebook: KHÔNG chạy từ dòng này, dùng khối của mục 2b
 cp renders/cuoi.mp4 "$OUT/clip.mp4"; cp renders/bia.jpg "$OUT/cover.jpg"
 ffmpeg -hide_banner -loglevel error -y -i renders/cuoi.mp4 -vf scale=720:1280 -c:v libx264 -crf 28 -preset veryfast -c:a aac -b:a 96k "$OUT/xem-nhanh.mp4"
 node -e 'const c=require(process.argv[1]); process.stdout.write(c.caption+"\n\n"+c.hashtags.join(" ")+"\n")' "$P/clip.json" > "$OUT/caption.txt"

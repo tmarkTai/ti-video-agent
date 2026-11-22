@@ -26,6 +26,8 @@ REPO="$(cd "$(readlink ~/.claude/skills/ti-dang-bai)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MAXUP='+c.maxUploadsPerRun+'; FBDELAY='+c.fbDelayDays+'; MODE='+JSON.stringify(c.tiktokMode||'thu_cong'))")"
 MA="2612-01"; P="$WORK/$MA"
 F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"
+CUT=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write((c.nhay_cam??[]).some(h=>h.quyet_facebook!=null&&h.quyet_facebook!==h.quyet)?"1":"")' "$P/clip.json")
+if [ -n "$CUT" ]; then FF="$OUT/clip-facebook.mp4"; PF="$WORK/$MA-fb"; else FF="$F"; PF="$P"; fi   # file và dự án đăng Facebook (mục 4)
 ```
 
 Biến shell không giữ giữa các lần gọi Bash: dán lại khối này ở đầu mỗi lệnh.
@@ -113,15 +115,17 @@ Rồi làm ngay mục 4 (Facebook) trong cùng lần chạy. Gói đã giao khô
 
 ## 4. Facebook Page qua Composio
 
-Chạy bằng `COMPOSIO_REMOTE_WORKBENCH` (deferred thì nạp bằng ToolSearch), trong đó gọi công cụ bằng `run_composio_tool(<tên>, {…}, account=<composioFacebookAccount>)` và đọc lại bằng `proxy_execute`. Hai giá trị lấy từ `config.json`, không lấy nơi khác:
+Chạy bằng `COMPOSIO_REMOTE_WORKBENCH` (deferred thì nạp bằng ToolSearch), trong đó gọi công cụ **Facebook** (`FACEBOOK_*`) bằng `run_composio_tool(<tên>, {…}, account=<composioFacebookAccount>)`. Hai ngoại lệ, không truyền `account`: `GOOGLEDRIVE_*` dùng kết nối Drive của phiên, và `proxy_execute` (đọc lại, không nhận `account`) dùng kết nối mặc định của toolkit `facebook`. Chốt an toàn của hai ngoại lệ: file tải về phải đúng `sha256` của `FF` trước khi gọi Facebook (bước 3), và đọc lại lỗi hay không thấy video thì coi là không rõ (bước 4). Hai giá trị lấy từ `config.json`, không lấy nơi khác:
 
 ```bash
 node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log(JSON.stringify({page_id:c.facebookPageId??null, account:c.composioFacebookAccount??null}))"
 ```
 
-Một trong hai `null` hay rỗng → `Lỗi`, `log` "config thiếu facebookPageId hoặc composioFacebookAccount (chạy lại ti-setup bước Facebook)". Không bao giờ gọi Composio Facebook mà không có `account` (kết nối mặc định có thể là tài khoản không thấy trang).
+Một trong hai `null` hay rỗng → `Lỗi`, `log` "config thiếu facebookPageId hoặc composioFacebookAccount (chạy lại ti-setup bước Facebook)". Không bao giờ gọi công cụ `FACEBOOK_*` mà không có `account` (kết nối mặc định có thể là tài khoản không thấy trang).
 
-**File đăng Facebook `FF`:** `clip.json.nhay_cam` có `quyet_facebook` khác `quyet` → `FF` = `$OUT/clip-facebook.mp4` và `PF` = `$WORK/<mã>-fb` (hợp đồng, mục "Bản cắt riêng cho Facebook"); không thì `FF` = `F`, `PF` = `P`. Bản cắt: chạy cửa đăng cho chính nó (không dùng kết quả cửa đăng của `F`), `accepted` = phần `accepted_facebook` của lời giao việc (Điều phối dựng từ `Nhật ký` của `<mã>-fb`); thiếu file hay thiếu `review.json` của `PF` → dừng, "cần Dựng/Kiểm duyệt bản cắt Facebook":
+**Trước bước 3, mỗi lần:** đọc schema của `FACEBOOK_PUBLISH_PAGE_REEL` bằng `COMPOSIO_GET_TOOL_SCHEMAS`. Schema không có tham số `is_ai_generated` → bỏ khoá đó khỏi `args`, và nối vào `needs_owner` (chỉ khi `clip.json.voice` là `"ai"`): "Reel <mã> dùng giọng AI: anh vào Meta Business Suite bật nhãn 'Có nội dung AI' cho bài này".
+
+**File đăng Facebook `FF`** (khối đầu skill tính sẵn `FF`, `PF`): **có bản cắt** khi một mục của `$P/clip.json.nhay_cam` có `quyet_facebook` và `quyet_facebook` ≠ `quyet` (điều kiện duy nhất, hợp đồng mục "Bản cắt riêng cho Facebook") → `FF` = `$OUT/clip-facebook.mp4` và `PF` = `$WORK/<mã>-fb`; không thì `FF` = `F`, `PF` = `P`. Bản cắt: chạy cửa đăng cho chính nó (không dùng kết quả cửa đăng của `F`), `accepted` = phần `accepted_facebook` của lời giao việc (Điều phối dựng từ `Nhật ký` của `<mã>-fb`); thiếu file hay thiếu `review.json` của `PF` → dừng, "cần Dựng/Kiểm duyệt bản cắt Facebook":
 
 ```bash
 printf '%s' '<accepted_facebook nguyên văn>' > "$WORK/<mã>-fb/_accepted.json"     # bỏ dòng này và --accepted khi không có
@@ -150,7 +154,7 @@ url = d["downloaded_file_content"]["s3url"]
 h = hashlib.sha256(requests.get(url, timeout=120).content).hexdigest()
 if h != SHA: raise SystemExit(f"sha_lech: drive {h} != {SHA}")      # chưa gọi Facebook
 args = {"page_id": PAGE, "file_url": url, "description": DESC, "video_state": "SCHEDULED", "scheduled_publish_time": T,
-        "is_ai_generated": <True nếu clip.json.voice là "ai", ngược lại False>}
+        "is_ai_generated": <True nếu clip.json.voice là "ai", ngược lại False>}   # bỏ khoá này khi schema không có (trên)
 assert args["video_state"] == "SCHEDULED" and isinstance(T, int)
 r, e = run_composio_tool("FACEBOOK_PUBLISH_PAGE_REEL", args, account=ACC)
 print(json.dumps({"error": e, "result": r}, ensure_ascii=False, default=str)[:4000])
@@ -165,7 +169,7 @@ r, e = proxy_execute("GET", f"/{VIDEO_ID}", "facebook", query_params={"fields": 
 print(e, r)
 ```
 
-   Kết quả có dạng `{"scheduled_publish_time": "2026-11-24T05:00:00+0000", "status": {"publishing_phase": {"publish_status": "scheduled", …}, …}, "id"}`. `scheduled_publish_time` (giờ UTC) đổi ra giây phải bằng `T`, và `publish_status` = `scheduled`. Đúng → link `https://www.facebook.com/reel/<video_id>`, ghi ngay bản ghi `scheduled` (thêm `id`, `url`) bằng lệnh bước 2, rồi `posted.json`. Sai giờ, hay `status` cho thấy đã đăng → `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner` nêu giờ đọc lại.
+   `e` khác rỗng, `r` không có `id` = `VIDEO_ID`, hay thiếu `scheduled_publish_time`/`status` → **không rõ**: để bản ghi ở `calling`, `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro` như bước 0; không gọi lại. Kết quả có dạng `{"scheduled_publish_time": "2026-11-24T05:00:00+0000", "status": {"publishing_phase": {"publish_status": "scheduled", …}, …}, "id"}`. `scheduled_publish_time` (giờ UTC) đổi ra giây phải bằng `T`, và `publish_status` = `scheduled`. Đúng → link `https://www.facebook.com/reel/<video_id>`, ghi ngay bản ghi `scheduled` (thêm `id`, `url`) bằng lệnh bước 2, rồi `posted.json`. Sai giờ, hay `status` cho thấy đã đăng → `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner` nêu giờ đọc lại.
 5. Công cụ trả lỗi rõ ràng là chưa nhận video (sai tham số, không có quyền): ghi `failed` kèm `message`, `next` = `Lỗi`. Mọi trường hợp khác (hết giờ, mất mạng, kết quả không rõ, có `video_id` mà thiếu cờ thành công): để bản ghi ở `calling`, trả như bước 0. Không gọi lại trong lần chạy này.
 
 ## 5. Ghi lịch: ngay sau mỗi lần thành công, và việc `ghi_lich`
@@ -229,7 +233,7 @@ Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`.
 | "Facebook hết giờ chờ, gọi lại là xong" | Có thể đã nhận video. Bản ghi `calling` → hỏi chủ kênh |
 | "Lấy file trên TikTok về đăng Facebook" | Có logo TikTok. Chỉ `clip.mp4` gốc của `Xuất ra` (hay `clip-facebook.mp4` đã qua cửa đăng của `<mã>-fb`) |
 | "Bật chia sẻ công khai file Drive cho Facebook lấy" | Không bao giờ. `GOOGLEDRIVE_DOWNLOAD_FILE` → `s3url` |
-| "Gọi Composio bằng tài khoản mặc định cho nhanh" | Luôn `account=composioFacebookAccount`; tài khoản khác không thấy trang |
+| "Gọi Composio bằng tài khoản mặc định cho nhanh" | Công cụ `FACEBOOK_*` luôn `account=composioFacebookAccount`; tài khoản khác không thấy trang. Chỉ Drive và `proxy_execute` dùng kết nối mặc định, có chốt `sha256` và đọc lại |
 | "Tự dựng `accepted` từ review.json cho đủ" | Chỉ Điều phối dựng, từ câu trả lời thật của chủ kênh |
 | "Bản ghi cũ vướng quá, xoá đi" | Không bao giờ xoá `tiktok-ket-qua.json`, `facebook-ket-qua.json` |
 | "Mã băm khác một chút, chắc vẫn là file đó" | File đã đổi sau khi duyệt. Dừng |
