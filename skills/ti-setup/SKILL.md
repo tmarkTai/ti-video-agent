@@ -93,9 +93,9 @@ node --input-type=module -e "import {loadConfig} from 'REPO/scripts/lib/config.m
 Dùng connector Google Drive và Google Sheets (ToolSearch `drive create_file`, `sheets update_spreadsheet`). Hỏi chủ kênh thư mục Drive để đặt Sheet. Tìm trước file tên `Kế hoạch video` ở đó; có rồi thì dùng lại, không tạo bản thứ hai.
 
 1. Tạo file Google Sheets (`application/vnd.google-apps.spreadsheet`) tên `Kế hoạch video`.
-2. Đổi tên tab đầu và thêm tab để có đúng năm tab: `Kế hoạch tháng`, `Tiến độ`, `Nhật ký`, `Cấu hình`, `Số liệu`.
-3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang_tiktok`, `gio_dang_facebook` (cùng giá trị với `config.json`), `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
-4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
+2. Đổi tên tab đầu và thêm tab để có đúng sáu tab: `Kế hoạch tháng`, `Tiến độ`, `Nguyên liệu`, `Nhật ký`, `Cấu hình`, `Số liệu`.
+3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`; `Nguyên liệu` đúng 12 cột từ `Mã` tới `Cập nhật lúc`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang_tiktok`, `gio_dang_facebook` (cùng giá trị với `config.json`), `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
+4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Tab `Nguyên liệu`: `Loại` = `Quay`, `Thu âm`; `Trạng thái` = `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`; `Anh quyết` = `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Nói chủ kênh: tab `Nguyên liệu` là danh mục thứ cần quay/thu cho từng clip, kèm hướng dẫn; file chưa đạt thì agent xin làm lại, chủ kênh chọn `Dùng luôn` nếu vẫn muốn dùng. Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
 
 ```bash
 node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'; console.log(JSON.stringify(STATUSES))"
@@ -103,7 +103,7 @@ node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'
 
 5. Ghi `sheetId` (đoạn giữa `/d/` và `/edit` của link) vào `config.json` bằng lệnh ở bước 3.
 
-**Kiểm:** đọc lại hàng 1 của cả năm tab bằng công cụ đọc giá trị: khớp từng chữ với hợp đồng; `loadConfig()` có `sheetId` đúng.
+**Kiểm:** đọc lại hàng 1 của cả sáu tab bằng công cụ đọc giá trị: khớp từng chữ với hợp đồng; `loadConfig()` có `sheetId` đúng.
 
 ## Bước 5: Fanpage Facebook
 
@@ -171,7 +171,7 @@ Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `c
 
 1. Hỏi 3–5 link clip mẫu họ thích (không bắt buộc). Có thì tải vào `<driveMedia>/Video mẫu/`: `yt-dlp -o "<driveMedia>/Video mẫu/%(title).80s.%(ext)s" "<link>"`.
 2. Nạp skill `hyperframes` và `hyperframes-creative`; rút điểm chung (phông, màu, phụ đề, nhịp cắt, đồ hoạ) thành phong cách riêng, không sao chép.
-3. **`<docsDir>/kenh.json`.** Hỏi lần lượt, đưa giá trị mặc định của khuôn làm gợi ý: tên kênh (`ten_kenh`), tên nhân vật người que (`ten_nhan_vat`, có thể bỏ), nhãn tập (`nhan_tap`, ví dụ `Ngày {n}`), lời kêu gọi ở thẻ kết (`loi_keu_goi`), dòng phụ thẻ kết (`dong_phu_endcard`, ≤ 6 chữ), và ba màu: nhấn `mau_nhan` (mặc định `#FFD23F`), chữ `mau_chu` (`#FFF8EA`), nền `mau_nen` (`#15171C`); tuỳ chọn `mau_tieu_de`. Ý nghĩa từng màu: `REPO/template/README.md`. Ghi file:
+3. **`<docsDir>/kenh.json`.** Hỏi lần lượt, đưa giá trị mặc định của khuôn làm gợi ý: tên kênh (`ten_kenh`), tên nhân vật người que (`ten_nhan_vat`, có thể bỏ), nhãn tập (`nhan_tap`, ví dụ `Ngày {n}`), lời kêu gọi ở thẻ kết (`loi_keu_goi`), dòng phụ thẻ kết (`dong_phu_endcard`, ≤ 6 chữ), mốc nhãn ngày nếu kênh kể theo ngày (`moc_ngay` = `{"ngay_0":"YYYY-MM-DD","ngay_that":true|false}`: ngày 0 là ngày nào, nhãn đếm ngày thật của câu chuyện hay đếm clip; hợp đồng, mục "Đường dây truyện"), và ba màu: nhấn `mau_nhan` (mặc định `#FFD23F`), chữ `mau_chu` (`#FFF8EA`), nền `mau_nen` (`#15171C`); tuỳ chọn `mau_tieu_de`. Ý nghĩa từng màu: `REPO/template/README.md`. Ghi file:
    ```bash
    node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(JSON.parse(process.argv[2]), null, 2)+"\n")' "<docsDir>/kenh.json" '{"ten_kenh":"…","nhan_tap":"Ngày {n}","loi_keu_goi":"…","dong_phu_endcard":"…","ten_nhan_vat":"…","mau_nhan":"#ffd23f","mau_chu":"#fff8ea","mau_nen":"#15171c"}'
    ```
@@ -229,7 +229,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.2 | `install.sh` mã 0; model chép lời có ở `modelPath` | | |
 | 1.3 | Skill `ti-*` và HyperFrames đã có | | |
 | 1.4 | `config.json` đủ khoá, không còn PLACEHOLDER | | |
-| 1.5 | Sheet 4 tab, tiêu đề khớp hợp đồng | | |
+| 1.5 | Sheet 6 tab, tiêu đề khớp hợp đồng | | |
 | 1.6 | Fanpage Facebook đã chọn | | |
 | 1.7 | `tiktokMode` đã chọn; `thu_cong`: chủ kênh mở được TikTok Studio; `trinh_duyet`: chủ kênh đã nghe rủi ro Điều khoản và `--dry-run` mã 0 | | |
 | 1.8 | `notify.mjs` gửi được, chủ kênh nhận tin | | |

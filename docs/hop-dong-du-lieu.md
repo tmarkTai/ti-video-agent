@@ -19,8 +19,8 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 | Clip cuối (gói đăng) | `<driveMedia>/Xuất ra/<YYYY-MM-DD>_<mã>_<tên-ngắn>/` chứa `clip.mp4` (file được đăng, bản gốc sạch không logo app nào), `caption.txt` (caption + hashtag), `cover.jpg` (ảnh bìa của `tools/tao-bia.mjs`, mục "Ảnh bìa"), `xem-nhanh.mp4` (bản 720p nhẹ để chủ kênh xem trên điện thoại; không bao giờ được đăng); Dựng ghi bốn file này. Đăng bài thêm `dang-tiktok.txt` (giờ hẹn và từng bước bấm cho chủ kênh, mục Đăng bài) |
 | Hộp nhập | `<workDir>/_inbox/<tên file không đuôi>/` chứa `proxy.mp4` hoặc `audio.wav`, `voice.wav` (giọng đã sạch, chỉ có khi clip có lời), `frames/`, `meta.json`, `transcript.json`, `canh.json`. Không vai và không script nào xoá `_inbox` (`cleanup.mjs` chỉ xoá `<workDir>/<mã>/` và từ chối mọi tên bắt đầu bằng `_`) |
 | Dự án clip | `<workDir>/<mã>/` là bản sao của `template/`, thêm `clip.json`, `review.json`, `posted.json`, `tiktok-ket-qua.json`, `facebook-ket-qua.json`. Dựng viết `data/cat.json` (danh sách cắt, che, người que, tiêu đề, thẻ số liệu; xem `template/README.md`) rồi chạy `tools/nap-cat.mjs` và `tools/nap-phu-de.mjs`; không sửa tay `index.html` |
-| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), `kenh.json` (nhận diện kênh: `ten_kenh`, `nhan_tap`, `loi_keu_goi`, `dong_phu_endcard`, `ten_nhan_vat`, màu `mau_nhan`, `mau_chu`, `mau_nen`; Dựng chép đè lên `data/kenh.json` của dự án clip; về màu, `kenh.json` thắng `bang-phong-cach.md`), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo), `nhac/tam_su.mp3` và `nhac/gon.mp3` (nhạc nền không lời theo chế độ cắt; thiếu thì dựng không nhạc) |
-| Mô tả nguồn | `<workDir>/_inbox/<tên>/canh.json` do Phân cảnh ghi: `{summary, said, usable:[{start,end,note}], risks:[{flag,start,end,box,note}], assigned}` |
+| Tài liệu kênh | `<docsDir>/` (riêng tư, không vào repo): `ho-so-nhan-vat.md`, `bang-phong-cach.md`, tuỳ chọn `mat-chu-kenh/` (ảnh để nhận ra mặt chủ kênh), `kenh.json` (nhận diện kênh: `ten_kenh`, `nhan_tap`, `loi_keu_goi`, `dong_phu_endcard`, `ten_nhan_vat`, màu `mau_nhan`, `mau_chu`, `mau_nen`, tuỳ chọn `moc_ngay` (mục "Đường dây truyện"); Dựng chép đè lên `data/kenh.json` của dự án clip; về màu, `kenh.json` thắng `bang-phong-cach.md`), tuỳ chọn `template/` (khuôn dựng riêng của kênh; có thì Dựng dùng nó thay `template/` của repo), `nhac/tam_su.mp3` và `nhac/gon.mp3` (nhạc nền không lời theo chế độ cắt; thiếu thì dựng không nhạc), `duong-day.md` (đường dây truyện do Biên kịch viết, mục "Đường dây truyện") |
+| Mô tả nguồn | `<workDir>/_inbox/<tên>/canh.json` do Phân cảnh ghi: `{summary, said, usable:[{start,end,note}], risks:[{flag,start,end,box,note}], assigned, do, superseded_by}` (`do`, `superseded_by`: mục "Chuẩn nguyên liệu" và tab `Nguyên liệu`) |
 | Bản nháp | `<workDir>/<mã>/renders/nhap.mp4`, kèm `renders/nhap.json`; bản cuối `renders/cuoi.mp4`, kèm `renders/cuoi.json` (mục "Kiểm trên bản nháp") |
 | Hồ sơ trình duyệt TikTok | `<profileDir>` (mặc định `~/VideoAgent/browser-profile`), chỉ chủ kênh đăng nhập; chỉ dùng khi `tiktokMode` = `trinh_duyet` |
 | Khoá chạy | `<workDir>/_locks/<tên>.lock/` do `scripts/lock.mjs` quản lý. `acquire`, `heartbeat`, `release` BẮT BUỘC có `--pid <n>` (pid của tiến trình sống suốt lượt chạy, không phải shell tạm); thiếu thì thoát 1. `status` không cần |
@@ -67,7 +67,7 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 - `cutMode`: `gon` hoặc `tam_su` (xem `PRESETS` trong `scripts/lib/silence.mjs`).
 - `voice`: `co_san` (lời có trong clip thô), `doc_kich_ban` (chủ kênh thu riêng), `noi_tu_nhien`, `ai` (giọng AI; chưa có vai nào tạo giọng AI, chỉ dùng khi chủ kênh tự đưa file giọng; luôn có cờ 5).
 - `title`: một cụm trong `[ ]` là cụm tô màu. Dựng tách thành `cat.json.title.text` (bỏ `[ ]`) và `cat.json.title.highlight`.
-- `tap` (tuỳ chọn): số tập điền vào `{n}` của `kenh.json.nhan_tap`. Biên kịch ghi khi `bang-phong-cach.md` nói cách đánh số; không có thì bỏ, Dựng không tự đánh số.
+- `tap` (tuỳ chọn): số tập điền vào `{n}` của `kenh.json.nhan_tap`. Biên kịch tính theo `kenh.json.moc_ngay` (mục "Đường dây truyện"); không có `moc_ngay` thì theo cách đánh số trong `bang-phong-cach.md`; không có cả hai thì bỏ, Dựng không tự đánh số.
 - `loai`: `tam_su` (tâm sự, cảm xúc) hoặc `hanh_trinh` (việc có ngày tháng). Quyết kiểu bìa, độ dài nhắm tới, hashtag chuỗi.
 - `thuong_mai` (tuỳ chọn, mặc định `false`): `true` khi clip mời người xem tham gia, mua, hay làm việc với công việc kinh doanh của chủ kênh. Đăng bài nhắc bật công khai nội dung thương mại; nhạc phải có giấy phép thương mại.
 - `bia`: `{"title": "Dòng 1|dòng 2|[cụm nhấn]", "pose": "<tư thế>", "prop": "<đồ vật, chỉ khi không có cảnh quay>"}` do Biên kịch viết, theo luật ở mục "Ảnh bìa". Dựng chọn khung nền.
@@ -116,6 +116,7 @@ Hàng 1 là tiêu đề cột, đúng thứ tự dưới đây.
 - `Hẹn TikTok`, `Hẹn Facebook`: giờ Việt Nam dạng `YYYY-MM-DD HH:MM`.
 - `Chờ vì`, `Câu hỏi`: Điều phối ghi khi dòng dừng ở `Chờ anh` hoặc `Lỗi`, xoá khi dòng đi tiếp. `Câu hỏi` là một câu hỏi chủ kênh trả lời được bằng `Duyệt`/`Sửa`/`Bỏ` (kèm ghi chú nếu cần). `Chờ vì` là một trong các giá trị của bảng dưới.
 - `Anh quyết`: trống, `Duyệt`, `Sửa`, `Bỏ`. Chỉ chủ kênh ghi cột này và `Ghi chú của anh`; Điều phối không bao giờ xoá hay sửa hai ô đó.
+- `Lý do` của dòng đang chờ nguyên liệu (tab `Nguyên liệu`): Điều phối ghi `Chờ nguyên liệu: <n> mục`, xoá khi đủ. Không có trạng thái riêng cho việc chờ nguyên liệu.
 - Dòng luồng 2 được tạo mới thẳng ở `Chờ anh` với cờ 6, `Chờ vì` = `ke_hoach` và mã mới; không sửa dòng cũ.
 
 **`Anh quyết` nghĩa là gì, theo `Chờ vì`** (định nghĩa duy nhất; skill trỏ về đây):
@@ -155,6 +156,36 @@ Sheet thắng `config.json` khi hai nơi khác nhau về `giai_doan` (`phase`), 
 
 TikTok: số trong TikTok Studio, mục phân tích của từng video (tên mục theo bản app đang thấy). Facebook: ghi `Lượt xem` = lượt phát 3 giây, `Xem TB`, `Theo dõi mới` = người theo dõi Page mới; ô không có số thì để trống. Không vai nào tự lấy số bằng script trình duyệt.
 
+**Tab `Nguyên liệu`** (danh mục nguyên liệu; mỗi thứ một clip cần là một dòng, dù đã có hay còn thiếu)
+
+`Mã` | `STT` | `Loại` | `Cần gì` | `Yêu cầu` | `Hạn` | `Trạng thái` | `File` | `Nhận xét` | `Anh quyết` | `Ghi chú của anh` | `Cập nhật lúc`
+
+- `Mã` + `STT` (1, 2, … trong một mã) là khoá của dòng; không đánh lại số.
+- `Loại`: `Quay` hoặc `Thu âm`.
+- `Cần gì`: một câu nói thứ cần có. `Yêu cầu`: hướng dẫn quay/thu làm được bằng điện thoại trong vài phút (Biên kịch viết, mục "Đường dây truyện"), kèm độ dài cần, ví dụ `≥ 20 s dùng được`.
+- `Hạn`: `YYYY-MM-DD`, ngày của buổi quay/thu mà dòng thuộc về.
+- `Trạng thái`: `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`. Agent quyết ba giá trị đầu theo mục "Chuẩn nguyên liệu"; `Dùng luôn` chỉ được ghi sau khi chủ kênh chọn `Dùng luôn`.
+- `File`: tên thư mục `_inbox` của file đang dùng cho dòng (trống khi `Thiếu`). `Nhận xét`: kết luận theo chuẩn kèm một câu lý do.
+- `Anh quyết`: trống, `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Chỉ chủ kênh ghi cột này và `Ghi chú của anh`; agent không bao giờ ghi, xoá hay sửa hai ô đó.
+- `Cập nhật lúc`: chỉ đổi khi `Trạng thái`, `File` hoặc `Nhận xét` đổi. Với dòng `Thiếu`/`Nên làm lại`, đó là lúc dòng mở ra.
+- Chỉ Điều phối ghi tab này, từ mảng `nguyen_lieu` trong `outputs` của Biên kịch và Phân cảnh: `[{"code","stt","loai","can_gi","yeu_cau","han","trang_thai","file","nhan_xet"}]` (dòng có sẵn: chỉ những trường đổi, kèm `code`, `stt`).
+
+**Dòng mở và dòng đóng.** Dòng đóng khi `Trạng thái` là `Đã có` hoặc `Dùng luôn`, hoặc khi `Anh quyết` = `Bỏ` và `Nhật ký` đã có `Việc` = `nguyen_lieu`, `Ghi chú` = `<mã>#<STT> bỏ, kế hoạch đã sửa`. Mọi dòng khác là mở. **Một clip chỉ được dựng khi mọi dòng của nó đã đóng.**
+
+**`Anh quyết` ở tab này:**
+
+| Giá trị | Điều phối làm |
+|---|---|
+| `Sẽ làm lại` | giữ `Thiếu`/`Nên làm lại`, nhắc trước `Hạn` |
+| `Dùng luôn` | `Trạng thái` = `Dùng luôn`, ghi `Nhật ký` (`Việc` = `nguyen_lieu`, `Ghi chú` = `<mã>#<STT> dùng luôn: <Nhận xét>`). Vượt chuẩn nguyên liệu, **không** vượt tám cờ: cờ vẫn do Kiểm duyệt xét ở bản nháp |
+| `Bỏ` | giao Biên kịch `bo_nguyen_lieu` sửa kế hoạch của mã đó cho khỏi cần thứ này |
+
+Câu trả lời ở tab này chỉ tính khi khác giá trị ô `Anh quyết` lúc dòng mở ra gần nhất (Điều phối ghi giá trị đó vào `Nhật ký`, `Việc` = `nguyen_lieu`, `Ghi chú` = `<mã>#<STT> mở, ô cũ: …`). Một `Dùng luôn` cũ không bao giờ tự áp cho file mới.
+
+**Ghép file mới với dòng mở.** File mới (thư mục `_inbox` chưa có `assigned`) ghép với một dòng `Thiếu`/`Nên làm lại` khi: cùng câu chuyện/chủ đề với dòng kế hoạch của mã đó, đúng `Loại`, và ngày của `meta.createdAt` ≥ ngày của `Cập nhật lúc` của dòng. Ghép được đúng một dòng → Phân cảnh xét chuẩn, ghi `File`. Hai dòng trở lên, hoặc file cũ hơn dòng → hỏi chủ kênh (`Nhật ký` `hoi`), không đoán.
+
+**File làm lại thay file cũ, không xoá file cũ.** Khi dòng đã có `File` nhận file mới, Phân cảnh ghi vào `canh.json` của thư mục cũ `superseded_by` = `{"inbox": "<thư mục mới>", "code": "<mã>", "stt": <STT>, "at": ISO}`, và `clip.json` dùng thư mục mới. Không xoá gì trong `_inbox` hay `Video thô`.
+
 ## Mẫu đầu tiên
 
 Mỗi **kiểu mới** chủ kênh sẽ thấy hay nghe được làm **một mẫu** để chủ kênh duyệt trước khi làm hàng loạt. Kiểu (khoá):
@@ -170,6 +201,39 @@ Mỗi **kiểu mới** chủ kênh sẽ thấy hay nghe được làm **một m�
 Kiểu của một clip suy từ `clip.json` (bìa: không có cảnh `video`/`both` → `nen`; còn lại `loai` `tam_su` → `toi`, `hanh_trinh` → `canh`). Đã duyệt = `Nhật ký` có dòng `Việc` = `mau_duyet`, `Ghi chú` = khoá. Kiểu chưa duyệt: chỉ clip có `Ngày đăng` sớm nhất mang kiểu đó được dựng (nó là mẫu); clip khác mang kiểu đó đứng yên ở `Có clip thô`. Mẫu dừng ở `Chờ anh`, `Chờ vì` = `kiem_duyet` dù Kiểm duyệt đạt; Duyệt → Điều phối nối `mau_duyet` cho mọi kiểu mới của clip đó.
 
 **Tháng chưa khoá.** Dòng có `Ngày đăng` thuộc tháng lớn hơn `khoa_ke_hoach_thang` (hoặc khi `khoa_ke_hoach_thang` còn trống) chỉ được làm bước kế hoạch, **trừ** dòng luồng 2 mà chủ kênh đã duyệt riêng: ô `Duyệt` của dòng đó ở `Kế hoạch tháng` là `Duyệt`, hoặc `Nhật ký` có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` (ví dụ clip thử lúc cài đặt). Dòng luồng 1 luôn cần tháng đã khoá.
+
+## Chuẩn nguyên liệu
+
+Định nghĩa duy nhất. Phân cảnh áp khi file về; Biên kịch áp khi lên kế hoạch từ nguyên liệu có sẵn. Số đo ghi vào `canh.json.do` = `{"thap_tin_cay", "max_db", "mean_db", "nen_db", "loi_s", "dung_duoc_s", "yavg", "doc"}` (ý không đo thì bỏ). Một ý không đạt → `Nên làm lại`; đạt hết → `Đã có`. `Nhận xét` = kết luận + một câu lý do bằng lời thường, ví dụ `Nên làm lại: tiếng xe gần bằng giọng`.
+
+**Giọng** (đo trên `audio.wav` gốc, trừ ý đầu):
+
+| Ý | Cách đo | Không đạt khi |
+|---|---|---|
+| Nghe rõ | `transcript.json` của `voice.wav`: số mục `lowConfidence` (chữ có `p` < `LOW_CONFIDENCE_P` của `transcribe.mjs`) ÷ số chữ của `text` | > 25% (10–25%: đạt, ghi trong `Nhận xét` để Kiểm duyệt xét cờ 7) |
+| Không vỡ tiếng | `ffmpeg -i audio.wav -af volumedetect -f null -`: `max_volume`, `histogram_0db` | `max_volume` ≥ −0,1 dB và `histogram_0db` ≥ 50 mẫu |
+| Đủ to | cùng lệnh: `mean_volume` | < −40 dB |
+| Ồn chấp nhận được | `ffmpeg -i audio.wav -af astats -f null -`: `Noise floor dB` của phần `Overall` | `mean_volume` − `Noise floor dB` < 15 dB |
+| Đủ lời | tổng `end − start` các đoạn có chữ trong `transcript.json` | ngắn hơn độ dài trong `Yêu cầu` |
+
+**Hình:**
+
+| Ý | Cách đo | Không đạt khi |
+|---|---|---|
+| Đủ dài | tổng các khoảng `usable` của `canh.json` (đã trừ khoảng rủi ro đã nới) | ngắn hơn độ dài trong `Yêu cầu` |
+| Đủ sáng | `ffmpeg -i proxy.mp4 -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null -`: trung bình `YAVG` (0–255) | < 40 |
+| Không rung, nhoè | nhìn `frames/` và tờ khung của `risk-frames.mjs` | quá nửa số khung không nhận ra được vật chính |
+| Dọc | `meta.json` `width`, `height` | ngang mà `height` < 1080, hoặc vật chính không nằm gọn trong dải 9:16 ở giữa |
+
+**Và:** đúng thứ dòng đó xin (`Cần gì`, `Yêu cầu`). Lệch → `Nên làm lại`, nói lệch chỗ nào.
+
+Rủi ro của tám cờ trong nguyên liệu (mặt, biển số, giấy tờ) không làm dòng `Nên làm lại`, trừ khi khoảng rủi ro làm hụt độ dài dùng được; chúng được che hoặc cắt lúc dựng và xét ở bản nháp. `Dùng luôn` của chủ kênh vượt bảng trên, không bao giờ vượt tám cờ.
+
+## Đường dây truyện
+
+`<docsDir>/duong-day.md`, Biên kịch viết và cập nhật chính file đó: các hồi, câu hỏi khiến người xem quay lại, kế hoạch từng clip (mã, ý chính, vai trong hồi, nguyên liệu cần), các buổi quay/thu kèm ngày. Dòng `Kế hoạch tháng` và tab `Nguyên liệu` suy ra từ file này.
+
+**Nhãn ngày.** `kenh.json.moc_ngay` = `{"ngay_0": "YYYY-MM-DD", "ngay_that": true|false}`. `ngay_that` = `true`: nhãn "ngày N" đếm ngày thật của câu chuyện, N = ngày việc xảy ra (ngày trong tên câu chuyện, không có thì ngày của `meta.createdAt`) − `ngay_0`. `false`: N đếm clip của chuỗi theo thứ tự `Ngày đăng`, clip đầu là 1. N ghi vào `clip.json.tap`.
 
 ## Tám cờ
 

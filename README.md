@@ -2,7 +2,9 @@
 
 Bộ công cụ chạy trong Claude Code trên máy Mac: biến clip quay bằng điện thoại thành clip dọc hoàn chỉnh (giọng sạch, cắt khoảng lặng, phụ đề, tiêu đề, ảnh bìa, người que che mặt hoặc kể chuyện khi chỉ có giọng), tự hẹn giờ đăng lên fanpage Facebook, và chuẩn bị sẵn gói đăng để bạn tự hẹn giờ trên TikTok, theo kế hoạch tháng bạn duyệt trên Google Sheet.
 
-Bạn chỉ làm bốn việc: duyệt kế hoạch tháng, quay và thả clip vào thư mục `Video thô`, hẹn giờ từng clip trên TikTok Studio từ gói đăng agent chuẩn bị (vài phút mỗi clip), và trả lời khi agent dừng lại hỏi. Mỗi dòng đang chờ ở tab `Tiến độ` có cột `Câu hỏi` (một câu) và `Chờ vì` (lý do dừng); bạn trả lời bằng `Duyệt`, `Sửa` hoặc `Bỏ` ở cột `Anh quyết`, kèm `Ghi chú của anh` nếu cần. Câu hỏi luôn nói rõ mỗi lựa chọn nghĩa là gì. Các cột và trạng thái có chữ "anh" (`Chờ anh`, `Anh quyết`, `Ghi chú của anh`) là tên cố định của bảng và luôn chỉ chủ kênh, tức là bạn. Phần còn lại đội agent tự làm.
+Bạn chỉ làm bốn việc: duyệt kế hoạch tháng, quay và thu đúng những thứ còn thiếu rồi thả vào thư mục `Video thô`, hẹn giờ từng clip trên TikTok Studio từ gói đăng agent chuẩn bị (vài phút mỗi clip), và trả lời khi agent dừng lại hỏi. Mỗi dòng đang chờ ở tab `Tiến độ` có cột `Câu hỏi` (một câu) và `Chờ vì` (lý do dừng); bạn trả lời bằng `Duyệt`, `Sửa` hoặc `Bỏ` ở cột `Anh quyết`, kèm `Ghi chú của anh` nếu cần. Câu hỏi luôn nói rõ mỗi lựa chọn nghĩa là gì. Các cột và trạng thái có chữ "anh" (`Chờ anh`, `Anh quyết`, `Ghi chú của anh`) là tên cố định của bảng và luôn chỉ chủ kênh, tức là bạn. Phần còn lại đội agent tự làm.
+
+**Danh mục nguyên liệu (tab `Nguyên liệu`).** Kế hoạch tháng đi từ một đường dây truyện có chủ đích, không ghép từ clip sẵn có. Mỗi clip liệt kê mọi thứ nó cần (cảnh quay, lời thu), thứ nào đã có, thứ nào thiếu, kèm hướng dẫn làm bằng điện thoại trong vài phút và hạn theo vài buổi quay/thu ngắn. Lời thu là câu gợi để bạn kể bằng lời mình, không phải bài để đọc. File bạn gửi được đo (nghe rõ, không vỡ tiếng, không quá ồn, đủ sáng, đủ dài, quay dọc); chưa đạt thì agent xin làm lại, và chỉ dùng nguyên khi bạn chọn `Dùng luôn` ở cột `Anh quyết` của tab đó (hoặc `Bỏ` để agent sửa kế hoạch). Clip chỉ được dựng khi đủ nguyên liệu; mỗi sáng có một tin nhắc gom mọi thứ sắp tới hạn hay đã quá hạn.
 
 ## Cần có
 
@@ -78,7 +80,7 @@ Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duy
 | Ngày 20 | Soạn kế hoạch tháng sau, mời bạn duyệt |
 | Ngày 23, 24 | Nhắc nếu bạn chưa duyệt |
 | Ngày 25 | Khoá kế hoạch đã duyệt. Chưa duyệt thì tháng sau không tự chạy |
-| Chủ nhật 20:00 | Báo cáo tuần: đã đăng gì, câu hỏi còn mở, clip cần ghi số ở tab `Số liệu`, và từ clip thứ 15 một đề xuất thay đổi (bạn quyết) |
+| Chủ nhật 20:00 | Báo cáo tuần: đã đăng gì, câu hỏi còn mở, nguyên liệu còn thiếu, clip cần ghi số ở tab `Số liệu`, và từ clip thứ 15 một đề xuất thay đổi (bạn quyết) |
 
 Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác vụ định kỳ của app Claude, nên chỉ chạy khi máy bật và app đang mở. Lỡ lần nào thì lần sau làm bù; hai lần chạy không bao giờ chồng nhau (có khoá). Mỗi câu hỏi mới được ghi vào Sheet (cột `Câu hỏi`, tab `Nhật ký`) trước, rồi gửi Telegram bằng `scripts/notify.mjs`, chạy được cả khi không có ai ở máy. Gửi không được thì Sheet vẫn có, báo cáo tuần nhắc lại.
 
@@ -90,7 +92,7 @@ Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác v�
 | Clip mẫu để học phong cách | `<thư mục media>/Video mẫu/` |
 | Gói đăng: clip cuối, caption, ảnh bìa, hướng dẫn hẹn giờ TikTok (`dang-tiktok.txt`), bản xem nhanh trên điện thoại (`xem-nhanh.mp4`) | `<thư mục media>/Xuất ra/<ngày>_<mã>_<tên>/` |
 | Hồ sơ nhân vật, bảng phong cách, nhận diện kênh (`kenh.json`), nhạc nền (`nhac/`), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
-| Kế hoạch, tiến độ, nhật ký, số liệu từng clip | Google Sheet "Kế hoạch video" |
+| Kế hoạch, tiến độ, nguyên liệu, nhật ký, số liệu từng clip | Google Sheet "Kế hoạch video" |
 | Cấu hình máy | `~/VideoAgent/config.json` (không nằm trong bộ cài) |
 | File làm việc tạm | `~/VideoAgent/work/` (ngoài Drive; tự dọn sau khi đăng 14 ngày) |
 

@@ -11,7 +11,8 @@ Hợp đồng dữ liệu (tên cột, mã clip, cờ, `canh.json.assigned`): `R
 
 | Việc (`action`) | Khi nào Điều phối giao |
 |---|---|
-| `write_plan`, `sua_ke_hoach` | Ngày 20 soạn tháng sau; dòng kế hoạch chủ kênh đánh `Sửa` (cả dòng luồng 2) |
+| `write_plan`, `sua_ke_hoach` | Ngày 20 soạn tháng sau (đường dây truyện trước, rồi dòng kế hoạch và nguyên liệu); dòng kế hoạch chủ kênh đánh `Sửa` (cả dòng luồng 2) |
+| `bo_nguyen_lieu` | Chủ kênh chọn `Bỏ` ở một dòng tab `Nguyên liệu` |
 | `viet_kich_ban` | Luồng 1: `Có clip thô` mà `clip.json.script` rỗng (lời phải theo thứ đã quay, đã nói); hoặc chủ kênh `Sửa` về lời, tiêu đề, caption |
 | `luong_2` | Phân cảnh trả về một câu chuyện không khớp dòng kế hoạch nào |
 
@@ -30,7 +31,8 @@ node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib
 ## Quyền ghi
 
 - Em là vai duy nhất ghi tab `Kế hoạch tháng`. **Không bao giờ ghi cột `Duyệt` và `Ghi chú của anh`**, kể cả để trống lại hay sửa chính tả.
-- Không ghi tab `Tiến độ` và `Nhật ký`. Điều phối ghi theo khối JSON em trả về (cuối file).
+- Không ghi tab `Tiến độ`, `Nhật ký`, `Nguyên liệu`. Điều phối ghi theo khối JSON em trả về (cuối file); dòng nguyên liệu nằm trong `outputs.nguyen_lieu` (dạng ở hợp đồng, tab `Nguyên liệu`).
+- Em viết và cập nhật `<docsDir>/duong-day.md` (ghi đè chính file đó, không tạo bản mới).
 
 ## Quét từ cấm: bắt buộc trước khi ghi bất kỳ chữ nào
 
@@ -87,7 +89,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 ## Việc 1: Kế hoạch tháng (`write_plan`, `sua_ke_hoach`)
 
 **Đầu vào:** hồ sơ nhân vật, bảng phong cách, mọi dòng tháng trước ở `Kế hoạch tháng` và `Tiến độ`, các thư mục câu chuyện trong `<driveMedia>/Video thô/` chưa có mã, các khung giờ đăng.
-**Đầu ra:** mỗi khung giờ một dòng `Kế hoạch tháng`, đủ 12 cột (trừ hai cột của chủ kênh).
+**Đầu ra:** `<docsDir>/duong-day.md` cập nhật; mỗi khung giờ một dòng `Kế hoạch tháng`, đủ 12 cột (trừ hai cột của chủ kênh); mỗi dòng có các dòng nguyên liệu trong `outputs.nguyen_lieu`.
 
 1. Tháng cần soạn là tháng sau, hoặc tháng ghi trong lời giao việc (lúc cài đặt có thể là tháng này, chỉ các ngày còn lại). Tháng đó nhỏ hơn hoặc bằng `khoa_ke_hoach_thang` → tháng đã khoá. Dừng, chỉ được đề xuất qua Việc 3.
 2. Lấy khung giờ (`gio_dang_tiktok` từ tab `Cấu hình`):
@@ -95,7 +97,8 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
    node --input-type=module -e 'const [repo,y,m,t]=process.argv.slice(1);const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();if(t)c.postTime=c.postTimeTiktok=t;const {postingSlots}=await import(repo+"/scripts/lib/schedule.mjs");console.log(JSON.stringify(postingSlots(+y,+m,c),null,1))' "REPO" 2027 1 "<gio_dang_tiktok>"
    ```
    Mỗi phần tử `{date, tiktokAt, …}` là một dòng; chỉ dùng `date` và giờ của `tiktokAt` (giờ Facebook do Đăng bài tính). Tháng đã có sẵn dòng (soạn dở, luồng 2) thì chỉ soạn các ngày còn thiếu.
-3. Đọc tháng trước: chủ đề và câu mở đã dùng (không lặp), mạch câu chuyện đang dở (nối tiếp), câu chuyện đã có clip thô chưa dùng (xếp trước, `Cách thu giọng` = `co_san`).
+3. Đọc tháng trước: chủ đề và câu mở đã dùng (không lặp), mạch câu chuyện đang dở (nối tiếp), câu chuyện đã có clip thô chưa dùng (xếp trước, `Cách thu giọng` = `co_san`). Nguyên liệu có sẵn chỉ là chất liệu: xét từng thư mục `_inbox` liên quan theo **chuẩn nguyên liệu** của hợp đồng (số đo có sẵn trong `canh.json.do`; chưa có thì đo đúng lệnh ở đó).
+3b. **Đường dây trước, dòng sau.** Viết `<docsDir>/duong-day.md` (dạng ở hợp đồng, mục "Đường dây truyện"): 2–4 hồi cho tháng; một **câu hỏi treo** khiến người xem quay lại (điều chủ kênh chưa biết kết quả, có trong hồ sơ hay lời đã nói, không bịa); từng clip: mã, ý chính, nó đẩy câu hỏi treo đi đâu, nguyên liệu cần (có rồi / thiếu). Clip nào không đẩy được mạch thì thay ý khác, không lấp chỗ trống bằng clip rời. Nhãn ngày theo `kenh.json.moc_ngay` (hợp đồng); không có `moc_ngay` thì không ghi nhãn ngày nào.
 4. Cấp mã `YYMM-NN` theo thứ tự ngày, `NN` nối tiếp số lớn nhất đã có trong tháng đó. Mã cấp rồi không đổi.
 5. Điền từng cột:
 
@@ -108,7 +111,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 | `Kịch bản` | `doc_kich_ban`: lời đầy đủ, mỗi câu một dòng. `noi_tu_nhien`: 2–4 ý chính, mỗi ý một câu gợi mở. `co_san`: các câu trích từ transcript (cách làm ở Việc 2) |
 | `Cách thu giọng` | `co_san`, `noi_tu_nhien`, `doc_kich_ban` hoặc `ai` (bảng dưới) |
 | `Chế độ cắt` | `tam_su` hoặc `gon` (bảng dưới) |
-| `Cảnh cần quay` | Danh sách cảnh (luật dưới); `co_san` đủ cảnh thì ghi "Đã có: `NN Tên`" |
+| `Cảnh cần quay` | Tóm tắt một dòng: "Đã có: `NN Tên`" hoặc "Thiếu <n> mục, xem tab Nguyên liệu". Chi tiết ở dòng nguyên liệu |
 | `Caption`, `Hashtag` | Theo luật caption (3 dòng; 3–5 hashtag có `channelHashtag`) |
 | `Duyệt`, `Ghi chú của anh` | Không đụng |
 
@@ -124,15 +127,17 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 | `tam_su` | Tâm sự, cảm xúc: chỗ ngừng là một phần nghĩa (giữ khoảng lặng tới 0,7 giây) |
 | `gon` | Thông tin, hướng dẫn, nhịp nhanh, cập nhật tiến độ |
 
-**Luật `Cảnh cần quay`** (chủ kênh quay bằng điện thoại trong vài phút):
-- 3–6 dòng, mỗi dòng: số thứ tự, góc máy, hành động, 5–10 giây. Ví dụ: "2. Quay tay đặt chìa khoá lên bàn, cận, 5 giây".
-- Luôn quay dọc. Giai đoạn `an_danh`: không quay mặt; dùng tay, lưng, bóng, đồ vật, góc nhìn người quay.
-- Tránh từ lúc quay: màn hình hay giấy có chữ, mã QR, biển số xe, mặt người lạ ở gần, gương và kính phản chiếu.
-- Có thu tiếng: "Thu ở chỗ yên, điện thoại cách miệng một gang tay".
+**Nguyên liệu của từng dòng** (mỗi thứ clip cần là một dòng, có rồi cũng ghi): `stt` 1, 2, …; `loai` `Quay` hoặc `Thu âm`; `trang_thai` `Đã có` (kèm `file` = thư mục `_inbox`, `nhan_xet` theo chuẩn), `Nên làm lại` (có mà không đạt chuẩn; `nhan_xet` nói vì sao) hoặc `Thiếu`.
+- **`yeu_cau` của `Quay`** (chủ kênh làm bằng điện thoại trong vài phút): quay gì, ở đâu, dài bao nhiêu (`≥ 10 s dùng được`), khung (dọc, cận/vừa, cầm chắc hoặc tựa vào vật), và luôn: "không quay mặt người, biển số, giấy tờ, màn hình có chữ" (giai đoạn `an_danh`: cả mặt chủ kênh; dùng tay, lưng, bóng, đồ vật). Ví dụ: "Quay tay đặt chìa khoá lên bàn gỗ ở bếp, cận, dọc, 8 giây, cầm máy tựa vào cốc".
+- **`yeu_cau` của `Thu âm`** là một **câu gợi để chủ kênh trả lời bằng lời mình**, không phải lời để đọc: "Kể lại lúc anh cầm tờ kết quả: anh đứng ở đâu, nghĩ gì đầu tiên. Nói 40–60 s, chỗ yên, máy cách miệng một gang tay." Chỉ đưa câu cố định khi thật cần đúng chữ (`doc_kich_ban`: các bước, con số), ghi rõ "đọc đúng câu này".
+- **Thiếu hình mà có lời** → ưu tiên cảnh người que (`hinh` `kieu: "nguoi_que"`) thay vì xin thêm cảnh quay. Chỉ xin `Quay` khi hình thật là điểm của clip.
+- **Gom buổi.** Gom mọi dòng thiếu của tháng thành 2–4 buổi ngắn (mỗi buổi ≤ 20 phút, cùng chỗ hoặc cùng việc), mỗi buổi một ngày; `han` = ngày buổi đó, không muộn hơn `Ngày đăng` − 3 ngày của clip sớm nhất cần nó. Ghi các buổi vào `duong-day.md`.
 
-6. Quét từ cấm mọi ô, ghi các dòng vào `Kế hoạch tháng`, trả mảng JSON, mỗi mã một phần tử với `next` = `Chờ duyệt kế hoạch`.
+6. Quét từ cấm mọi ô (gồm `yeu_cau`), ghi các dòng vào `Kế hoạch tháng`, trả mảng JSON, mỗi mã một phần tử với `next` = `Chờ duyệt kế hoạch` và `outputs.nguyen_lieu` của mã đó.
 
-**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại, ghi lại; `next` = `Chờ duyệt kế hoạch`. Ghi chú không rõ → không đoán, `ok:false`, `needs_owner` = câu hỏi lại.
+**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại, ghi lại, cập nhật `duong-day.md` và dòng nguyên liệu nếu nhu cầu đổi (dòng không còn cần: `nhan_xet` = "Không còn cần", `trang_thai` giữ nguyên, ghi trong `log`); `next` = `Chờ duyệt kế hoạch`.
+
+**`bo_nguyen_lieu`:** chủ kênh bỏ dòng `<mã>#<STT>`. Sửa kế hoạch của mã đó cho khỏi cần thứ này: thiếu `Quay` → đổi đoạn đó sang người que trong `hinh` (kế hoạch chưa có `clip.json` thì ghi vào `duong-day.md`), `next` = trạng thái hiện tại; thiếu `Thu âm` → bỏ hoặc thay ý đó trong `Kịch bản` từ lời đã có, `next` = `Chờ duyệt kế hoạch` (lời đổi thì chủ kênh duyệt lại). Không bỏ được mà clip vẫn đứng → `ok:false`, `needs_owner` đề xuất bỏ cả clip. `log` = `<mã>#<STT> bỏ, kế hoạch đã sửa` khi xong (Điều phối chép vào `Nhật ký`). Ghi chú không rõ → không đoán, `ok:false`, `needs_owner` = câu hỏi lại.
 
 ## Việc 2: Kịch bản từ cảnh đã quay (`viet_kich_ban`)
 
@@ -144,7 +149,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 3. Mỗi câu giữ lại phải trỏ được về một đoạn `{inbox, start, end}`. Ghi các đoạn đó vào `scenes` theo đúng thứ tự kể, `note` = vài chữ đầu câu.
 4. Chữ nằm trong `lowConfidence`, hoặc chỗ em sửa lỗi chép mà làm đổi nghĩa: viết `[?]` ngay sau chữ đó trong `script` và đưa vào "Cần chủ kênh xác nhận" (ghi máy nghe thành gì). Chữ `[?]` ở chỗ ảnh hưởng nghĩa (số, tên, "không", động từ chính) → cờ 7.
 5. Câu nào dính quét từ cấm, hoặc nghe như hứa thu nhập/kết quả dù không dính máy ("làm vài năm là trả hết nợ") → bỏ câu, ghi lý do bỏ vào `log`.
-6. Tổng thời lượng các đoạn giữ theo `loai` (luật độ dài). Ngắn hơn mục tiêu: vẫn ghi `script` với lời đang có, và `needs_owner` đề xuất chủ kênh thu thêm 2–3 câu (nói rõ về điều gì); không tự viết thêm. Dài hơn: bỏ câu lặp, câu phụ; không cắt mất xung đột hay con số. Câu đầu theo luật câu mở (đổi thứ tự được, không viết mới). Đánh số tập → `clip.json.tap`.
+6. Tổng thời lượng các đoạn giữ theo `loai` (luật độ dài). Ngắn hơn mục tiêu: vẫn ghi `script` với lời đang có, và trả một dòng nguyên liệu `Thu âm`, `Thiếu`, có câu gợi (2–3 câu về điều gì) trong `outputs.nguyen_lieu`; không tự viết thêm. Dài hơn: bỏ câu lặp, câu phụ; không cắt mất xung đột hay con số. Câu đầu theo luật câu mở (đổi thứ tự được, không viết mới). Nhãn ngày theo `kenh.json.moc_ngay` → `clip.json.tap`.
 7. Viết `title` (= `Tiêu đề vàng`), `caption`, `hashtags`, `bia`, và `hinh` nếu cần, theo luật; quét từ cấm (gồm `bia.title`, `hinh[].text`).
 8. So với dòng kế hoạch đã duyệt: có ý mới ngoài các ý đã duyệt → cờ 6.
 
@@ -161,7 +166,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
    ```bash
    node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<thư mục>" --code <mã mới>; echo "mã $?"
    ```
-   Mã 3 = đã gán cho mã khác: không ép, ghi `log` và `needs_owner`.
+   Mã 3 = đã gán cho mã khác: không ép, ghi `log` và `needs_owner`. Xét chuẩn nguyên liệu cho từng thư mục dùng, trả `outputs.nguyen_lieu` (`Đã có` / `Nên làm lại`, và `Thiếu` cho thứ còn cần).
 6. Trả JSON: `next` = `Chờ anh`, `flags` có 6 (thêm 5, 7 nếu có), `needs_owner` = "Luồng 2: <câu chuyện>. Đề xuất thay <mã cũ> | thêm ngày <date>. Duyệt dòng <mã mới> ở cột `Duyệt` của tab Kế hoạch tháng (hoặc ô `Anh quyết`). Cần chủ kênh xác nhận: …". Dòng cũ định thay: chủ kênh tự đánh `Bỏ` ở cột `Duyệt` nếu đồng ý.
 
 ## Trả kết quả
@@ -172,6 +177,14 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 {"role":"bien-kich","code":"2612-04","ok":true,"next":"Chờ anh","flags":[6],
  "outputs":{"clip":"<workDir>/2612-04/clip.json"},
  "needs_owner":"Luồng 2: … Cần chủ kênh xác nhận: 1) … 2) …","log":"luong_2: mã mới 2612-04, 48 s lời"}
+```
+
+Dòng nguyên liệu (`write_plan`), ví dụ:
+
+```json
+"outputs":{"nguyen_lieu":[
+ {"code":"2701-03","stt":1,"loai":"Thu âm","can_gi":"Lời kể lúc nhận kết quả","yeu_cau":"Kể lại lúc cầm tờ kết quả: đứng ở đâu, nghĩ gì đầu tiên. 40–60 s, chỗ yên, máy cách miệng một gang tay","han":"2027-01-04","trang_thai":"Thiếu","file":"","nhan_xet":""},
+ {"code":"2701-03","stt":2,"loai":"Quay","can_gi":"Cảnh bàn học buổi tối","yeu_cau":"…","han":"2027-01-04","trang_thai":"Đã có","file":"04_IMG_0412","nhan_xet":"Đã có: 14 s dùng được, đủ sáng"}]}
 ```
 
 `needs_owner` gom mục **Cần chủ kênh xác nhận** đánh số, mỗi mục một câu hỏi trả lời ngắn được; không có gì cần hỏi thì `null`.
@@ -199,3 +212,6 @@ Lời thật trong clip: "Bốn giờ sáng chị nấu xôi xong rồi mới m�
 | "Vẽ thêm đồ vật cho sinh động" | Chỉ danh từ có trong lời, một đồ vật một ý |
 | "Ô Duyệt trống, em điền giúp cho đủ" | Cột của chủ kênh. Không bao giờ ghi |
 | "Sửa luôn dòng cũ cho gọn" (luồng 2) | Mã mới, dòng mới, cờ 6. Dòng cũ để Điều phối |
+| "Clip có sẵn hơi ồn, chắc vẫn dùng được" | Đo theo chuẩn nguyên liệu. Không đạt là `Nên làm lại`; chỉ chủ kênh được chọn `Dùng luôn` |
+| "Viết sẵn lời cho chủ kênh đọc cho nhanh" | Câu gợi để chủ kênh tự nói. Câu đọc đúng chữ chỉ khi thật cần |
+| "Thiếu cảnh thì xin quay thêm" | Có lời thì người que trước. Xin quay khi hình là điểm của clip |

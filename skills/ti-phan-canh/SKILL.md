@@ -89,6 +89,24 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
   Mỗi dòng in ra → một rủi ro cờ 1 với `start`/`end` của câu đó, `box: null`, `note` "lời nói: <chữ dính>". Biên kịch hoặc Dựng sẽ cắt câu đó (không che hình).
 - Đã có `canh.json` có `assigned` → không ghi lại thư mục đó (không phải clip thô mới). Kiểm bằng `node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --status` (`isNew: false`).
 
+## Bước 3b: Đo theo chuẩn nguyên liệu
+
+Mọi thư mục vừa ghi `canh.json` đều được đo theo **chuẩn nguyên liệu** của hợp đồng (ngưỡng chỉ ở đó; không tự đặt ngưỡng khác). Có tiếng (`meta.hasAudio`):
+
+```bash
+I="<workDir>/_inbox/<tên>"
+ffmpeg -hide_banner -nostats -i "$I/audio.wav" -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume|histogram_0db"
+ffmpeg -hide_banner -nostats -i "$I/audio.wav" -af astats -f null - 2>&1 | grep "Noise floor dB" | tail -1
+```
+
+Có hình (`proxy.mp4`):
+
+```bash
+ffmpeg -hide_banner -nostats -i "$I/proxy.mp4" -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - 2>/dev/null | awk -F= '/YAVG/{s+=$2;n++}END{if(n)printf "yavg %.1f\n",s/n}'
+```
+
+Tỉ lệ chữ tin cậy thấp = số mục `lowConfidence` ÷ số chữ của `text`; độ dài lời = tổng `end − start` các `segments` có chữ; độ dài dùng được = tổng `usable`; rung, nhoè, dọc xem ở Bước 2 và `meta.json`. Ghi số đo vào `canh.json.do` (cùng lần ghi Bước 3, hoặc ghi lại cả file). Kết luận theo từng dòng nguyên liệu ở Bước 6, vì độ dài cần và "đúng thứ được xin" tuỳ dòng.
+
 ## Bước 4: Gom thành câu chuyện
 
 - Cùng câu chuyện khi: `meta.createdAt` gần nhau (cùng buổi, cùng ngày) **và** hình hoặc lời nối nhau. Khác ngày vẫn gom được nếu lời kể rõ ràng nối tiếp.
@@ -122,20 +140,27 @@ Lệnh này đổi tên thư mục inbox thành `NN_<tên gốc>`, ghi `meta.jso
 
 ## Bước 6: Gắn vào kế hoạch
 
-Xét các dòng `Đã duyệt` và `Chờ duyệt kế hoạch` có trong lời giao việc (mọi tháng: clip quay sớm vẫn được gán đúng dòng).
+Xét các dòng `Đã duyệt`, `Có clip thô` và `Chờ duyệt kế hoạch` có trong lời giao việc (mọi tháng: clip quay sớm vẫn được gán đúng dòng), cùng các dòng tab `Nguyên liệu` đang mở của chúng.
 
-**Khớp một dòng (luồng 1)** khi `Câu chuyện`, `Chủ đề`, `Cảnh cần quay` đúng với thứ đã quay. Ghi `<workDir>/<mã>/clip.json` (tạo thư mục nếu chưa có; không chép template, đó là việc của Dựng):
+**Ghép với dòng nguyên liệu mở** (`Thiếu`, `Nên làm lại`) đúng luật ghép của hợp đồng (cùng câu chuyện/chủ đề, đúng `Loại`, ngày `meta.createdAt` ≥ ngày `Cập nhật lúc` của dòng). Đúng một dòng → xét chuẩn với `Yêu cầu` của dòng đó, trả trong `outputs.nguyen_lieu`: `{code, stt, trang_thai: "Đã có" | "Nên làm lại", file: "<thư mục>", nhan_xet: "<kết luận>: <một câu lý do>"}`. Hai dòng trở lên, hoặc file cũ hơn dòng → phần tử `code: null`, `needs_owner` hỏi file này cho dòng nào; không gán. Dòng `Nên làm lại` thì `needs_owner` nhắc lại nguyên `Yêu cầu` của dòng và nói lần này hụt ở đâu.
+
+**File làm lại.** Dòng đã có `File` cũ nhận file mới: gán thư mục mới bằng `assign-footage.mjs --code` như dưới, thay thư mục cũ bằng thư mục mới trong `clip.json.scenes`, rồi ghi `superseded_by` vào `canh.json` của thư mục cũ (không xoá gì, giữ `assigned` cũ):
+```bash
+node --input-type=module -e 'const fs=await import("node:fs");const [f,inbox,code,stt]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(f,"utf8"));if(j.superseded_by)throw new Error("đã có superseded_by");j.superseded_by={inbox,code,stt:+stt,at:new Date().toISOString()};fs.writeFileSync(f+".tmp",JSON.stringify(j,null,2)+"\n");fs.renameSync(f+".tmp",f)' "<workDir>/_inbox/<thư mục cũ>/canh.json" "<thư mục mới>" <mã> <STT>
+```
+
+**Khớp một dòng (luồng 1)** khi `Câu chuyện`, `Chủ đề` và các dòng nguyên liệu của mã (`Cần gì`, `Yêu cầu`) đúng với thứ đã quay. Ghi `<workDir>/<mã>/clip.json` (tạo thư mục nếu chưa có; không chép template, đó là việc của Dựng):
 
 - `code`, `story`, `flow: 1`, `cutMode` ← `Chế độ cắt`, `voice` ← `Cách thu giọng`, `title` ← `Tiêu đề vàng`, `caption` ← `Caption`, `hashtags` ← `Hashtag` tách theo dấu cách. Không ghi `loai`, `thuong_mai`, `bia`, `hinh`: Biên kịch điền ở `viet_kich_ban`.
 - `script`: `doc_kich_ban` và lời đã thu khớp `Kịch bản` → các dòng của `Kịch bản`. Mọi trường hợp khác (`co_san`, `noi_tu_nhien`, hay lời thu lệch kịch bản) → `[]`; Điều phối sẽ giao Biên kịch `viet_kich_ban`.
 - `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó.
-- Đã có `clip.json` → không ghi đè; chỉ thêm cảnh mới vào `scenes`, nói rõ trong `log`.
+- Đã có `clip.json` → không ghi đè; chỉ thêm cảnh mới vào `scenes` (hoặc thay cảnh của file làm lại, trên), nói rõ trong `log`.
 - Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (ghi `canh.json.assigned` = `{code, at}` nguyên tử, giữ các trường khác):
   ```bash
   node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --code <mã>; echo "mã $?"
   ```
   Mã 3 = thư mục đã gán cho mã khác: không ép (`--reassign` chỉ khi chủ kênh bảo), bỏ thư mục đó khỏi `scenes`, ghi `log` và `needs_owner`. Không bao giờ xoá hay đổi `assigned` đã có.
-- Dòng ở `Đã duyệt`, đủ cảnh → `next` = `Có clip thô`. Thiếu cảnh quan trọng của `Cảnh cần quay` → `next` = `Đã duyệt`, `needs_owner` liệt kê cảnh thiếu. Dòng ở `Chờ duyệt kế hoạch` → `next` = trạng thái hiện tại, `log` "đã gán sẵn clip thô" (Điều phối chuyển sau khi dòng được duyệt).
+- Dòng ở `Đã duyệt` có ít nhất một file đã gán → `next` = `Có clip thô`, kể cả khi còn dòng nguyên liệu mở (Điều phối không cho dựng tới khi đủ; tab `Nguyên liệu` là chỗ ghi thiếu gì, không cần `needs_owner` cho việc đó). Thứ đã quay mà dòng kế hoạch cần nhưng chưa có dòng nguyên liệu → thêm dòng `Đã có`/`Nên làm lại` với `stt` mới, `loai`, `can_gi`, `yeu_cau` ngắn. Dòng ở `Chờ duyệt kế hoạch` → `next` = trạng thái hiện tại, `log` "đã gán sẵn clip thô" (Điều phối chuyển sau khi dòng được duyệt).
 
 **Không khớp dòng nào (luồng 2):** không ghi `clip.json`, không ghi `assigned` (Biên kịch ghi khi cấp mã). Trả một phần tử `code: null`, `next: null`, `outputs.luong_2` = `{"story": "<tên thư mục câu chuyện>", "inbox": ["<thư mục>", …]}` để Điều phối giao Biên kịch.
 
@@ -147,7 +172,7 @@ Một mảng JSON, mỗi mã (hoặc câu chuyện luồng 2, câu hỏi, thư m
 
 ```json
 [{"role":"phan-canh","code":"2612-01","ok":true,"next":"Có clip thô","flags":[4,7],
-  "outputs":{"clip":"<workDir>/2612-01/clip.json"},"needs_owner":null,
+  "outputs":{"clip":"<workDir>/2612-01/clip.json","nguyen_lieu":[{"code":"2612-01","stt":2,"trang_thai":"Nên làm lại","file":"02_IMG_0002","nhan_xet":"Nên làm lại: tiếng xe gần bằng giọng (chênh 9 dB)"}]},"needs_owner":"2612-01#2 cần thu lại: <Yêu cầu>. Lần này tiếng xe gần bằng giọng",
   "log":"3 file vào 01 Ngày đầu đi học (20-11); biển số 11,5–18,7 s"}]
 ```
 
@@ -167,3 +192,5 @@ Một mảng JSON, mỗi mã (hoặc câu chuyện luồng 2, câu hỏi, thư m
 | "File này chắc thuộc câu chuyện kia" | Chắc mới chuyển. Không chắc thì để ngoài cùng và hỏi |
 | "`mv` tay cho nhanh" | `mv` không cập nhật inbox; `ingest` sẽ nhập lại. Chỉ dùng lệnh Bước 5 |
 | "Xoá file trùng cho gọn" | Không bao giờ xoá file gốc. Báo trong `log` |
+| "Hơi ồn nhưng nghe được, cho `Đã có`" | Đo đúng lệnh, so đúng ngưỡng của hợp đồng. Chỉ chủ kênh được `Dùng luôn` |
+| "File mới này chắc là bản làm lại của dòng kia" | Đúng luật ghép mới gán. Hai dòng có thể, hay file cũ hơn dòng → hỏi |
