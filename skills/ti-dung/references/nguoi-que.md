@@ -5,7 +5,7 @@ Khuôn vẽ cảnh người que từ `cat.json.scenes` (mục "Clip chỉ có gi
 ## 1. Ra giây cho từng đoạn
 
 1. Mỗi phần tử `hinh[i].tu` là vài chữ đầu đoạn, nguyên văn lời. Tìm cụm đó trong `data/phu-de.may.json` (so chữ thường, bỏ dấu câu, theo thứ tự, đoạn sau tìm sau đoạn trước). Giây bắt đầu đoạn = `start` của chữ đầu cụm; đoạn `0` luôn bắt đầu từ 0. Đoạn kết thúc ở giây bắt đầu của đoạn sau; đoạn cuối kết thúc ở `endcard.start`.
-2. Mỗi đồ vật `props[j].tu`: tìm chữ đó trong đoạn; `at` = giây của chữ đó − `start` của cảnh. Chữ đã căn theo `timing: dtw` dùng được thẳng; `timing: token` thì sửa phụ đề xong (mục 8 của SKILL.md) rồi mới lấy giây.
+2. Mỗi đồ vật `props[j].tu`: tìm chữ đó trong đoạn; `at` = giây của chữ đó − `start` của cảnh. Giây lấy sau mục 3c của SKILL.md (giờ phụ đề đã đặt theo DTW trên `media/loi.wav`); `data/loi-chep.json` có `timing: token` thì sửa phụ đề xong (mục 8) rồi mới lấy giây.
 3. Không tìm thấy cụm (lời đã bị cắt, chép khác chữ): không đoán. Ghép đoạn đó vào đoạn trước và ghi `log`; mất quá nửa số đoạn → `ok:false`, `outputs.can_bien_kich` = `"hinh"`.
 
 ## 2. Từ `hinh` sang `cat.json`

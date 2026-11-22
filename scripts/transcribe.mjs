@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, renameSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
-import { run, parseArgs, isMain } from "./lib/media.mjs";
+import { run, parseArgs, isMain, probe } from "./lib/media.mjs";
+import { isDrivePath } from "./lib/risk-frames.mjs";
 import { detectSpeech, alignWordsToSpeechDetailed } from "./lib/silence.mjs";
 
 /** Câu whisper hay "nghe thấy" khi không có lời (đã bỏ dấu, chữ thường). */
@@ -277,10 +278,58 @@ export async function transcribe(dir, { config, whisper, detect } = {}) {
   return save({ ...alignTranscript(chosen, speech, { duration: meta.duration }), onsetError });
 }
 
+/**
+ * E2: chép lời một file đã cắt (ví dụ `media/loi.wav` của dự án) và lấy mốc từng chữ theo DTW, đường chuẩn để Dựng đặt giờ phụ đề.
+ * Chuyển file sang 16 kHz mono trong thư mục tạm của máy (không bao giờ trong Drive), chạy whisper bản thường và bản DTW (không gợi ý
+ * từ vựng, tránh chữ ảo theo gợi ý). Luôn chọn DTW (lead 0,2 s) trừ khi DTW lỗi hay làm sụp lời (< 90 % số từ bản thường): khi đó giữ
+ * bản thường, `timing: "token"`, `dtw_loi` nói lý do. Mốc từ được chỉnh theo đoạn có tiếng đo trên chính file đó (alignTranscript).
+ * `out`: ghi kết quả nguyên tử (từ chối đường dẫn trong Drive/CloudStorage). Trả {segments, lowConfidence, text, timing, lead, alignment,
+ * onsetError, nguon, dtw_loi?}.
+ */
+export async function timeWav(wav, { config = {}, whisper, detect, out, forbid = [] } = {}) {
+  if (!wav || !existsSync(wav)) throw new Error(`Không thấy file lời: ${wav}`);
+  if (out && isDrivePath(out, forbid)) throw new Error(`Từ chối --out nằm trong Drive/CloudStorage: ${out}. Ghi vào thư mục dự án trong workDir.`);
+  const tmp = mkdtempSync(join(tmpdir(), "loi-chep-"));
+  try {
+    const a16 = join(tmp, "audio.wav");
+    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", wav, "-vn", "-ac", "1", "-ar", "16000", a16]);
+    const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt, { dtw: o.dtw }));
+    const plain = buildTranscript(await call(a16, { prompt: "", dtw: false }), { dtw: false });
+    let chosen = plain, dtw_loi = null;
+    try {
+      const d = buildTranscript(await call(a16, { prompt: "", dtw: true }), { lead: DTW_LEAD });
+      if (d.timing !== "dtw") dtw_loi = "bản DTW không có mốc t_dtw (model không có preset DTW?)";
+      else if (wordCount(d) < 0.9 * wordCount(plain)) dtw_loi = `bản DTW làm sụp lời: ${wordCount(d)}/${wordCount(plain)} từ (ít hơn 90 %)`;
+      else chosen = d;
+    } catch (e) { dtw_loi = `DTW lỗi: ${e.message}`; }
+    const speech = await (detect ?? (async () => { try { return await detectSpeech(wav); } catch { return []; } }))();
+    let duration;
+    try { duration = (await probe(wav)).duration; } catch { duration = undefined; }
+    const aligned = alignTranscript(chosen, speech, { duration });
+    const res = { ...aligned, onsetError: scoreOnsets(flatWords(aligned), speech.map((x) => x.start)), nguon: wav, ...(dtw_loi ? { dtw_loi } : {}) };
+    if (out) {
+      mkdirSync(dirname(resolve(out)), { recursive: true });
+      const part = `${out}.${process.pid}.part`;
+      writeFileSync(part, JSON.stringify(res, null, 1) + "\n");
+      renameSync(part, out);
+    }
+    return res;
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
 if (isMain(import.meta.url)) {
   const { flags, positional } = parseArgs(process.argv.slice(2));
-  if (!positional[0]) { console.error("Cách dùng: transcribe.mjs <thư mục inbox> [--config <path>]"); process.exit(2); }
   const config = loadConfig(typeof flags.config === "string" ? flags.config : undefined);
-  const t = await transcribe(positional[0], { config });
-  console.log(JSON.stringify({ segments: t.segments.length, text: t.text.slice(0, 80) }));
+  if (typeof flags.wav === "string") {
+    if (typeof flags.out !== "string") { console.error("Cách dùng: transcribe.mjs --wav <file lời đã cắt> --out <json> [--config <path>]"); process.exit(2); }
+    const forbid = [config.driveMedia, config.docsDir].filter((x) => typeof x === "string" && !x.includes("PLACEHOLDER"));
+    try {
+      const t = await timeWav(flags.wav, { config, out: flags.out, forbid });
+      console.log(JSON.stringify({ out: flags.out, timing: t.timing, tu: wordCount(t), onsetError: t.onsetError, alignment: t.alignment, ...(t.dtw_loi ? { dtw_loi: t.dtw_loi } : {}) }));
+    } catch (e) { console.error(`Lỗi: ${e.message}`); process.exit(1); }
+  } else {
+    if (!positional[0]) { console.error("Cách dùng: transcribe.mjs <thư mục inbox> [--config <path>]\n           transcribe.mjs --wav <file lời đã cắt> --out <json> [--config <path>]"); process.exit(2); }
+    const t = await transcribe(positional[0], { config });
+    console.log(JSON.stringify({ segments: t.segments.length, text: t.text.slice(0, 80) }));
+  }
 }

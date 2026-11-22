@@ -331,3 +331,46 @@ test("transcribe: ghi transcript.json nguyên tử (không để .part), lỗi w
   await assert.rejects(transcribe(dir, { config: cfg, detect: async () => [], whisper: async () => { throw new Error("hỏng"); } }));
   assert.equal(readFileSync(join(dir, "transcript.json"), "utf8"), before);
 });
+
+// ---- Task 21 (E2): mốc chữ DTW chạy trên media/loi.wav (đường chuẩn của Dựng) ----
+import { timeWav } from "../scripts/transcribe.mjs";
+import { mkdtempSync as mkd2, rmSync as rm2 } from "node:fs";
+import { tmpdir as tmpd2 } from "node:os";
+
+function loiWav() {
+  const d = mkd2(join(tmpd2(), "va-tw-"));
+  const f = join(d, "loi.wav");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-ar", "48000", "-ac", "1", f]);
+  return { d, f };
+}
+
+test("E2 timeWav: luôn chạy DTW trên file lời (16 kHz tạm ngoài Drive), timing dtw, không đụng thư mục inbox; ghi --out nguyên tử", async () => {
+  const { d, f } = loiWav();
+  const seen = [];
+  const dtwJson = { transcription: [seg(0, 1500, " Ti chọn nghề", [dtok(" Ti", 0, 300, 0.9, 95), dtok(" chọn", 300, 800, 0.9, 130), dtok(" nghề", 800, 1500, 0.9, 170)])] };
+  const plainJson = { transcription: [seg(0, 1500, " Ti chọn nghề", [tok(" Ti", 0, 300, 0.9), tok(" chọn", 300, 800, 0.9), tok(" nghề", 800, 1500, 0.9)])] };
+  const whisper = async (w, o) => { seen.push({ w, dtw: !!o.dtw, rate: execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", w], { encoding: "utf8" }).trim() }); return o.dtw ? dtwJson : plainJson; };
+  const out = join(d, "loi-chep.json");
+  const t = await timeWav(f, { config: { modelPath: "/x/ggml-large-v3-turbo.bin" }, whisper, detect: async () => [{ start: 0.75, end: 2.5 }], out });
+  assert.equal(t.timing, "dtw");
+  assert.ok(seen.some((x) => x.dtw), "có chạy DTW");
+  assert.ok(seen.every((x) => x.rate === "16000" && x.w !== f && !x.w.includes("CloudStorage")), JSON.stringify(seen));
+  assert.equal(t.segments[0].words[0].text, "Ti");
+  assert.ok(Math.abs(t.segments[0].words[0].start - 0.75) < 0.01, `từ đầu = lúc tiếng bắt đầu: ${t.segments[0].words[0].start}`);
+  assert.equal(t.nguon, f);
+  assert.deepEqual(JSON.parse(readFileSync(out, "utf8")), t);
+  rm2(d, { recursive: true, force: true });
+});
+
+test("E2 timeWav: DTW làm sụp lời hoặc lỗi → giữ bản thường, timing token, ghi dtw_loi; từ chối --out trong Drive", async () => {
+  const { d, f } = loiWav();
+  const many = (n, dtw) => ({ transcription: [seg(0, 2000, " " + "a ".repeat(n).trim(), Array.from({ length: n }, (_, i) => (dtw ? dtok : tok)(" a", i * 10, i * 10 + 9, 0.9, i)))] });
+  const a = await timeWav(f, { config: {}, detect: async () => [], whisper: async (_w, o) => (o.dtw ? many(3, true) : many(20, false)) });
+  assert.equal(a.timing, "token");
+  assert.match(a.dtw_loi, /sụp|ít/);
+  const b = await timeWav(f, { config: {}, detect: async () => [], whisper: async (_w, o) => { if (o.dtw) throw new Error("dtw hỏng"); return many(5, false); } });
+  assert.equal(b.timing, "token");
+  assert.match(b.dtw_loi, /dtw hỏng/);
+  await assert.rejects(timeWav(f, { config: {}, detect: async () => [], whisper: async () => many(2, false), out: join(d, "CloudStorage", "GoogleDrive-x", "a.json") }), /Drive|CloudStorage/);
+  rm2(d, { recursive: true, force: true });
+});

@@ -4,12 +4,12 @@ Chạy ở mục 8 của SKILL.md, sau khi đã nạp phụ đề.
 
 ## 1. Mức kiểm theo bản chép lời
 
-Đọc `transcript.json` của mọi thư mục inbox có lời trong clip (`timing`, `onsetError {median, p90, n}`, `alignment {moved, maxShift, unplaced}`):
+Giờ phụ đề lấy từ bản chép DTW của chính `media/loi.wav` (mục 3c của SKILL.md, `data/loi-chep.json`). Đọc `timing`, `dtw_loi`, `onsetError {median, p90, n}`, `alignment {moved, maxShift, unplaced}` của file đó (dự án cũ chưa có file này: chạy mục 3c trước):
 
 | Thấy | Mức |
 |---|---|
 | `timing` = `dtw`, `onsetError.n` ≥ 5, `alignment.unplaced` = 0 | Thường: chạy `caption-sync-check`, sửa theo `offset` nếu lệch |
-| `timing` = `token`, hoặc `onsetError.n` < 5, hoặc `alignment.unplaced` > 0 | **Kỹ**: bắt buộc `caption-sync-check` mã 0; điểm nào `khong_do_duoc`, hoặc `coverage` < 0,5, thì kiểm tay 5 điểm theo dạng sóng (mục 3) |
+| `timing` = `token` (có `dtw_loi`), hoặc `onsetError.n` < 5, hoặc `alignment.unplaced` > 0 | **Kỹ**: bắt buộc `caption-sync-check` mã 0; điểm nào `khong_do_duoc`, hoặc `coverage` < 0,5, thì kiểm tay 5 điểm theo dạng sóng (mục 3) |
 
 Ghi vào `log`: `timing`, `onsetError.p90`, `alignment.unplaced`, `coverage`, cách đã kiểm.
 
@@ -20,6 +20,8 @@ node "$REPO/scripts/caption-sync-check.mjs" "$P"; echo "mã $?"
 ```
 
 Chọn điểm đo ở **chỗ bắt đầu một đoạn tiếng** trên `media/loi.wav` (trước đó lặng ≥ 0,25 s), sau thẻ tiêu đề, rải đều tối đa 5 điểm; mỗi điểm so giờ bắt đầu nhóm phụ đề gần nhất với lúc tiếng thật sự bắt đầu (`onset`, bỏ qua hơi thở), ngưỡng 0,25 s. Lời nói liền một mạch không có chỗ bắt đầu nào để so: nhóm đó là `khong_do_duoc`, không bao giờ là `tre`. In `{ok, tolerance, titleEnd, coverage, measurable, maxAbsOffset, spots:[{index,start,onset,text,offset,state}]}`. `state`: `khop`, `som` (`offset` âm, phụ đề hiện sớm), `tre` (dương, trễ), `khong_do_duoc`, `khong_co_tieng`. `coverage` = số điểm đo được / min(5, số nhóm). `ok` chỉ khi không điểm đo được nào lệch quá ngưỡng **và** `coverage` ≥ 0,5. Mã 0 đạt, 3 không đạt (lệch, hoặc đo được quá ít điểm), 1 thiếu file.
+
+**Luôn đọc `bo_qua.n`** (in cùng kết quả: `bo_qua: {n, onsets}`). Đó là số đầu đoạn tiếng máy bỏ, không đo, vì nằm dưới đuôi nhóm phụ đề trước (nhóm trước còn hiện khi tiếng mới bắt đầu). `bo_qua.n` > 0: mở `onsets` đó, kiểm tay từng giây theo dạng sóng (mục 3) dù `ok` là `true`, vì chính chỗ đó là nơi phụ đề hay trễ hay chồng. Ghi `bo_qua.n` vào `log`.
 
 Mỗi điểm `som`/`tre`: dời mọi từ của câu chứa `text` đó trong `data/phu-de.json` thêm `−offset` giây, nạp lại phụ đề, đo lại tới khi không còn điểm lệch. Không bao giờ sửa `captions.html` bằng tay. `timing` là `dtw` mà vẫn lệch: vẫn sửa theo `offset`, ghi `log`.
 

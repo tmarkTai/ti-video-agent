@@ -94,3 +94,51 @@ test("I-2 cheStatus: thêm một hit che mới sau lần che trước (loi.wav k
   writeFileSync(join(P, "data", "loi-che.json"), JSON.stringify({ sha256: sha256File(join(P, "media", "loi.wav")), khoang: [] }));
   assert.equal(cheStatus(P).ly_do, "hit_doi");
 });
+
+// ---- Task 21 (E2): dời giờ phụ đề theo mốc DTW chép trên media/loi.wav ----
+import { retimeWords } from "../scripts/lib/loi.mjs";
+
+test("E2 retimeWords: giữ chữ của phụ đề, lấy giờ của chữ nghe được trên loi.wav (so không dấu, theo thứ tự); chữ không khớp nội suy giữa hai mốc", () => {
+  const cap = [{ start: 6.3, end: 8.0, text: "Chắc là nói ra, Ti", words: [W("Chắc", 6.3, 6.6), W("là", 6.6, 6.8), W("nói", 6.8, 7.2), W("ra,", 7.2, 7.5), W("Ti", 7.5, 8.0)] }];
+  const heard = { segments: [{ words: [W("chắc", 7.9, 8.1), W("là", 8.1, 8.3), W("NÓI", 8.3, 8.6), W("rõ", 8.6, 8.9), W("ti", 8.95, 9.3)] }] };
+  const r = retimeWords(cap, heard);
+  const ws = r.segments[0].words;
+  assert.deepEqual(ws.map((w) => w.text), ["Chắc", "là", "nói", "ra,", "Ti"], "chữ phụ đề giữ nguyên");
+  assert.deepEqual(ws.map((w) => w.start), [7.9, 8.1, 8.3, 8.6, 8.95]);
+  assert.equal(r.khop, 4);
+  assert.equal(r.noi_suy, 1, "'ra,' không có trong lời nghe: nội suy giữa 'nói' và 'Ti'");
+  assert.deepEqual(r.chi_trong_loi.map((w) => w.text), ["rõ"]);
+  assert.equal(r.segments[0].start, 7.9);
+  assert.equal(r.segments[0].end, 9.3);
+});
+
+test("E2 retimeWords: không khớp chữ cách quá 2 s; chữ sau mốc cuối dời theo mốc đó; không có mốc nào thì giữ nguyên", () => {
+  const cap = [{ start: 1, end: 2, text: "là là", words: [W("là", 1, 1.2), W("là", 10, 10.2)] }];
+  const r = retimeWords(cap, { segments: [{ words: [W("là", 1.3, 1.5), W("là", 4, 4.2)] }] });
+  assert.deepEqual(r.segments[0].words.map((w) => w.start), [1.3, 10.3], "chữ thứ hai cách 6 s: không khớp, dời cùng độ lệch của mốc gần nhất (+0,3)");
+  const none = retimeWords(cap, { segments: [] });
+  assert.deepEqual(none.segments, cap);
+  assert.equal(none.khop, 0);
+});
+
+test("E7 cheStatus: bớt hết hit che sau lần che (loi.wav vẫn là bản đã bíp) → không ok, ly_do hit_doi; lời dựng lại rồi thì ok", () => {
+  const P = mkdtempSync(join(tmpdir(), "va-loi-")); roots.push(P);
+  mkdirSync(join(P, "media")); mkdirSync(join(P, "data"));
+  writeFileSync(join(P, "media", "loi.wav"), "tieng da che");
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [{ pattern: "x", inbox: "A", start: 1, end: 2, quyet: "che" }] }));
+  writeCheRecord(P, [{ start: 0.5, end: 1.5 }]);
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [{ pattern: "x", inbox: "A", start: 1, end: 2, quyet: "giu" }] }));
+  const s = cheStatus(P);
+  assert.equal(s.can_che, 0);
+  assert.equal(s.ok, false, "loi.wav còn tiếng bíp của hit đã bớt: phải dựng lại lời");
+  assert.equal(s.ly_do, "hit_doi");
+  writeFileSync(join(P, "media", "loi.wav"), "loi dung lai, khong bip");
+  assert.equal(cheStatus(P).ok, true);
+  // bản ghi che không có khoảng nào (hits rỗng) rồi không còn hit che: vẫn ok
+  const Q = mkdtempSync(join(tmpdir(), "va-loi-")); roots.push(Q);
+  mkdirSync(join(Q, "media")); mkdirSync(join(Q, "data"));
+  writeFileSync(join(Q, "media", "loi.wav"), "a");
+  writeFileSync(join(Q, "clip.json"), JSON.stringify({ nhay_cam: [] }));
+  writeCheRecord(Q, []);
+  assert.equal(cheStatus(Q).ok, true);
+});

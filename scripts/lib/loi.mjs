@@ -95,7 +95,8 @@ export function writeCheRecord(P, khoang) {
  * Trạng thái che tiếng của dự án (M-2, I-2): `can_che` = số hit `quyet` = `che` có `inbox` trong `clip.json.nhay_cam`; khi > 0 thì
  * `media/loi.wav` phải có đúng sha256 đã ghi ở `data/loi-che.json` VÀ danh sách hit che lúc ghi phải trùng danh sách hiện tại.
  * Trả {can_che, ok, sha256 (của loi.wav hiện tại), ghi (sha đã ghi, hoặc null), ly_do?}. `ly_do`: `chua_ghi` (chưa che lần nào),
- * `sha_doi` (lời đã dựng lại sau lần che), `hit_doi` (thêm/bớt/đổi hit che; bản ghi cũ không có `hits` cũng tính là đổi).
+ * `sha_doi` (lời đã dựng lại sau lần che), `hit_doi` (thêm/bớt/đổi hit che; bản ghi cũ không có `hits` cũng tính là đổi; bớt hết hit che
+ * mà `loi.wav` vẫn đúng sha của bản đã che cũng là `hit_doi`, E7).
  */
 export function cheStatus(P) {
   const hits = cheHits(P);
@@ -104,7 +105,63 @@ export function cheStatus(P) {
   const f = join(P, "data", "loi-che.json");
   const rec = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
   const ghi = rec?.sha256 ?? null;
-  if (can_che === 0) return { can_che, ok: true, sha256, ghi };
+  if (can_che === 0) {
+    // E7: bớt hết hit che sau lần che mà loi.wav vẫn là bản đã che (cùng sha) → tiếng bíp cũ còn đó: phải dựng lại lời
+    const conBip = rec && ghi === sha256 && ((rec.hits ?? []).length > 0 || (rec.khoang ?? []).length > 0);
+    return conBip ? { can_che, ok: false, sha256, ghi, ly_do: "hit_doi" } : { can_che, ok: true, sha256, ghi };
+  }
   const ly_do = !rec ? "chua_ghi" : ghi !== sha256 ? "sha_doi" : JSON.stringify(rec.hits ?? null) !== JSON.stringify(hits) ? "hit_doi" : null;
   return ly_do ? { can_che, ok: false, sha256, ghi, ly_do } : { can_che, ok: true, sha256, ghi };
+}
+
+/** Chữ phụ đề chỉ được khớp với chữ nghe được cách nó tối đa chừng này giây (giờ máy chép lệch tới ~1,6 s). */
+export const RETIME_MAX_SHIFT = 2;
+
+/**
+ * E2: đặt lại giờ phụ đề theo bản chép DTW của chính `media/loi.wav` (`heard` = kết quả `transcribe.mjs --wav`). Chữ của phụ đề giữ
+ * nguyên; chỉ đổi giờ. Hai dãy chữ (không dấu, chữ thường, bỏ dấu câu) được ghép theo thứ tự (dãy con chung dài nhất), mỗi cặp cách
+ * nhau ≤ 2 s. Chữ khớp lấy `start`/`end` của chữ nghe được; chữ không khớp nằm giữa hai mốc thì chia đều khoảng giữa hai mốc; trước mốc
+ * đầu hay sau mốc cuối thì dời cùng độ lệch của mốc gần nhất. Không có mốc nào thì giữ nguyên. Giờ luôn đơn điệu.
+ * Trả {segments, khop, noi_suy, chi_trong_loi:[{text,start,end}] (chữ nghe được trên loi.wav mà phụ đề không có: có thể là chữ rơi ở mép
+ * đoạn, hoặc máy nghe khác)}.
+ */
+export function retimeWords(segments, heard) {
+  const capFlat = [];
+  (segments ?? []).forEach((g, gi) => (g.words ?? []).forEach((w, wi) => capFlat.push({ gi, wi, w, k: tokens(w.text).join(" ") })));
+  const hw = (heard?.segments ?? []).flatMap((s) => s.words ?? []).filter((w) => Number.isFinite(w.start)).map((w) => ({ w, k: tokens(w.text).join(" ") }));
+  const n = capFlat.length, m = hw.length;
+  const ok = (i, j) => capFlat[i].k !== "" && capFlat[i].k === hw[j].k && Math.abs(capFlat[i].w.start - hw[j].w.start) <= RETIME_MAX_SHIFT;
+  const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = ok(i, j) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const pair = new Map(), used = new Set();
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (ok(i, j) && L[i][j] === L[i + 1][j + 1] + 1) { pair.set(i, j); used.add(j); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  const out = (segments ?? []).map((g) => ({ ...g, words: (g.words ?? []).map((w) => ({ ...w })) }));
+  const at = (i) => out[capFlat[i].gi].words[capFlat[i].wi];
+  const anchors = [...pair.keys()].sort((a, b) => a - b);
+  let noi_suy = 0;
+  if (anchors.length) {
+    for (const i of anchors) { const h = hw[pair.get(i)].w; at(i).start = r3(h.start); at(i).end = r3(h.end); }
+    for (let i = 0; i < n; i++) {
+      if (pair.has(i)) continue;
+      const prev = anchors.filter((a) => a < i).at(-1), next = anchors.find((a) => a > i);
+      const x = at(i), len = Math.max(0.08, capFlat[i].w.end - capFlat[i].w.start);
+      if (prev !== undefined && next !== undefined) {
+        const a = at(prev).end, b = at(next).start, slots = next - prev - 1, q = i - prev - 1;
+        const step = Math.max(0, b - a) / slots;
+        x.start = r3(a + q * step); x.end = r3(a + (q + 1) * step);
+      } else {
+        const ref = prev ?? next, d = at(ref).start - capFlat[ref].w.start;
+        x.start = r3(capFlat[i].w.start + d); x.end = r3(x.start + len);
+      }
+      noi_suy++;
+    }
+    let last = -Infinity;
+    for (let i = 0; i < n; i++) { const x = at(i); if (x.start < last) x.start = last; if (x.end < x.start) x.end = x.start; last = x.start; }
+    for (const g of out) if (g.words.length) { g.start = g.words[0].start; g.end = g.words.at(-1).end; }
+  }
+  const chi_trong_loi = hw.filter((_, j) => !used.has(j)).map(({ w }) => ({ text: w.text, start: w.start, end: w.end }));
+  return { segments: anchors.length ? out : segments, khop: anchors.length, noi_suy, chi_trong_loi };
 }
