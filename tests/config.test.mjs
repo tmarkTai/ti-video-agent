@@ -115,3 +115,33 @@ test("loadConfig: tiktokMode hợp lệ hoặc báo lỗi tiếng Việt", () =>
   writeFileSync(p, JSON.stringify({ tiktokMode: "auto" }));
   assert.throws(() => loadConfig(p), /tiktokMode không hợp lệ/);
 });
+
+test("loadConfig: kiểm tra fbDelayDays, postDays, maxUploadsPerRun", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  const bad = [
+    [{ fbDelayDays: 8 }, /fbDelayDays/], [{ fbDelayDays: -1 }, /fbDelayDays/], [{ fbDelayDays: 1.5 }, /fbDelayDays/], [{ fbDelayDays: "1" }, /fbDelayDays/],
+    [{ postDays: [7] }, /postDays/], [{ postDays: "1,2" }, /postDays/], [{ postDays: [1.5] }, /postDays/], [{ postDays: [-1] }, /postDays/],
+    [{ maxUploadsPerRun: 0 }, /maxUploadsPerRun/], [{ maxUploadsPerRun: 11 }, /maxUploadsPerRun/], [{ maxUploadsPerRun: 2.5 }, /maxUploadsPerRun/],
+  ];
+  for (const [o, re] of bad) {
+    writeFileSync(p, JSON.stringify(o));
+    assert.throws(() => loadConfig(p), re, JSON.stringify(o));
+  }
+  writeFileSync(p, JSON.stringify({ fbDelayDays: 0, postDays: [0, 6], maxUploadsPerRun: 10 }));
+  const c = loadConfig(p);
+  assert.equal(c.fbDelayDays, 0);
+  assert.deepEqual(c.postDays, [0, 6]);
+  assert.equal(c.maxUploadsPerRun, 10);
+});
+
+test("loadConfig: giờ không thể có như 25:99 bị từ chối", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  for (const v of ["25:99", "24:00", "12:60"]) {
+    writeFileSync(p, JSON.stringify({ postTimeTiktok: v }));
+    assert.throws(() => loadConfig(p), /postTimeTiktok/, v);
+  }
+  writeFileSync(p, JSON.stringify({ postTimeTiktok: "23:59", postTimeFacebook: "00:00" }));
+  assert.equal(loadConfig(p).postTimeTiktok, "23:59");
+});

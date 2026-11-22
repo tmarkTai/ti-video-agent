@@ -53,3 +53,8 @@ test("giờ riêng sai định dạng báo lỗi nêu đúng khoá", () => {
   assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeFacebook: "9h" }), /postTimeFacebook/);
   assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeTiktok: "9h" }), /postTimeTiktok/);
 });
+
+test("giờ không thể có như 25:99 báo lỗi", () => {
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeTiktok: "25:99" }), /postTimeTiktok/);
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeFacebook: "12:60" }), /postTimeFacebook/);
+});

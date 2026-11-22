@@ -3,7 +3,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
 function hhmm(key, value) {
-  if (!/^\d{2}:\d{2}$/.test(value)) throw new Error(`${key} không hợp lệ: "${value}" (cần dạng HH:MM, ví dụ 19:30; có thể do postTime)`);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error(`${key} không hợp lệ: "${value}" (cần dạng HH:MM, ví dụ 19:30; có thể do postTime)`);
   return `${value}:00+07:00`;
 }
 

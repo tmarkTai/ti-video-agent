@@ -6,7 +6,8 @@ export const DEFAULT_CONFIG_PATH = join(homedir(), "VideoAgent", "config.json");
 
 const PHASES = ["an_danh", "lo_dien"];
 const TIKTOK_MODES = ["thu_cong", "trinh_duyet"];
-const HHMM = /^\d{2}:\d{2}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const DEFAULTS = {
   phase: "an_danh",
   postTimeTiktok: "20:00",
@@ -50,9 +51,14 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
   Object.assign(cfg, given);
   for (const k of ["postTime", "postTimeTiktok", "postTimeFacebook"]) {
     if (given[k] !== undefined && !HHMM.test(given[k])) {
-      throw new Error(`${k} không hợp lệ: "${given[k]}" (cần dạng HH:MM, ví dụ 19:30).`);
+      throw new Error(`${k} không hợp lệ: "${given[k]}" (cần dạng HH:MM từ 00:00 đến 23:59, ví dụ 19:30).`);
     }
   }
+  if (!isInt(cfg.fbDelayDays, 0, 7)) throw new Error(`fbDelayDays không hợp lệ: ${JSON.stringify(cfg.fbDelayDays)} (số nguyên từ 0 đến 7).`);
+  if (!Array.isArray(cfg.postDays) || !cfg.postDays.every((d) => isInt(d, 0, 6))) {
+    throw new Error(`postDays không hợp lệ: ${JSON.stringify(cfg.postDays)} (mảng số nguyên 0-6, 0 = Chủ nhật).`);
+  }
+  if (!isInt(cfg.maxUploadsPerRun, 1, 10)) throw new Error(`maxUploadsPerRun không hợp lệ: ${JSON.stringify(cfg.maxUploadsPerRun)} (số nguyên từ 1 đến 10).`);
   if (!TIKTOK_MODES.includes(cfg.tiktokMode)) {
     throw new Error(`tiktokMode không hợp lệ: "${cfg.tiktokMode}" (chỉ nhận ${TIKTOK_MODES.join(" hoặc ")}).`);
   }
