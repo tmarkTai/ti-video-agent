@@ -98,15 +98,18 @@ export const ALIGN_EARLY = 0.15;
 export const ALIGN_LATE = 0.3;
 export const MIN_WORD = 0.08;
 export const ALIGN_SNAP = 0.6;
+export const MAX_SHIFT = 0.6;
 
 /**
  * Chỉnh mốc từ cho khớp các đoạn có tiếng đo từ âm thanh (hàm thuần, không cần model). Mỗi từ thuộc đoạn trùm nhiều nhất
- * (không trùm đoạn nào -> đoạn gần nhất). Nhóm từ liên tiếp cùng đoạn bị lệch sớm hơn đoạn quá 0,15 s thì dịch cả nhóm
- * (giữ nhịp giữa các từ) cho khớp; từ không được kết thúc quá 0,3 s sau đoạn; từ đơn điệu, dài tối thiểu 0,08 s.
- * Luôn trả đủ số từ.
+ * (không trùm đoạn nào -> đoạn gần nhất). Chỉ từ nào thật sự sớm hơn đoạn của nó quá 0,15 s mới bị dời, mỗi từ đúng phần tối
+ * thiểu cần thiết (từ khác giữ nguyên, không kéo theo cả câu); sớm hơn mức dời tối đa 0,6 s thì để nguyên và đếm vào unplaced.
+ * Từ đầu một đoạn tiếng trễ <= 0,6 s thì kéo về lúc bắt đầu tiếng. Không từ nào bị đẩy quá cuối đoạn hay cuối file; kết thúc
+ * không quá đoạn + 0,3 s; mốc đơn điệu, từ dài tối thiểu 0,08 s; luôn trả đủ số từ.
+ * Trả {words, moved, maxShift, unplaced}.
  */
-export function alignWordsToSpeech(words, speech) {
-  if (!words?.length || !speech?.length) return words ?? [];
+export function alignWordsToSpeechDetailed(words, speech, { duration = Infinity } = {}) {
+  if (!words?.length || !speech?.length) return { words: words ?? [], moved: 0, maxShift: 0, unplaced: 0 };
   const out = words.map((x) => ({ ...x }));
   const owner = out.map((x) => {
     let best = -1, bestOv = 0;
@@ -119,25 +122,38 @@ export function alignWordsToSpeech(words, speech) {
     const dist = (iv) => (c < iv.start ? iv.start - c : c > iv.end ? c - iv.end : 0);
     return speech.reduce((b, iv, i) => (dist(iv) < dist(speech[b]) ? i : b), 0);
   });
-  for (let g = 0; g < out.length;) {
-    let h = g;
-    while (h + 1 < out.length && owner[h + 1] === owner[g]) h++;
-    const iv = speech[owner[g]];
+  let moved = 0, maxShift = 0, unplaced = 0;
+  const cap = Math.max(0, duration - MIN_WORD);
+  for (let i = 0; i < out.length; i++) {
+    const iv = speech[owner[i]];
+    const x = out[i];
     const lowest = iv.start - ALIGN_EARLY;
-    if (out[g].start < lowest) {
-      const d = lowest - out[g].start;
-      for (let i = g; i <= h; i++) { out[i].start += d; out[i].end += d; }
+    let target = x.start;
+    if (x.start < lowest) {
+      const need = lowest - x.start;
+      if (need <= MAX_SHIFT) target = Math.min(lowest, iv.end, cap);
+      else unplaced++;
+    } else if (i === 0 || owner[i - 1] !== owner[i]) {
+      const late = x.start - iv.start; // từ đầu đoạn tiếng trễ so với lúc bắt đầu tiếng: kéo về
+      if (late > 0.05 && late <= ALIGN_SNAP) target = iv.start;
     }
-    const late = out[g].start - iv.start; // từ đầu đoạn tiếng trễ so với lúc bắt đầu tiếng: kéo về
-    if (late > 0.05 && late <= ALIGN_SNAP) out[g].start = iv.start;
-    for (let i = g; i <= h; i++) out[i].end = Math.min(out[i].end, iv.end + ALIGN_LATE);
-    g = h + 1;
+    if (target !== x.start) {
+      const shift = Math.abs(target - x.start);
+      moved++; maxShift = Math.max(maxShift, shift);
+      x.end += target - x.start; x.start = target;
+    }
+    x.end = Math.min(x.end, iv.end + ALIGN_LATE);
   }
   for (let i = 0; i < out.length; i++) {
     if (i > 0) out[i].start = Math.max(out[i].start, out[i - 1].start);
-    out[i].end = Math.max(out[i].end, out[i].start + MIN_WORD);
+    out[i].start = Math.min(out[i].start, cap); // không bắt đầu sau cuối file
+    out[i].end = Math.max(Math.min(out[i].end, Math.max(duration, out[i].start + MIN_WORD)), out[i].start + MIN_WORD);
     out[i].start = r6(out[i].start);
     out[i].end = r6(out[i].end);
   }
-  return out;
+  return { words: out, moved, maxShift: r6(maxShift), unplaced };
+}
+
+export function alignWordsToSpeech(words, speech, opts) {
+  return alignWordsToSpeechDetailed(words, speech, opts).words;
 }

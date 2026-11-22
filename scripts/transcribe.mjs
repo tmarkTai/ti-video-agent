@@ -1,9 +1,9 @@
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadConfig } from "./lib/config.mjs";
 import { run, parseArgs, isMain } from "./lib/media.mjs";
-import { detectSpeech, alignWordsToSpeech } from "./lib/silence.mjs";
+import { detectSpeech, alignWordsToSpeechDetailed } from "./lib/silence.mjs";
 
 /** Câu whisper hay "nghe thấy" khi không có lời (đã bỏ dấu, chữ thường). */
 export const WHISPER_HALLUCINATIONS = [
@@ -38,7 +38,7 @@ const isSpecial = (t) => /^\s*\[_[^\]]*\]\s*$/.test(t);
 /** t_dtw của whisper.cpp trễ so với lúc bắt đầu phát âm (đo trên 03_LaChateau: 0,2-0,5 s). */
 export const DTW_LEAD = 0.2;
 
-export function mergeTokens(tokens, { dtw = false } = {}) {
+export function mergeTokens(tokens, { dtw = false, lead = DTW_LEAD } = {}) {
   const words = [];
   let cur = null;
   for (const t of tokens ?? []) {
@@ -47,7 +47,7 @@ export function mergeTokens(tokens, { dtw = false } = {}) {
     const txt = t.text.trim();
     if (!txt) continue;
     const from = t.offsets.from / 1000, to = t.offsets.to / 1000;
-    const d = dtw && t.t_dtw >= 0 ? Math.max(0, Math.round((t.t_dtw / 100 - DTW_LEAD) * 1000) / 1000) : null; // t_dtw tính bằng centi giây
+    const d = dtw && t.t_dtw >= 0 ? Math.max(0, Math.round((t.t_dtw / 100 - lead) * 1000) / 1000) : null; // t_dtw tính bằng centi giây
     if (startsWord) {
       cur = { start: d ?? from, end: to, text: txt, p: t.p };
       words.push(cur);
@@ -87,20 +87,22 @@ export async function runWhisper(wav, modelPath, prompt, { dtw = false } = {}) {
   }
 }
 
-export function buildTranscript(whisperJson) {
+/** opts.dtw: false ép dùng mốc token; opts.lead: độ trừ cho t_dtw (mặc định DTW_LEAD). */
+export function buildTranscript(whisperJson, opts = {}) {
   const segments = [];
   const lowConfidence = [];
-  const dtw = (whisperJson?.transcription ?? []).some((s) => (s.tokens ?? []).some((t) => t.t_dtw >= 0));
+  const lead = opts.lead ?? DTW_LEAD;
+  const dtw = opts.dtw !== false && (whisperJson?.transcription ?? []).some((s) => (s.tokens ?? []).some((t) => t.t_dtw >= 0));
   for (const s of whisperJson?.transcription ?? []) {
     const text = String(s.text ?? "").trim();
     if (!text || isHallucination(text)) continue;
-    const words = mergeTokens(s.tokens, { dtw });
+    const words = mergeTokens(s.tokens, { dtw, lead });
     let start = s.offsets.from / 1000, end = s.offsets.to / 1000;
     if (dtw && words.length) { start = words[0].start; end = words.at(-1).end; } // đoạn ôm trọn các từ: lọc theo start không làm rơi chữ đầu
     segments.push({ start, end, text, words });
     for (const w of words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
   }
-  return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi", timing: dtw ? "dtw" : "token" };
+  return { segments, lowConfidence, text: segments.map((s) => s.text).join(" "), language: "vi", timing: dtw ? "dtw" : "token", lead: dtw ? lead : null };
 }
 
 const DTW_PRESETS = new Set(["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large.v1", "large.v2", "large.v3", "large.v3.turbo"]);
@@ -117,19 +119,61 @@ export function buildWhisperArgs(wav, modelPath, prompt, outPrefix, { dtw = fals
     ...(preset ? ["-nfa", "-dtw", preset] : []), "-ojf", "-of", outPrefix, wav];
 }
 
-/** Áp mốc theo đoạn có tiếng lên mọi từ của bản chép (đổi tại chỗ trên bản sao), cập nhật lowConfidence và mốc đoạn. */
-export function alignTranscript(t, speech) {
+/** Áp mốc theo đoạn có tiếng lên mọi từ của bản chép (bản sao), cập nhật lowConfidence, mốc đoạn và ghi tóm tắt `alignment`. */
+export function alignTranscript(t, speech, { duration } = {}) {
   const flat = t.segments.flatMap((s) => s.words);
-  if (!flat.length || !speech?.length) return t;
-  const aligned = alignWordsToSpeech(flat, speech);
+  if (!flat.length || !speech?.length) return { ...t, alignment: { moved: 0, maxShift: 0, unplaced: 0 } };
+  const r = alignWordsToSpeechDetailed(flat, speech, { duration: duration > 0 ? duration : Infinity });
   let k = 0;
   const segments = t.segments.map((s) => {
-    const words = s.words.map(() => ({ ...flat[k], ...aligned[k++] }));
+    const words = s.words.map(() => ({ ...flat[k], ...r.words[k++] }));
     return { ...s, words, start: words.length ? Math.min(s.start, words[0].start) : s.start, end: words.length ? Math.max(s.end, words.at(-1).end) : s.end };
   });
   const lowConfidence = [];
   for (const s of segments) for (const w of s.words) if (w.p < LOW_CONFIDENCE_P) lowConfidence.push({ start: w.start, end: w.end, text: w.text });
-  return { ...t, segments, lowConfidence };
+  return { ...t, segments, lowConfidence, alignment: { moved: r.moved, maxShift: r.maxShift, unplaced: r.unplaced } };
+}
+
+/**
+ * Sai lệch giữa đầu mỗi đoạn tiếng (onset) và từ có start gần nhất, chỉ tính onset có từ trong 1 s.
+ * Trả {median, p90, n} (giây, tuyệt đối); n = 0 thì median/p90 là null.
+ */
+export function scoreOnsets(words, onsets) {
+  const starts = words.map((w) => w.start);
+  const d = [];
+  for (const o of onsets) {
+    let best = Infinity;
+    for (const x of starts) best = Math.min(best, Math.abs(x - o));
+    if (best <= 1) d.push(best);
+  }
+  d.sort((x, y) => x - y);
+  if (!d.length) return { median: null, p90: null, n: 0 };
+  const q = (p) => Math.round(d[Math.min(d.length - 1, Math.floor(p * d.length))] * 1000) / 1000;
+  return { median: q(0.5), p90: q(0.9), n: d.length };
+}
+
+export const LEAD_CANDIDATES = [0, 0.1, 0.2, 0.3];
+export const DTW_MARGIN = 0.05;
+export const MIN_ONSETS = 5;
+
+const flatWords = (t) => t.segments.flatMap((s) => s.words);
+
+/**
+ * Chọn mốc từ cho một lần chép: ref = mốc token, dtwJson = đầu ra có t_dtw (hoặc null). Thử các độ lead, chấm theo đầu đoạn tiếng.
+ * DTW chỉ thắng khi giữ >= 90% số từ VÀ khớp đầu đoạn tiếng hơn mốc token một biên; quá ít onset đo được thì chọn bản nhiều từ hơn.
+ */
+export function chooseTiming(ref, dtwJson, onsets) {
+  if (!dtwJson) return ref;
+  const cands = LEAD_CANDIDATES.map((lead) => buildTranscript(dtwJson, { lead })).filter((c) => c.timing === "dtw");
+  if (!cands.length || wordCount(cands[0]) < 0.9 * wordCount(ref)) return ref;
+  const refScore = scoreOnsets(flatWords(ref), onsets);
+  const scored = cands.map((c) => ({ c, s: scoreOnsets(flatWords(c), onsets) }));
+  if (refScore.n >= MIN_ONSETS && scored.every((x) => x.s.n >= MIN_ONSETS)) {
+    const best = scored.reduce((b, x) => (x.s.median < b.s.median ? x : b));
+    return best.s.median + DTW_MARGIN < refScore.median ? best.c : ref;
+  }
+  const dtw = scored.find((x) => x.c.lead === 0.2)?.c ?? cands[0];
+  return wordCount(dtw) >= wordCount(ref) ? dtw : ref;
 }
 
 const wordCount = (t) => t.segments.reduce((a, s) => a + s.words.length, 0);
@@ -193,9 +237,14 @@ export function pickBetter(plain, withPrompt, vocabulary = "") {
 export async function transcribe(dir, { config, whisper, detect } = {}) {
   dir = resolve(dir);
   const out = join(dir, "transcript.json");
-  const empty = { segments: [], lowConfidence: [], text: "", language: "vi" };
+  const empty = { segments: [], lowConfidence: [], text: "", language: "vi", timing: "token", lead: null };
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
-  const save = (t) => { writeFileSync(out, JSON.stringify(t, null, 2) + "\n"); return t; };
+  const save = (t) => { // ghi nguyên tử: bị ngắt giữa chừng thì transcript.json cũ còn nguyên
+    const part = `${out}.${process.pid}.part`;
+    writeFileSync(part, JSON.stringify(t, null, 2) + "\n");
+    renameSync(part, out);
+    return t;
+  };
   if (!meta.hasAudio) return save(empty);
   // Luôn chép lời từ âm thanh gốc 16 kHz. Giọng đã tách nền (voice.wav) chỉ dùng cho tiếng cuối: đo thật cho thấy
   // whisper chạy trên giọng đã tách làm mất 80-100% lời ở nhiều clip (ảo giác "subscribe cho kênh...").
@@ -207,24 +256,25 @@ export async function transcribe(dir, { config, whisper, detect } = {}) {
   if ((await meanVolumeDb(wav)) < SPEECH_MIN_MEAN_DB) return save(empty);
   const prompt = config?.vocabulary || "";
   const call = whisper ?? ((w, o) => runWhisper(w, config.modelPath, o.prompt, { dtw: o.dtw }));
+  // Đoạn có tiếng đo từ voice.wav (sạch hơn, cùng trục thời gian) nếu có, không thì từ chính âm thanh đã chép.
+  const voice = join(dir, "voice.wav");
+  const speechOf = detect ?? (async () => { try { return await detectSpeech(existsSync(voice) ? voice : wav); } catch { return []; } });
+  const speech = await speechOf();
+  const onsets = speech.map((x) => x.start);
   // Mốc từ theo DTW chính xác hơn mốc token, nhưng -dtw buộc tắt flash attention (-nfa), và riêng việc đó làm whisper
-  // sụp lời ở một số clip (đo thật: 64 -> 0 từ, 818 -> 545 từ). Nên luôn chạy bản thường làm chuẩn; chỉ dùng bản DTW khi
-  // nó giữ >= 90% số từ, còn lại (hoặc DTW lỗi) giữ mốc token.
+  // sụp lời ở một số clip (đo thật: 64 -> 0 từ, 818 -> 545 từ). Nên luôn chạy bản thường làm chuẩn; bản DTW chỉ thắng khi
+  // đo được là tốt hơn (chooseTiming), còn lại (hoặc DTW lỗi) giữ mốc token.
   const once = async (p) => {
-    const ref = buildTranscript(await call(wav, { prompt: p, dtw: false }));
-    try {
-      const d = buildTranscript(await call(wav, { prompt: p, dtw: true }));
-      if (d.timing === "dtw" && wordCount(d) >= 0.9 * wordCount(ref)) return d;
-    } catch { /* DTW lỗi: giữ bản thường */ }
-    return ref;
+    const ref = buildTranscript(await call(wav, { prompt: p, dtw: false }), { dtw: false });
+    let dtwJson = null;
+    try { dtwJson = await call(wav, { prompt: p, dtw: true }); } catch { /* DTW lỗi: giữ bản thường */ }
+    return chooseTiming(ref, dtwJson, onsets);
   };
   const plain = await once("");
   // Gợi ý từ vựng đôi khi làm whisper sụp (mất lời, hoặc ảo giác theo câu gợi ý): chạy cả hai, giữ bản tốt hơn.
   const chosen = prompt ? pickBetter(plain, await once(prompt), prompt) : plain;
-  // Chỉnh mốc theo đoạn có tiếng: dùng voice.wav (sạch hơn, cùng trục thời gian) nếu có.
-  const voice = join(dir, "voice.wav");
-  const speechOf = detect ?? (async () => { try { return await detectSpeech(existsSync(voice) ? voice : wav); } catch { return []; } });
-  return save(alignTranscript(chosen, await speechOf()));
+  const onsetError = scoreOnsets(flatWords(chosen), onsets);
+  return save({ ...alignTranscript(chosen, speech, { duration: meta.duration }), onsetError });
 }
 
 if (isMain(import.meta.url)) {

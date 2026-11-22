@@ -146,17 +146,53 @@ test("cut-plan CLI: inbox không có voice.wav -> mã thoát 3 và thông báo t
   assert.match(usage.stderr, /3/);
 });
 
-import { alignWordsToSpeech } from "../scripts/lib/silence.mjs";
+import { alignWordsToSpeech, alignWordsToSpeechDetailed } from "../scripts/lib/silence.mjs";
 
-test("alignWordsToSpeech: từ sớm đều 1 s được kéo vào đoạn có tiếng của chúng", () => {
+test("alignWordsToSpeech: từ đầu sớm <= 0,6 s được kéo vào đoạn, từ đúng chỗ giữ nguyên", () => {
   const speech = [{ start: 2, end: 5 }];
-  const words = [0, 1, 2, 3, 4].map((i) => w(1 + i * 0.5, 1.4 + i * 0.5, "t" + i)); // lẽ ra bắt đầu ở 2
-  const r = alignWordsToSpeech(words, speech);
-  assert.equal(r.length, words.length);
-  assert.ok(r[0].start >= 2 - 0.15 - 1e-9, `từ đầu ${r[0].start}`);
-  assert.ok(r.every((x) => x.end <= 5 + 0.3 + 1e-9));
-  for (let i = 1; i < r.length; i++) assert.ok(r[i].start >= r[i - 1].start);
-  near(r[1].start - r[0].start, 0.5, 1e-6); // giữ nhịp giữa các từ
+  const r = alignWordsToSpeech([w(1.6, 1.9, "a"), w(2.4, 2.8, "b"), w(3.0, 3.3, "c")], speech);
+  near(r[0].start, 1.85); // tối thiểu cần thiết: 2 - 0,15
+  near(r[1].start, 2.4); near(r[2].start, 3.0);
+});
+
+test("alignWordsToSpeech: một từ đầu sớm lạc loài không đẩy cả câu muộn; quá 0,6 s thì để nguyên và đếm unplaced", () => {
+  const words = [w(0, 0.3, "a"), w(1.1, 1.4, "b"), w(1.5, 1.8, "c"), w(1.9, 2.2, "d")];
+  const d = alignWordsToSpeechDetailed(words, [{ start: 1, end: 10 }]);
+  assert.deepEqual(d.words.map((x) => x.start), [0, 1.1, 1.5, 1.9]);
+  assert.equal(d.unplaced, 1);
+  const near1 = alignWordsToSpeechDetailed([w(0.6, 0.9, "a"), ...words.slice(1)], [{ start: 1, end: 10 }]);
+  assert.deepEqual(near1.words.map((x) => x.start), [0.85, 1.1, 1.5, 1.9]);
+  assert.deepEqual({ moved: near1.moved, unplaced: near1.unplaced }, { moved: 1, unplaced: 0 });
+  near(near1.maxShift, 0.25);
+});
+
+test("alignWordsToSpeech: không từ nào bị đẩy qua cuối đoạn / cuối file", () => {
+  const r = alignWordsToSpeechDetailed([w(0, 0.3, "a"), w(0.5, 0.8, "b"), w(21.5, 21.8, "c")], [{ start: 20, end: 22 }]);
+  assert.ok(r.words.every((x) => x.start <= 22), JSON.stringify(r.words));
+  assert.deepEqual(r.words.map((x) => x.start), [0, 0.5, 21.5]);
+  const e = alignWordsToSpeechDetailed([w(9.9, 10.4, "a")], [{ start: 9.5, end: 10 }], { duration: 10 });
+  assert.ok(e.words[0].end <= 10 && e.words[0].start <= 10 - 0.08 + 1e-9, JSON.stringify(e.words));
+});
+
+test("alignWordsToSpeech: fuzz - đủ từ, đơn điệu, >= 0,08 s, hữu hạn, trong file", () => {
+  let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  for (let n = 0; n < 500; n++) {
+    const duration = 20 + rnd() * 20;
+    const sp = []; let t = rnd() * 3;
+    while (t < duration - 1) { const l = 0.3 + rnd() * 4; sp.push({ start: t, end: Math.min(duration, t + l) }); t += l + 0.25 + rnd() * 2; }
+    const words = []; let c = rnd() * 2;
+    while (c < duration - 0.5 && words.length < 60) { const l = rnd() * 0.5; words.push({ start: c, end: c + l, text: "x" }); c += l + rnd() * 0.6; }
+    const r = alignWordsToSpeechDetailed(words, sp, { duration });
+    assert.equal(r.words.length, words.length);
+    r.words.forEach((x, i) => {
+      assert.ok(Number.isFinite(x.start) && Number.isFinite(x.end));
+      assert.ok(x.end - x.start >= 0.08 - 1e-6);
+      if (i) assert.ok(x.start >= r.words[i - 1].start - 1e-9);
+      assert.ok(x.start <= duration + 1e-9);
+      assert.ok(x.end <= Math.max(duration, x.start + 0.08) + 1e-6);
+    });
+    assert.ok(r.moved >= 0 && r.unplaced >= 0 && r.maxShift <= 0.6 + 1e-9);
+  }
 });
 
 test("alignWordsToSpeech: không bao giờ bỏ từ đầu cụm; từ độ dài 0 được tối thiểu 0,08 s", () => {

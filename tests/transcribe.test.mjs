@@ -260,9 +260,10 @@ test("transcribe: ghi timing; chạy DTW hỏng -> quay về mốc token", async
 
 test("transcribe: mốc từ được chỉnh theo đoạn có tiếng (từ sớm 1 s kéo về đúng chỗ)", async () => {
   const { dir, cfg } = await setup("sine");
-  const early = { transcription: [seg(0, 1500, " Xin chào", [dtok(" Xin", 0, 400, 0.9, 100), dtok(" chào", 400, 900, 0.9, 140)])] };
+  const early = { transcription: [seg(0, 1500, " Xin chào", [dtok(" Xin", 0, 400, 0.9, 180), dtok(" chào", 400, 900, 0.9, 240)])] };
   const out = await transcribe(dir, { config: cfg, whisper: async () => early, detect: async () => [{ start: 2, end: 3 }] });
   assert.ok(out.segments[0].words[0].start >= 1.85 - 1e-9);
+  assert.ok(out.alignment && typeof out.alignment.moved === "number", "ghi tóm tắt chỉnh mốc");
   assert.equal(out.segments[0].words.length, 2);
 });
 
@@ -272,6 +273,61 @@ test("transcribe: bản DTW làm sụp lời (< 90% số từ của bản thư�
   const out = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => (o.dtw ? words(3, true) : words(20, false)) });
   assert.equal(out.timing, "token");
   assert.equal(out.segments[0].words.length, 20);
-  const ok = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => (o.dtw ? words(19, true) : words(20, false)) });
+  const ok = await transcribe(dir, { config: cfg, detect: async () => [], whisper: async (_w, o) => (o.dtw ? words(20, true) : words(20, false)) });
   assert.equal(ok.timing, "dtw");
+});
+
+import { scoreOnsets } from "../scripts/transcribe.mjs";
+
+test("scoreOnsets: trung vị/p90 sai lệch giữa đầu đoạn tiếng và từ gần nhất (chỉ tính khi có từ trong 1 s)", () => {
+  const words = [1.1, 3.2, 5.0, 7.3, 9.0].map((s) => ({ start: s, end: s + 0.2 }));
+  const r = scoreOnsets(words, [1, 3, 5, 7, 9, 40]);
+  assert.equal(r.n, 5);
+  near2(r.median, 0.1); assert.ok(r.p90 >= 0.3 - 1e-9);
+  assert.deepEqual(scoreOnsets([], [1, 2]), { median: null, p90: null, n: 0 });
+});
+const near2 = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+
+const ONSETS = [1, 3, 5, 7, 9, 11];
+const mk = (kind, lag) => ({ transcription: ONSETS.map((o, i) => seg(i * 2000, i * 2000 + 800, " từ" + i + " nữa", [
+  kind === "dtw" ? dtok(" từ" + i, 0, 100, 0.9, Math.round((o + lag) * 100)) : tok(" từ" + i, Math.round(o * 1000), Math.round(o * 1000) + 100, 0.9),
+  kind === "dtw" ? dtok(" nữa", 100, 200, 0.9, Math.round((o + lag + 0.3) * 100)) : tok(" nữa", Math.round(o * 1000) + 300, Math.round(o * 1000) + 400, 0.9)])) });
+const speech = ONSETS.map((o) => ({ start: o, end: o + 0.8 }));
+
+test("transcribe: chọn DTW + độ lead đo theo clip khi nó khớp đầu đoạn tiếng hơn mốc token", async () => {
+  const { dir, cfg } = await setup("sine");
+  const out = await transcribe(dir, { config: cfg, detect: async () => speech, whisper: async (_w, o) => (o.dtw ? mk("dtw", 0.3) : mk("token", 0).transcription.length ? tokenLate() : null) });
+  assert.equal(out.timing, "dtw");
+  assert.equal(out.lead, 0.3);
+  assert.ok(out.onsetError.n >= 5 && out.onsetError.median <= 0.15, JSON.stringify(out.onsetError));
+  assert.ok(typeof out.alignment.moved === "number");
+});
+function tokenLate() { // mốc token sớm 0,8 s (kiểu lỗi cũ)
+  return { transcription: ONSETS.map((o, i) => seg(i * 2000, i * 2000 + 800, " từ" + i + " nữa", [tok(" từ" + i, Math.round((o - 0.8) * 1000), Math.round((o - 0.8) * 1000) + 100, 0.9), tok(" nữa", Math.round((o - 0.5) * 1000), Math.round((o - 0.5) * 1000) + 100, 0.9)])) };
+}
+
+test("transcribe: DTW trễ có hệ thống (kể cả lead tốt nhất) thì không được chọn khi mốc token khớp hơn", async () => {
+  const { dir, cfg } = await setup("sine");
+  const out = await transcribe(dir, { config: cfg, detect: async () => speech, whisper: async (_w, o) => (o.dtw ? mk("dtw", 0.9) : mk("token", 0)) });
+  assert.equal(out.timing, "token");
+  assert.equal(out.lead, null);
+  assert.ok(out.onsetError.median <= 0.15);
+});
+
+test("transcribe: ít hơn 5 đầu đoạn đo được -> ghi onsetError.n, chọn bản nhiều từ hơn (hoà -> DTW)", async () => {
+  const { dir, cfg } = await setup("sine");
+  const few = [{ start: 1, end: 2 }];
+  const out = await transcribe(dir, { config: cfg, detect: async () => few, whisper: async (_w, o) => (o.dtw ? mk("dtw", 0.2) : mk("token", 0)) });
+  assert.ok(out.onsetError.n < 5);
+  assert.equal(out.timing, "dtw");
+});
+
+test("transcribe: ghi transcript.json nguyên tử (không để .part), lỗi whisper thì giữ bản cũ", async () => {
+  const { dir, cfg } = await setup("sine");
+  await transcribe(dir, { config: cfg, detect: async () => [], whisper: async () => mk("token", 0) });
+  const { readdirSync } = await import("node:fs");
+  assert.ok(!readdirSync(dir).some((f) => f.endsWith(".part")));
+  const before = readFileSync(join(dir, "transcript.json"), "utf8");
+  await assert.rejects(transcribe(dir, { config: cfg, detect: async () => [], whisper: async () => { throw new Error("hỏng"); } }));
+  assert.equal(readFileSync(join(dir, "transcript.json"), "utf8"), before);
 });
