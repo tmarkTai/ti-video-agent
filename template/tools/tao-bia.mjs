@@ -235,7 +235,25 @@ const WHY = {
   nguoi_khong_de_chu: "người que (hoặc đồ vật) vẫn chạm khối chữ dù đã thu nhỏ tới 430 px — bớt một dòng tiêu đề",
   nguoi_trong_khung: "người que hoặc đồ vật ra ngoài khung",
   tuong_phan: "chữ không đủ tương phản với nền",
+  nhan_khong_cham_dau: "nền nhấn vẫn chạm dấu của dòng kề (dấu nặng, dấu hỏi, móc chữ g…) dù đã giãn khoảng dòng tới 0,5 em — ngắt dòng khác hoặc đổi chữ",
 };
+
+/** Lý do một kiểm tra không đạt, kèm số đo nếu có (vd. dòng nào tràn, rộng bao nhiêu so với tối đa). */
+export function whyFailed(k, result = null) {
+  const r = result || {};
+  if (k === "vua_chu" && Array.isArray(r.dong) && r.rongToiDa) {
+    const over = r.dong.map((d, i) => ({ ...d, i })).filter((d) => d.rong > r.rongToiDa);
+    if (over.length)
+      return (
+        `tiêu đề không vừa vùng chữ ngay cả ở cỡ ${r.fontSize || 110} px: ` +
+        over.map((d) => `dòng ${d.i + 1} "${d.text}" rộng ${d.rong} px, tối đa ${r.rongToiDa} px`).join("; ") +
+        " — rút chữ dòng đó hoặc ngắt dòng khác"
+      );
+  }
+  if (k === "nhan_khong_cham_dau" && Array.isArray(r.cham) && r.cham.length)
+    return WHY[k] + ` (chữ ${[...new Set(r.cham.map((c) => `"${c.chu}" dòng ${c.dong}`))].join(", ")})`;
+  return WHY[k] || k;
+}
 
 // chép src → dst qua một file tạm cùng thư mục rồi đổi tên (không bao giờ để dst dở dang)
 function place(src, dst) {
@@ -255,7 +273,7 @@ function place(src, dst) {
 export function publish({ cover, out, checks, bg = null, nenOut = null, result = null }) {
   const bad = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
   if (bad.length) {
-    const e = new UserError("Bìa không đạt (chưa ghi đè file nào):\n" + bad.map((k) => "  - " + (WHY[k] || k)).join("\n"));
+    const e = new UserError("Bìa không đạt (chưa ghi đè file nào):\n" + bad.map((k) => "  - " + whyFailed(k, result)).join("\n"));
     e.result = result;
     throw e;
   }
@@ -369,6 +387,10 @@ export async function main(argv) {
       variant: c.kieu,
       lines: v.lines,
       fontSize: info.fontSize,
+      gianDong: info.gianDong,
+      dong: info.dong,
+      rongToiDa: info.rongToiDa,
+      cham: info.cham,
       figureHeight: info.figureHeight,
       feetY: info.feetY,
       checks,
@@ -383,7 +405,7 @@ export async function main(argv) {
     else
       console.log(
         `Đã tạo ${out}: kiểu ${c.kieu}${bg ? ` (độ sáng ${Math.round(bg.brightness * 100)}%, tương phản ${bg.contrast}:1)` : ""}, ` +
-          `${v.lines.length} dòng cỡ ${info.fontSize} px, người que cao ${info.figureHeight} px${info.figureShrunk ? " (đã thu nhỏ để không chạm chữ)" : ""}.`,
+          `${v.lines.length} dòng cỡ ${info.fontSize} px${info.gianDong && info.gianDong.length ? ` (giãn ${info.gianDong.map((g) => `${g.px} px trên dòng ${g.dong}`).join(", ")} để nền nhấn không chạm dấu)` : ""}, người que cao ${info.figureHeight} px${info.figureShrunk ? " (đã thu nhỏ để không chạm chữ)" : ""}.`,
       );
     return 0;
   } finally {

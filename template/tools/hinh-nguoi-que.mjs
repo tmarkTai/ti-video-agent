@@ -433,6 +433,18 @@ export const PROPS = {
         .map(([x, y]) => p.line(`M${x} ${y} l-20 58`, 7, "chu"))
         .join(""),
   },
+  con_dao: {
+    ten: "Con dao",
+    box: [-42, -340, 42, 0],
+    draw: (p) =>
+      // dao bếp dựng đứng, mũi lên: sống dao thẳng bên trái, lưỡi cong bên phải; chuôi có hai đinh tán
+      p.shape("path", 'd="M-22 -118 L-22 -326 Q30 -300 26 -200 L26 -118 Z"', { fill: "nen", stroke: "chu" }) +
+      p.line("M-36 -118 L36 -118", W, "chu") +
+      p.shape("rect", 'x="-18" y="-112" width="36" height="104" rx="12"', { fill: "nen", stroke: "chu" }) +
+      p.line("M4 -150 L4 -262", 6, "chu") +
+      p.dot(0, -84, 7, "nhan") +
+      p.dot(0, -40, 7, "nhan"),
+  },
   cau_thang: {
     ten: "Cầu thang",
     box: [-206, -306, 206, 0],

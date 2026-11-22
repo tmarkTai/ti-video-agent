@@ -6,7 +6,7 @@ Khuôn dựng clip dọc **1080×1920, 30 khung/giây**, dài 15–90 giây, g�
 - cảnh quay (A-roll), có zoom nhấn (punch-in);
 - phụ đề theo nhóm 2–4 từ, tô màu nhấn cho từ khoá;
 - thẻ số liệu;
-- nhân vật người que của kênh với 12 tư thế, và cảnh người que trên nền màu kênh (19 đồ vật tự vẽ nét)
+- nhân vật người que của kênh với 12 tư thế, và cảnh người que trên nền màu kênh (20 đồ vật tự vẽ nét)
   cho đoạn chỉ có giọng kể;
 - khối che vùng nhạy cảm;
 - thẻ kết "Theo dõi";
@@ -265,10 +265,10 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `title` | không | `end` bỏ trống = `start` + **2.8 s** (nghiên cứu kênh: thẻ tiêu đề giữ 2.5–3 s, phụ đề chỉ hiện sau khi thẻ tắt). `text` không chứa `[` `]`, tối đa 120 ký tự. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
+| `title` | không | `end` bỏ trống = `start` + **2.8 s** (nghiên cứu kênh: thẻ tiêu đề giữ 2.5–3 s, phụ đề chỉ hiện sau khi thẻ tắt). `text` không chứa `[` `]`, tối đa 120 ký tự. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json`. `nap-cat` ước hộp chữ của thẻ (ngắt dòng như trình duyệt, lệch vài px) và báo lỗi khi người que, đồ vật hay `stickman[]` nằm dưới chữ trong lúc thẻ còn hiện: để cảnh dưới thẻ trống (`figure: null`) hoặc cho người que vào từ `title.end` |
 | `stat` | không | `value` là số; `source` **bắt buộc**. Không bắt buộc (đều là chữ): `unit`, `label`, `prefix` (chữ trước số); `decimals` (0–2) |
-| `endcard` | không | Hiện từ `start` tới hết clip; ngắn hơn 2 s thì cảnh báo. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`) |
-| `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)) |
+| `endcard` | không | Hiện từ `start` tới hết clip; ngắn hơn 2 s thì cảnh báo. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`). Cảnh cuối (đoạn cảnh quay, hoặc cảnh `scenes` có người que / đồ vật / chữ) phải kéo tới `start`: hở hơn 0.05 s chỉ có nền trống trước thẻ kết thì `nap-cat` báo lỗi |
+| `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)). `data/kenh.json` có `captions` (vị trí chủ kênh đã duyệt) mà khác giá trị này thì cảnh báo — xem [Nhận diện kênh](#nhận-diện-kênh--datakenhjson) |
 | `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa (khi đó lời nên bắt đầu từ 0 s; `voice.start` khác 0 thì cảnh báo) |
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
@@ -294,7 +294,9 @@ Chiều cao người que mặc định: lớn nhất có thể (tối đa 900 px
 650 khi có chữ lớn) và sàn. Đặt `figure.height` (300–1200) để chỉnh; tư thế ngồi chỉ chiếm ~2/3
 chiều cao khung nên ngồi thường đặt 1000–1150. `figure.side`: `left` (tâm x 330), `center`
 (540), `right` (750). **`nap-cat` báo lỗi** khi hộp người que hoặc hộp một đồ vật chạm dải phụ đề
-(hay vùng chữ lớn khi có `text.big`), và cảnh báo khi đầu lên quá y 150 hoặc đồ vật ra ngoài khung.
+(hay vùng chữ lớn khi có `text.big`), khi đồ vật tràn mép khung quá 4 px (trừ `mua`), và cảnh báo
+khi đầu lên quá y 150 hoặc đồ vật nằm hẳn ngoài khung. Tư thế `gai_dau` đã có sẵn dấu hỏi trên đầu:
+thêm đồ vật `dau_hoi` vào cùng cảnh (hay bìa) là lỗi.
 Đồ vật lớp trước đè lên thân người que, hoặc hai đồ vật đè lên nhau (> 8 % hộp nhỏ hơn): cảnh báo;
 hai đồ vật cùng lớp che nhau quá nửa: lỗi. Đồ vật lớp sau (ghế, bàn…) nằm sau lưng người que và `mua`
 (phủ cả khung) không tính.
@@ -341,8 +343,8 @@ chân người que `ngoi` không cắt qua chân ghế. Không cần `video`.)
 | `start`, `end` | có | giây trên timeline; các cảnh không chồng nhau |
 | `bg` | không | `nen` (mặc định — nền màu kênh, **tự phủ hình** cho luật phủ kín) hoặc `video` (người que đè lên cảnh quay; vẫn cần `video` phủ thời gian đó) |
 | `transition` | không | `cut` (mặc định) hoặc `gat` — thanh màu nhấn quét ngang 0.42 s, cảnh mới lộ ra sau thanh. Phần phía trước thanh là những gì nằm dưới: sau một đoạn cảnh quay, cho đoạn đó chạy dài thêm ~0.5 s qua `start` của cảnh (cảnh quay được phép trùng cảnh nền) để thanh quét lên hình cũ; giữa hai cảnh nền thì phía trước thanh là màu nền |
-| `figure` | không | `{pose, side?, height?, floor?, enter?}`; `null`/bỏ trống = cảnh không có người que. `pose`: 12 tư thế ở dưới. `floor` (600–1900) = y của bàn chân. `enter`: `none` (mặc định), `fade`, `pop`, `walk_in` (đi từ mép vào) |
-| `props[]` | không | `{name, x, y, scale?, enter?, at?, flip?, layer?, leave?}`. `x, y` = **điểm giữa đáy** đồ vật (px). `scale` 0.2–3, nhân với tỉ lệ của người que trong cảnh (scale 1 = cùng tỉ lệ với người que). `enter`: `draw` (mặc định — tự vẽ nét), `pop`, `fade`, `none` (có sẵn — dùng để giữ một đồ vật qua lần cắt cảnh). `at` = giây tính từ đầu cảnh. `flip: true` lật ngang. `layer`: `back`/`front` (mặc định ghế, bàn, cửa, đèn đường, nhà, cầu thang, mưa nằm sau người que). `leave: {at, kind}`: `fade` (mờ hẳn) hoặc `ghost` (mờ một nửa, nét mảnh còn ~1/3 — "chỉ còn đường viền") |
+| `figure` | không | `{pose, side?, height?, floor?, enter?}`; `null`/bỏ trống = cảnh không có người que (thường dùng cho cảnh nằm dưới thẻ tiêu đề). `pose`: 12 tư thế ở dưới. `floor` (600–1900) = y của bàn chân. `enter`: `none` (mặc định), `fade`, `pop`, `walk_in` (đi từ mép vào) |
+| `props[]` | không | `{name, x, y, scale?, enter?, at?, flip?, layer?, leave?}`. `x, y` = **điểm giữa đáy** đồ vật (px). `scale` 0.2–3, nhân với tỉ lệ của người que trong cảnh (scale 1 = cùng tỉ lệ với người que). `enter`: `draw` (mặc định — tự vẽ nét), `pop`, `fade`, `none` (có sẵn — dùng để giữ một đồ vật qua lần cắt cảnh). `at` = giây tính từ đầu cảnh. `flip: true` lật ngang. `layer`: `back`/`front` (mặc định ghế, bàn, cửa, đèn đường, nhà, cầu thang, mưa nằm sau người que). `leave: {at, kind}`: `fade` (mờ hẳn) hoặc `ghost` (mờ một nửa, nét mảnh còn ~1/3 — "chỉ còn đường viền"); sau giây `leave` đồ vật không còn tính là đè đồ vật khác |
 | `text` | không | `{big, highlight?}` — chữ lớn ≤ 60 ký tự ở vùng 300–620. Không dùng khi phụ đề đặt cao |
 
 Tên sai (tư thế, đồ vật) → `nap-cat` thoát mã 2 và in danh sách tên hợp lệ.
@@ -353,9 +355,9 @@ bộ, chân tay đưa đều, lặp được), `om_dau`, `giang_tay`, `cam_dien_
 và chớp mắt suốt cảnh, kể cả cảnh dài tới 600 s (`nap-cat` truyền độ dài cảnh vào biến `dai`; theo
 timeline, tua tới đâu cũng đúng).
 
-**Đồ vật (19):** `ghe`, `ban`, `dien_thoai`, `hoa_don`, `vi_tien_rong`, `canh_cua`, `dong_ho`,
+**Đồ vật (20):** `ghe`, `ban`, `dien_thoai`, `hoa_don`, `vi_tien_rong`, `canh_cua`, `dong_ho`,
 `den_duong`, `trai_tim_nut`, `dau_hoi`, `bong_den`, `mui_ten_len`, `mui_ten_xuong`, `nha`,
-`gia_dinh`, `sach`, `to_giay_thi`, `mua`, `cau_thang`. Nét = `mau_chu`, điểm nhấn = `mau_nhan`
+`gia_dinh`, `sach`, `to_giay_thi`, `mua`, `con_dao`, `cau_thang`. Nét = `mau_chu`, điểm nhấn = `mau_nhan`
 (từ `kenh.json`), cùng độ dày nét với người que.
 
 **Cảnh nền và màu:** trên nền `nen`, người que đổi sang nét `mau_chu` (mặt tô `mau_nen`). Trên
@@ -507,6 +509,7 @@ hộp chữ, hộp người que) để kiểm và báo cáo.
 | `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
 | `tu_cam` (không bắt buộc) | mảng từ không được lên ảnh bìa (tên công ty, sản phẩm…), cộng với `--banned` của `tao-bia` |
+| `captions` (không bắt buộc) | vị trí phụ đề chủ kênh đã duyệt. Theo kiểu hình: `{"canh": {"day_phu_de": 692, "co_chu": 76}, "nguoi_que": {"day_phu_de": 1300, "co_chu": 64}}` — `canh` cho clip có cảnh quay (kể cả trộn cảnh người que), `nguoi_que` cho clip chỉ có cảnh người que. Dạng phẳng cũ `{"day_phu_de", "co_chu"}` vẫn đọc được, dùng cho mọi clip. `nap-cat` cảnh báo khi `cat.json.captions` khác vị trí đã duyệt; sai dạng thì thoát mã 2 |
 
 Các trường chữ phải là chữ (`"…"`), `tu_cam` phải là mảng chữ; sai kiểu thì `nap-cat` / `tao-bia` thoát mã 2.
 

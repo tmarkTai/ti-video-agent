@@ -207,3 +207,35 @@ test("dòng lệnh: màu kênh sai dạng → mã 2 trước khi dựng trang", 
   assert.match(r.stderr, /mau_nhan.*#RRGGBB/);
   assert.equal(existsSync(join(TMP, "x.jpg")), false);
 });
+
+// ---------------- Task 20 ----------------
+test("B8 nền nhấn chạm dấu của dòng trên (\"Điện\"): tự giãn khoảng dòng đó tới khi hở; không có dấu chạm thì giữ khoảng dòng", { timeout: 120000 }, async () => {
+  // 2612-02: dấu nặng dưới chữ "Điện" chạm nền cam của chữ "hết", mọi phép kiểm vẫn báo đạt
+  const info = await renderCover({ tieu_de: "Điện thoại|[hết]|dung lượng", nhan: "Bin · Ngày 5", kieu: "nen", tu_the: "gai_dau", do_vat: "dien_thoai" }, KENH, join(TMP, "b8.jpg"));
+  assert.ok(info.chamLucDau.some((c) => c.dong === 1 && c.chu === "ệ"), "phải phát hiện dấu nặng của ệ ở khoảng dòng gốc: " + JSON.stringify(info.chamLucDau));
+  assert.ok(info.gianDong.some((g) => g.dong === 2 && g.px > 0), "phải tự giãn khoảng giữa dòng 1 và dòng nhấn: " + JSON.stringify(info.gianDong));
+  assert.deepEqual(info.cham, [], "sau khi giãn dòng không còn dấu nào chạm nền nhấn");
+  assert.equal(info.checks.nhan_khong_cham_dau, true);
+  assert.ok(Object.values(info.checks).every(Boolean), JSON.stringify(info.checks));
+  // không có dấu nào chạm → giữ khoảng dòng gốc 1.05
+  const plain = await renderCover({ tieu_de: "Tài chính|thì [âm]", nhan: "", kieu: "nen", tu_the: "ngoi", do_vat: "vi_tien_rong" }, KENH, join(TMP, "b8-2.jpg"));
+  assert.deepEqual(plain.chamLucDau, []);
+  assert.deepEqual(plain.gianDong, []);
+});
+
+test("D5 dòng tràn vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu so với tối đa", { timeout: 120000 }, async () => {
+  // 2612-05: "Làm …,|người ta|[bảo gì]?" bị từ chối mà không nói dòng nào tràn
+  const shot = join(TMP, "d5.jpg");
+  const info = await renderCover({ tieu_de: "Thất nghiệp rồi,|người ta|[bảo gì]?", nhan: "Bin · Ngày 8", kieu: "nen", tu_the: "gai_dau", do_vat: "gia_dinh" }, KENH, shot);
+  assert.equal(info.checks.vua_chu, false);
+  assert.equal(info.fontSize, 110);
+  assert.equal(info.rongToiDa, 804);
+  assert.equal(info.dong[0].text, "Thất nghiệp rồi,");
+  assert.ok(info.dong[0].rong > 804 && info.dong[1].rong <= 804, JSON.stringify(info.dong));
+  const out = join(TMP, "d5-out.jpg");
+  assert.throws(
+    () => publish({ cover: shot, out, checks: info.checks, result: { dong: info.dong, rongToiDa: info.rongToiDa, fontSize: info.fontSize } }),
+    (e) => /dòng 1 "Thất nghiệp rồi," rộng \d+ px, tối đa 804 px/.test(e.message) && !/dòng 2/.test(e.message),
+  );
+  assert.equal(existsSync(out), false);
+});

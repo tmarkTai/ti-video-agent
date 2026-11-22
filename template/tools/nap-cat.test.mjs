@@ -318,9 +318,145 @@ test("dòng lệnh: tư thế lạ → thoát mã 2, in danh sách tên hợp l�
   assert.match(r.stderr, /"bay" không có\. Tư thế hợp lệ: .*ngoi.*di_bo/);
 });
 
-test("đủ 12 tư thế và 19 đồ vật đã hứa", async () => {
+test("đủ 12 tư thế và 20 đồ vật đã hứa", async () => {
   const { POSE_NAMES, PROP_NAMES } = await import("./hinh-nguoi-que.mjs");
   for (const k of ["dung_ke", "chi_tay", "vay", "gai_dau", "gio_tay", "ngoi", "cui_dau", "nhin_len", "di_bo", "om_dau", "giang_tay", "cam_dien_thoai"]) assert.ok(POSE_NAMES.includes(k), k);
-  for (const k of ["ghe", "ban", "dien_thoai", "hoa_don", "vi_tien_rong", "canh_cua", "dong_ho", "den_duong", "trai_tim_nut", "dau_hoi", "bong_den", "mui_ten_len", "mui_ten_xuong", "nha", "gia_dinh", "sach", "to_giay_thi", "mua", "cau_thang"])
+  for (const k of ["ghe", "ban", "dien_thoai", "hoa_don", "vi_tien_rong", "canh_cua", "dong_ho", "den_duong", "trai_tim_nut", "dau_hoi", "bong_den", "mui_ten_len", "mui_ten_xuong", "nha", "gia_dinh", "sach", "to_giay_thi", "mua", "con_dao", "cau_thang"])
     assert.ok(PROP_NAMES.includes(k), k);
+});
+
+// ---------------- Task 20: bài học từ các clip đã dựng ----------------
+const KENH_TAP = { ...KENH, ten_nhan_vat: "Bin", nhan_tap: "Ngày {n}" };
+const nen = (start, end, extra = {}) => ({ start, end, bg: "nen", figure: { pose: "dung_ke", side: "left" }, props: [], ...extra });
+
+test("A7 đồ vật đã leave không tính là đè đồ vật hiện sau giây leave", () => {
+  const cut = (props) => ({ duration: 4, voice: null, scenes: [nen(0, 4, { figure: null, props })] });
+  // hoá đơn rời cảnh ngay từ giây 0, ví hiện ở 0,5 s đúng chỗ đó (2611-01: báo che nhau 82 %)
+  let r = validateCut(cut([{ name: "hoa_don", x: 760, y: 1000, leave: { at: 0 } }, { name: "vi_tien_rong", x: 760, y: 1000, at: 0.5 }]), KENH);
+  assert.deepEqual(r.errors, [], JSON.stringify(r.errors));
+  // mờ thành bóng ở 1 s, đồ vật kia hiện ở 2 s → không tính
+  r = validateCut(cut([{ name: "nha", x: 760, y: 1000, scale: 0.6, leave: { at: 1, kind: "ghost" } }, { name: "cau_thang", x: 760, y: 1000, scale: 0.6, at: 2 }]), KENH);
+  assert.deepEqual(r.errors, [], JSON.stringify(r.errors));
+  // còn cùng lúc trên khung (rời ở 2 s, cái kia hiện ở 1 s) → vẫn lỗi
+  r = validateCut(cut([{ name: "nha", x: 760, y: 1000, scale: 0.6, leave: { at: 2 } }, { name: "cau_thang", x: 760, y: 1000, scale: 0.6, at: 1 }]), KENH);
+  assert.ok(r.errors.some((m) => /che nhau/.test(m)), JSON.stringify(r.errors));
+});
+
+test("B7 figure:null đi xuống composition là \"none\", và \"none\" có trong danh sách tư thế của canh-nen.html", () => {
+  const cut = { duration: 6, voice: null, scenes: [nen(0, 3, { figure: null }), nen(3, 6)] };
+  assert.deepEqual(validateCut(cut, KENH).errors, []);
+  const html = applyBlocks(SKELETON, buildBlocks(cut, KENH));
+  const comp = readFileSync(join(ROOT, "compositions/canh-nen.html"), "utf8");
+  const decl = JSON.parse(comp.match(/data-composition-variables='([\s\S]*?)'/)[1]);
+  const enums = Object.fromEntries(decl.filter((d) => d.type === "enum").map((d) => [d.id, d.options.map((o) => o.value)]));
+  const hosts = [...html.matchAll(/data-composition-src="compositions\/canh-nen\.html"\s+data-variable-values='([^']*)'/g)].map((m) => JSON.parse(m[1].replace(/&#39;/g, "'").replace(/&amp;/g, "&")));
+  assert.equal(hosts.length, 2);
+  assert.equal(hosts[0].tu_the, "none");
+  // runtime HyperFrames đổi giá trị enum lạ về mặc định (dung_ke) → người que hiện ra dưới thẻ tiêu đề
+  for (const h of hosts) for (const [k, opts] of Object.entries(enums)) if (h[k] != null) assert.ok(opts.includes(h[k]), `${k}="${h[k]}" không có trong ${opts.join(",")}`);
+});
+
+test("B7 hộp thẻ tiêu đề ước đúng như Chrome (±6 px)", async () => {
+  const { titleBox } = await import("./nap-cat.mjs");
+  // số đo thật bằng Chrome của HyperFrames (đáy chữ, không tính viền)
+  const cases = [
+    ["Ở ngoài kia, ai đang gồng một mình?", "gồng", true, 760, 3],
+    ["Quay clip mà điện thoại hết dung lượng", "hết dung lượng", true, 870, 3],
+    ["Ai mà nghe một thằng Bin khóc?", "Bin khóc?", false, 655, 3],
+    ["Thi xong rồi, mình ẩu thiệt", "ẩu", true, 643, 2],
+    ["Ở tuổi 40, mình bắt đầu lại từ số 0 — được không?", "số 0", true, 877, 4],
+  ];
+  for (const [text, hl, tag, y1, lines] of cases) {
+    const b = titleBox(text, hl, tag);
+    assert.ok(Math.abs(b.y1 - 7 - y1) <= 6, `${text}: ${b.y1 - 7} ≠ ${y1}`);
+    assert.equal(b.lines, lines, text);
+  }
+});
+
+test("B7 --kiem bắt thẻ tiêu đề đè người que (cảnh nền và stickman)", () => {
+  // 2611-02: phụ đề cao, người que nhìn lên ở giữa, sàn 1480, dưới thẻ tiêu đề 0–2,95 s
+  const cut = (first) => ({
+    duration: 8,
+    tap: 4,
+    voice: null,
+    captions: { day_phu_de: 1300, co_chu: 64 },
+    title: { text: "Ở ngoài kia, ai đang gồng một mình?", highlight: "gồng", start: 0, end: 2.95 },
+    scenes: [first, { start: 2.95, end: 8, bg: "nen", figure: { pose: "nhin_len", side: "center", floor: 1480 }, props: [] }],
+  });
+  const bad = validateCut(cut({ start: 0, end: 2.95, bg: "nen", figure: { pose: "nhin_len", side: "center", floor: 1480 }, props: [] }), KENH_TAP).errors;
+  assert.ok(bad.some((m) => /scenes #1: .*thẻ tiêu đề/.test(m)), bad.join("\n"));
+  // cảnh trống dưới thẻ (cách đã sửa ở 2611-02) → sạch
+  assert.deepEqual(validateCut(cut({ start: 0, end: 2.95, bg: "nen", figure: null, props: [] }), KENH_TAP).errors, []);
+  // đồ vật cao dưới thẻ tiêu đề, hiện trong lúc thẻ còn → lỗi; hiện sau title.end → không
+  const prop = (at) => cut({ start: 0, end: 2.95, bg: "nen", figure: null, props: [{ name: "den_duong", x: 300, y: 1450, at }] });
+  assert.ok(validateCut(prop(0.5), KENH_TAP).errors.some((m) => /den_duong.*thẻ tiêu đề/.test(m)));
+  // người que nhỏ (stickman) cao 900 trong lúc thẻ tiêu đề còn hiện → lỗi; cao 300 (mặc định) → không
+  const c = base();
+  c.stickman[0].height = 900;
+  assert.ok(ok(c).some((m) => /stickman #1: .*thẻ tiêu đề/.test(m)), JSON.stringify(ok(c)));
+  assert.deepEqual(ok(base()), []);
+});
+
+test("A19 không để hở hình trước thẻ kết: cảnh cuối phải kéo tới endcard.start (hở > 0,05 s → lỗi)", () => {
+  // 2611-01: cảnh quay hết ở 55,43, thẻ kết từ 55,61, phần giữa chỉ là nền trống
+  const cut = (videoEnd) => ({
+    duration: 12,
+    voice: null,
+    video: [{ src: "media/a.mp4", in: 0, out: videoEnd, at: 0 }],
+    scenes: [{ start: videoEnd, end: 12, bg: "nen", figure: null, props: [] }],
+    endcard: { start: 9.5 },
+  });
+  const errs = ok(cut(9.32));
+  assert.ok(errs.some((m) => /hở hình 0.18s trước thẻ kết/.test(m)), JSON.stringify(errs));
+  assert.deepEqual(ok(cut(9.46)), []); // hở 0,04 s: bỏ qua
+  assert.deepEqual(ok(cut(9.5)), []);
+  // cảnh người que (có người que hoặc đồ vật) kéo tới thẻ kết cũng được
+  const s = cut(9.32);
+  s.scenes = [{ start: 9.32, end: 12, bg: "nen", figure: { pose: "vay", side: "left" }, props: [] }];
+  assert.deepEqual(ok(s), []);
+});
+
+test("D2 --kiem bắt đồ vật tràn mép khung", () => {
+  // 2612-05: gia_dinh scale 1.2 tràn mép phải; đã sửa thành scale 0.75, x 760
+  const cut = (p) => ({ duration: 4, voice: null, captions: { day_phu_de: 1300, co_chu: 64 }, scenes: [nen(0, 4, { figure: { pose: "gai_dau", side: "left", floor: 1480 }, props: [p] })] });
+  const errs = validateCut(cut({ name: "gia_dinh", x: 860, y: 1480, scale: 1.2 }), KENH).errors;
+  assert.ok(errs.some((m) => /gia_dinh.*tràn mép phải/.test(m)), errs.join("\n"));
+  assert.deepEqual(validateCut(cut({ name: "gia_dinh", x: 760, y: 1480, scale: 0.75 }), KENH).errors, []);
+  // mưa phủ cả khung là chủ ý
+  assert.deepEqual(validateCut(cut({ name: "mua", x: 540, y: 1480, scale: 2 }), KENH).errors.filter((m) => /tràn/.test(m)), []);
+});
+
+test("D3 tư thế gai_dau đã có dấu hỏi: thêm đồ vật dau_hoi thì báo (cảnh và bìa)", () => {
+  const cut = (pose) => ({ duration: 4, voice: null, scenes: [nen(0, 4, { figure: { pose, side: "left" }, props: [{ name: "dau_hoi", x: 800, y: 1000 }] })] });
+  assert.ok(validateCut(cut("gai_dau"), KENH).errors.some((m) => /gai_dau.*dau_hoi/.test(m)));
+  assert.deepEqual(validateCut(cut("nhin_len"), KENH).errors, []);
+  const cv = validateCut({ ...cut("nhin_len"), cover: { title: "Ai mà [nghe]", kieu: "nen", pose: "gai_dau", prop: "dau_hoi" } }, KENH).errors;
+  assert.ok(cv.some((m) => /cover\..*gai_dau.*dau_hoi/.test(m)), cv.join("\n"));
+});
+
+test("D4 có đồ vật con_dao, dùng được trong cảnh và trên bìa", async () => {
+  const { PROPS, PROP_NAMES } = await import("./hinh-nguoi-que.mjs");
+  assert.ok(PROP_NAMES.includes("con_dao"));
+  assert.equal(PROPS.con_dao.ten, "Con dao");
+  for (const f of ["canh-nen.html", "bia.html"]) assert.match(readFileSync(join(ROOT, "compositions", f), "utf8"), /data-prop="con_dao"/, f);
+  assert.match(readFileSync(join(ROOT, "docs/nguoi-que-va-do-vat.svg"), "utf8"), />con_dao</);
+  assert.deepEqual(validateCut({ duration: 4, voice: null, scenes: [nen(0, 4, { props: [{ name: "con_dao", x: 800, y: 1000, at: 1 }] })] }, KENH).errors, []);
+});
+
+test("D6 vị trí phụ đề đã duyệt theo kiểu hình: kenh.json.captions {canh, nguoi_que} hoặc dạng phẳng cũ", async () => {
+  const { approvedCaptions } = await import("./nap-cat.mjs");
+  const theoKieu = { ...KENH, captions: { canh: { day_phu_de: 692, co_chu: 76 }, nguoi_que: { day_phu_de: 1300, co_chu: 64 } } };
+  const phang = { ...KENH, captions: { day_phu_de: 692, co_chu: 76 } };
+  const quay = base();
+  const nq = { duration: 4, voice: null, scenes: [nen(0, 4)] };
+  assert.deepEqual(approvedCaptions(theoKieu, quay), { kieu: "canh", day_phu_de: 692, co_chu: 76 });
+  assert.deepEqual(approvedCaptions(theoKieu, nq), { kieu: "nguoi_que", day_phu_de: 1300, co_chu: 64 });
+  assert.deepEqual(approvedCaptions(phang, nq), { kieu: "nguoi_que", day_phu_de: 692, co_chu: 76 });
+  assert.equal(approvedCaptions(KENH, nq), null);
+  // clip người que đặt phụ đề khác vị trí đã duyệt → cảnh báo (không chặn)
+  const lech = { ...nq, captions: { day_phu_de: 692, co_chu: 76 } };
+  assert.ok(validateCut(lech, theoKieu).warnings.some((m) => /captions.*đã duyệt.*nguoi_que.*1300/.test(m)));
+  assert.ok(!validateCut({ ...nq, captions: { day_phu_de: 1300, co_chu: 64 }, scenes: [nen(0, 4, { figure: { pose: "dung_ke", side: "left", floor: 1480 } })] }, theoKieu).warnings.some((m) => /đã duyệt/.test(m)));
+  // dạng sai → lỗi kenh.json
+  assert.ok(validateCut(nq, { ...KENH, captions: { canh: { day_phu_de: "cao" } } }).errors.some((m) => /kenh\.json: captions/.test(m)));
 });

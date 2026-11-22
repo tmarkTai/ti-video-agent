@@ -187,6 +187,7 @@ export function validateCover(c, { scanText = null, banned = [] } = {}) {
   if (c.prop != null && c.prop !== "") {
     if (!PROP_NAMES.includes(c.prop)) errors.push(`prop "${c.prop}" không có. Đồ vật hợp lệ: ${PROP_NAMES.join(", ")}.`);
     else if (kieu !== "nen") warnings.push("prop chỉ dùng cho kiểu nen — bỏ qua.");
+    else if (pose === "gai_dau" && c.prop === "dau_hoi") errors.push("pose gai_dau đã có sẵn dấu hỏi trên đầu — prop dau_hoi thành hai dấu hỏi. Đổi prop (vd. bong_den) hoặc tư thế (nhin_len).");
   }
   if (kieu === "toi" || kieu === "canh") {
     const st = c.still;

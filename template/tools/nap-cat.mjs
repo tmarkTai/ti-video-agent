@@ -45,6 +45,31 @@ export function captionBand(cut) {
   return { x0: 120, x1: 780, y0: H - day - Math.round(co * 1.28 + 34), y1: H - day + 12 };
 }
 
+/** Kiểu hình của clip để chọn vị trí phụ đề đã duyệt: có cảnh quay → "canh", chỉ cảnh người que → "nguoi_que". */
+export const clipKieu = (cut) => (cut && Array.isArray(cut.video) && cut.video.length ? "canh" : "nguoi_que");
+const CAP_OK = (o) => o && typeof o === "object" && !Array.isArray(o) &&
+  (o.day_phu_de == null || (isNum(o.day_phu_de) && o.day_phu_de >= 692 && o.day_phu_de <= 1400)) &&
+  (o.co_chu == null || (isNum(o.co_chu) && o.co_chu >= 56 && o.co_chu <= 96)) && (isNum(o.day_phu_de) || isNum(o.co_chu));
+/** kenh.json.captions có đúng dạng không: phẳng {day_phu_de, co_chu} (cũ) hoặc theo kiểu hình {canh: {…}, nguoi_que: {…}}. */
+export function kenhCaptionsOk(c) {
+  if (c == null) return true;
+  if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+  if ("canh" in c || "nguoi_que" in c) return Object.entries(c).every(([k, v]) => (k === "canh" || k === "nguoi_que") && CAP_OK(v));
+  return CAP_OK(c);
+}
+/**
+ * Vị trí phụ đề chủ kênh đã duyệt cho clip này (kenh.json.captions), hoặc null khi chưa duyệt.
+ * Dạng theo kiểu hình {canh, nguoi_que}: lấy mục đúng kiểu của clip. Dạng phẳng cũ: dùng cho mọi clip.
+ */
+export function approvedCaptions(kenh, cut) {
+  const c = kenh && typeof kenh === "object" ? kenh.captions : null;
+  if (!kenhCaptionsOk(c) || !c) return null;
+  const kieu = clipKieu(cut);
+  const pick = "canh" in c || "nguoi_que" in c ? c[kieu] : c;
+  if (!pick) return null;
+  return { kieu, day_phu_de: isNum(pick.day_phu_de) ? pick.day_phu_de : 692, co_chu: isNum(pick.co_chu) ? pick.co_chu : 76 };
+}
+
 /**
  * Bố cục một cảnh người que: mặt sàn, cỡ người que, hộp người que và hộp từng đồ vật (px).
  * Phụ đề ở nửa dưới (mặc định) → người que đứng ngay trên dải phụ đề; phụ đề đặt cao → người que
@@ -78,7 +103,86 @@ export function sceneLayout(cut, sc) {
   });
   return { band, floor, height: Math.round(height), u, cx, figBox, coreBox, propBoxes, low };
 }
+// ---- thẻ tiêu đề (compositions/title.html): ước hộp chữ để kiểm đè người que, không cần trình duyệt ----
+// Bề rộng ký tự của Be Vietnam Pro Black (phần nghìn em, đã tính giãn chữ −0,015 em của title.html),
+// đo bằng Chrome của HyperFrames ở 90 px.
+// Chữ có dấu tính như chữ gốc (lệch < 1 px), trừ ư / ơ có râu. Ký tự lạ tính 0,62 em.
+const GLYPH = (() => {
+  const m = {};
+  const put = (chars, ws) => [...chars].forEach((c, i) => (m[c] = ws[i]));
+  put("abcdefghijklmnopqrstuvwxyz", [663, 654, 616, 654, 610, 409, 655, 610, 302, 304, 613, 295, 883, 600, 648, 654, 663, 438, 532, 429, 588, 629, 916, 625, 591, 518]);
+  put("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [776, 718, 768, 751, 641, 636, 780, 733, 297, 493, 725, 641, 897, 745, 815, 687, 814, 726, 691, 695, 731, 766, 1086, 787, 739, 656]);
+  put("0123456789", [701, 446, 658, 679, 711, 681, 698, 623, 675, 698]);
+  put(" đĐưƯơƠ", [215, 684, 767, 655, 788, 672, 815]);
+  put(".,?!:;'\"-–—…()%/&+", [315, 322, 638, 366, 353, 360, 236, 425, 591, 703, 854, 939, 448, 448, 870, 409, 763, 666]);
+  return m;
+})();
+const glyphEm = (ch) => {
+  if (GLYPH[ch] != null) return GLYPH[ch] / 1000;
+  const base = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return (GLYPH[base] != null ? GLYPH[base] : 620) / 1000;
+};
+// số đo của title.html: chữ 90 px, dòng 1,22; mỗi từ là inline-block có đệm trên 0,08 em;
+// cụm nhấn đệm 0,08/0,2/0,04 em + lề 0,04 em hai bên; nhãn 38 px × 1,3 + đệm 22 px, cách tiêu đề 34 px; viền chữ 7 px.
+export const TITLE_BOX = { x0: 128, maxW: 652, y0: 300, fs: 90, lh: 1.22, tag: 38 * 1.3 + 22, gap: 34, stroke: 7 };
+const wordPx = (w, fs = TITLE_BOX.fs) => [...w].reduce((n, ch) => n + glyphEm(ch) * fs, 0);
+
+/**
+ * Hộp chữ (px) của thẻ tiêu đề: { x0, y0, x1, y1, lines }. text = câu tiêu đề, highlight = cụm nhấn,
+ * hasTag = có nhãn tập phía trên. Ngắt dòng như trình duyệt (từng từ là một khối, cụm nhấn là một khối
+ * và tự xuống dòng bên trong khi rộng quá dòng). Lệch so với Chrome vài px.
+ */
+export function titleBox(text, highlight = "", hasTag = false) {
+  const B = TITLE_BOX;
+  const fs = B.fs;
+  const line = fs * B.lh;
+  const space = glyphEm(" ") * fs;
+  let s = String(text || "").normalize("NFC");
+  if (highlight && s.includes(highlight)) s = s.replace(highlight, () => `[${highlight}]`);
+  const items = [];
+  for (const part of s.split(/(\[[^\]]+\])/).filter(Boolean)) {
+    if (part.startsWith("[")) items.push({ hl: true, words: part.slice(1, -1).split(/\s+/).filter(Boolean) });
+    else part.split(/\s+/).filter(Boolean).forEach((w) => items.push({ hl: false, w: wordPx(w) }));
+  }
+  const pad = 0.4 * fs + 0.08 * fs; // đệm trái phải + lề của cụm nhấn
+  const rows = []; // { w, h }
+  let cur = null;
+  const push = (w, h) => {
+    if (cur && cur.w > 0 && cur.w + space + w <= B.maxW + 0.5) {
+      cur.w += space + w;
+      cur.h = Math.max(cur.h, h);
+    } else rows.push((cur = { w, h }));
+  };
+  for (const it of items) {
+    if (!it.hl) {
+      push(it.w, line + 0.08 * fs);
+      continue;
+    }
+    // cụm nhấn: chia dòng bên trong khối (bề rộng tối đa = dòng − đệm)
+    const inner = [];
+    for (const w of it.words.map((x) => wordPx(x))) {
+      if (inner.length && inner[inner.length - 1] + space + w <= B.maxW - pad + 0.5) inner[inner.length - 1] += space + w;
+      else inner.push(w);
+    }
+    const w = Math.min(B.maxW, Math.max(...inner) + pad);
+    const h = inner.length * line + 0.12 * fs;
+    if (inner.length > 1) rows.push((cur = { w: B.maxW, h }));
+    else push(w, h);
+  }
+  const top = B.y0 + (hasTag ? B.tag + B.gap : 0);
+  const height = rows.reduce((n, r) => n + r.h, 0);
+  const width = rows.reduce((n, r) => Math.max(n, r.w), 0);
+  return { x0: B.x0 - B.stroke, y0: top - B.stroke, x1: B.x0 + width + B.stroke, y1: top + height + B.stroke, lines: rows.length };
+}
+
 const hit = (a, b) => a && b && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** Hộp (px) của người que nhỏ đè cảnh quay — như compositions/stickman.html (đáy cách mép dưới 380 px). */
+export function stickmanBox(s) {
+  const cao = isNum(s.height) ? s.height : 300;
+  const w = Math.round((cao * 400) / 600);
+  const x0 = s.side === "right" ? W - 192 - w : s.side === "center" ? Math.round((W - w) / 2) : 120;
+  return { x0, x1: x0 + w, y0: H - 380 - cao, y1: H - 380 };
+}
 const EPS = 1e-3;
 // Màu kênh: khoá trong kenh.json → biến CSS (mặc định = bảng màu trong style.css)
 export const COLOR_KEYS = { mau_nhan: "--mau-nhan", mau_chu: "--mau-chu", mau_nen: "--mau-nen", mau_tieu_de: "--mau-tieu-de" };
@@ -136,15 +240,21 @@ export const TITLE_MAX_CHARS = 120;
 // tỉ lệ che nhau (phần giao / hộp nhỏ hơn): trên mức nhỏ → cảnh báo; quá nửa (cùng lớp) → lỗi
 export const OVERLAP_WARN = 0.08;
 export const OVERLAP_FAIL = 0.5;
+// đồ vật được ló ra ngoài mép khung tối đa ngần này (px) — hộp đồ vật đã gồm nửa nét vẽ
+export const EDGE_TOL = 4;
+// hở hình trước thẻ kết tối đa (giây): cảnh cuối phải kéo tới endcard.start
+export const ENDCARD_GAP_TOL = 0.05;
 // đồ vật phủ cả khung (mưa) không tính chồng lấn
 const OVERLAY_PROPS = new Set(["mua"]);
 const BACK_PROPS = new Set(["ghe", "ban", "canh_cua", "den_duong", "nha", "cau_thang", "mua"]);
 const propLayer = (p) => (p.layer === "back" || (p.layer !== "front" && BACK_PROPS.has(p.name)) ? "back" : "front");
-// khoảng thời gian (giây trong cảnh) đồ vật có trên khung: từ lúc hiện tới lúc mờ hẳn (ghost vẫn còn)
+// khoảng thời gian (giây trong cảnh) đồ vật được tính là có trên khung: từ lúc hiện tới giây leave.
+// Sau giây leave đồ vật đang mờ đi (fade) hoặc chỉ còn bóng viền (ghost): không tính là đè đồ vật khác.
+// leave trước lúc hiện (vd. leave.at = 0) → khoảng rỗng, không bao giờ tính.
 const propSpan = (p, i, len) => {
   const enter = p.enter || "draw";
   const s = enter === "none" ? 0 : isNum(p.at) ? p.at : 0.3 + 0.2 * i;
-  const e = p.leave && isNum(p.leave.at) && (p.leave.kind || "fade") === "fade" ? p.leave.at + 0.6 : len;
+  const e = p.leave && isNum(p.leave.at) ? p.leave.at : len;
   return [s, e];
 };
 const overlapRatio = (a, b) => {
@@ -178,6 +288,14 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (sorted[k].s < sorted[k - 1].e - EPS) err(`${where}: đoạn #${sorted[k - 1].i + 1} và #${sorted[k].i + 1} chồng lên nhau.`);
     }
   };
+
+  // thẻ tiêu đề: hộp chữ và lúc hiện — người que / đồ vật nằm dưới thẻ trong lúc đó là lỗi
+  const T0 = cut.title;
+  const TT =
+    T0 && typeof T0 === "object" && typeof T0.text === "string" && isNum(T0.start) && isNum(titleEnd(T0))
+      ? { s: T0.start, e: titleEnd(T0), box: titleBox(T0.text, typeof T0.highlight === "string" ? T0.highlight : "", !!episodeLabel(kenh && typeof kenh === "object" ? kenh : {}, cut.tap)) }
+      : null;
+  const underTitle = (box) => `nằm dưới thẻ tiêu đề (chữ tới y ${Math.round(TT.box.y1)}, x ${Math.round(TT.box.x0)}–${Math.round(TT.box.x1)}) lúc ${num(TT.s)}–${num(TT.e)}s, hộp y ${Math.round(box.y0)}–${Math.round(box.y1)}`;
 
   // cảnh người que (cảnh "nen" tự phủ hình, không cần cảnh quay)
   const scenes = Array.isArray(cut.scenes) ? cut.scenes : cut.scenes == null ? [] : (err("scenes phải là mảng."), []);
@@ -217,6 +335,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
         if (l && l.kind != null && !PROP_LEAVE.includes(l.kind)) err(`${pw}: leave.kind phải là "fade" hoặc "ghost".`);
       }
     });
+    if (f && f.pose === "gai_dau" && props.some((p) => p && p.name === "dau_hoi"))
+      err(`${w}: tư thế gai_dau đã có sẵn dấu hỏi trên đầu — thêm đồ vật dau_hoi thành hai dấu hỏi. Bỏ đồ vật dau_hoi hoặc đổi tư thế (nhin_len).`);
     if (sc.text != null) {
       const t = sc.text;
       if (typeof t !== "object" || typeof t.big !== "string" || !t.big.trim()) err(`${w}: text.big phải là chữ, không để trống.`);
@@ -232,8 +352,21 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (hit(L.figBox, L.band)) err(`${w}: người que (y ${Math.round(L.figBox.y0)}–${Math.round(L.figBox.y1)}) đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}). Giảm figure.height hoặc bỏ figure.floor.`);
     if (sc.text && sc.text.big && hit(L.figBox, BIG_TEXT_ZONE)) err(`${w}: người que (đỉnh y ${Math.round(L.figBox.y0)}) đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}). Giảm figure.height.`);
     if (L.figBox && L.figBox.y0 < 150) warnings.push(`${w}: đầu người que lên tới y ${Math.round(L.figBox.y0)} — có thể bị thanh trên cùng của nền tảng che.`);
+    // trong lúc thẻ tiêu đề còn hiện (giây trong cảnh)
+    const tWin = TT && sc.start < TT.e - EPS && TT.s < sc.end - EPS ? [TT.s - sc.start, TT.e - sc.start] : null;
+    if (tWin && hit(L.figBox, TT.box))
+      err(`${w}: người que ${underTitle(L.figBox)} — thẻ tiêu đề sẽ đè người que. Để cảnh dưới thẻ trống (figure: null), cho cảnh người que bắt đầu từ title.end, hoặc hạ figure.floor / giảm figure.height.`);
     L.propBoxes.forEach((b, j) => {
       if (!b) return;
+      if (tWin && hit(b, TT.box)) {
+        const [ps, pe] = propSpan(props[j], j, len);
+        if (Math.min(pe, tWin[1]) > Math.max(ps, tWin[0])) err(`${w} props #${j + 1} (${props[j].name}): ${underTitle(b)} — thẻ tiêu đề sẽ đè đồ vật. Cho đồ vật hiện sau title.end (at) hoặc dời xuống.`);
+      }
+      if (!OVERLAY_PROPS.has(props[j].name) && !(b.x1 < 0 || b.x0 > W || b.y1 < 0 || b.y0 > H)) {
+        const over = [["trái", -b.x0], ["phải", b.x1 - W], ["trên", -b.y0], ["dưới", b.y1 - H]].filter(([, d]) => d > EDGE_TOL);
+        if (over.length)
+          err(`${w} props #${j + 1} (${props[j].name}): tràn mép ${over.map(([k, d]) => `${k} ${Math.round(d)} px`).join(", ")} (hộp x ${Math.round(b.x0)}–${Math.round(b.x1)}, y ${Math.round(b.y0)}–${Math.round(b.y1)}; khung 0–${W} × 0–${H}) — dời x/y hoặc giảm scale.`);
+      }
       if (hit(b, L.band)) err(`${w} props #${j + 1} (${props[j].name}): đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}); hộp đồ vật y ${Math.round(b.y0)}–${Math.round(b.y1)}.`);
       if (sc.text && sc.text.big && hit(b, BIG_TEXT_ZONE)) err(`${w} props #${j + 1} (${props[j].name}): đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}).`);
       if (b.x1 < 0 || b.x0 > W || b.y1 < 0 || b.y0 > H) warnings.push(`${w} props #${j + 1} (${props[j].name}): nằm ngoài khung hình.`);
@@ -288,6 +421,15 @@ export function validateCut(cut, kenh = {}, opt = {}) {
         t = Math.max(t, e);
       }
       if (t < dur - EPS) err(`video: hở từ ${num(t)}s tới ${num(dur)}s (hết clip) — chỗ hở sẽ ra màn hình đen. Kéo dài đoạn cuối, thêm đoạn hình hoặc một cảnh người que bg "nen".`);
+      // trước thẻ kết: cảnh nền trống (không người que, không đồ vật, không chữ) không tính là có hình
+      const ec = cut.endcard && isNum(cut.endcard.start) ? cut.endcard.start : null;
+      if (ec != null) {
+        const filled = scenes.filter((x) => x && (x.bg || "nen") === "nen" && isNum(x.start) && isNum(x.end) && (x.figure || (Array.isArray(x.props) && x.props.length) || (x.text && x.text.big)));
+        const ends = video.map((v) => [v.at, v.at + v.out - v.in]).concat(filled.map((x) => [x.start, x.end])).filter(([s]) => s < ec - EPS).map(([, e]) => e);
+        const last = ends.length ? Math.max(...ends) : null;
+        if (last != null && ec - last > ENDCARD_GAP_TOL + EPS)
+          err(`video: hở hình ${num(ec - last)}s trước thẻ kết (${num(last)}–${num(ec)}s chỉ có nền trống) — kéo đoạn cảnh quay hoặc cảnh người que cuối tới endcard.start ${num(ec)}s (thiếu cảnh quay thì thêm một cảnh người que).`);
+      }
     }
   }
 
@@ -342,6 +484,10 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (!POSES.includes(s.pose)) err(`${w}: pose "${s.pose}" không có. Tư thế hợp lệ: ${POSES.join(", ")}.`);
     if (!SIDES.includes(s.side || "left")) err(`${w}: side phải là left, right hoặc center.`);
     if (s.height != null && (!isNum(s.height) || s.height < 200 || s.height > 900)) err(`${w}: height phải trong khoảng 200..900.`);
+    if (TT && s.start < TT.e - EPS && TT.s < s.end - EPS && POSES.includes(s.pose)) {
+      const b = stickmanBox(s);
+      if (hit(b, TT.box)) err(`${w}: người que ${underTitle(b)} — thẻ tiêu đề sẽ đè người que. Cho người que hiện từ title.end hoặc giảm height.`);
+    }
   });
 
   // thẻ
@@ -401,6 +547,16 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   else if (kenh) {
     for (const k of KENH_TEXT_KEYS) if (kenh[k] != null && typeof kenh[k] !== "string") err(`kenh.json: ${k} phải là chữ, đang là ${JSON.stringify(kenh[k])}.`);
     if (kenh.tu_cam != null && (!Array.isArray(kenh.tu_cam) || !kenh.tu_cam.every((x) => typeof x === "string"))) err("kenh.json: tu_cam phải là mảng chữ, vd. [\"tên công ty\", \"tên sản phẩm\"].");
+    if (!kenhCaptionsOk(kenh.captions))
+      err(`kenh.json: captions phải là {"day_phu_de", "co_chu"} hoặc theo kiểu hình {"canh": {…}, "nguoi_que": {…}} (day_phu_de 692..1400, co_chu 56..96), đang là ${JSON.stringify(kenh.captions)}.`);
+    else {
+      const ap = approvedCaptions(kenh, cut);
+      const cc = cut.captions && typeof cut.captions === "object" ? cut.captions : {};
+      const d = isNum(cc.day_phu_de) ? cc.day_phu_de : 692;
+      const c = isNum(cc.co_chu) ? cc.co_chu : 76;
+      if (ap && (ap.day_phu_de !== d || ap.co_chu !== c))
+        warnings.push(`captions (${d}/${c}) khác vị trí phụ đề đã duyệt cho clip ${ap.kieu} trong kenh.json (${ap.day_phu_de}/${ap.co_chu}) — lấy đúng giá trị đã duyệt (ti-dung mục 4).`);
+    }
     let colorsOk = true;
     for (const k of Object.keys(COLOR_KEYS)) {
       if (kenh[k] == null) continue;
