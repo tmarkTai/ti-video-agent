@@ -1,0 +1,172 @@
+{
+  "mau_ngay": {
+    "0500-1": {
+      "ai": "Em đọc",
+      "lich": "05:00",
+      "thu_tu": 1,
+      "viec": "Kiểm tra TikTok Studio: nhiệm vụ, thông báo, comment mới"
+    },
+    "0500-2": {
+      "ai": "Em đọc",
+      "lich": "05:00",
+      "thu_tu": 2,
+      "viec": "Kiểm tra Fanpage: hộp thư, việc cần làm, kế hoạch tuần"
+    },
+    "0500-3": {
+      "ai": "Em đọc",
+      "lich": "05:00",
+      "thu_tu": 3,
+      "viec": "Kiểm lại việc anh báo xong, chuyển việc tồn hôm qua sang hôm nay"
+    },
+    "0500-4": {
+      "ai": "Em soạn, anh duyệt",
+      "lich": "05:00",
+      "thu_tu": 4,
+      "viec": "Tìm 3 đến 5 clip mới, soạn comment chờ anh duyệt"
+    },
+    "0500-5": {
+      "ai": "Em ghi",
+      "lich": "05:00",
+      "thu_tu": 5,
+      "viec": "Ghi việc anh cần làm trong ngày lên bảng này"
+    },
+    "1400-1": {
+      "ai": "Anh tự làm",
+      "lich": "14:00",
+      "thu_tu": 6,
+      "viec": "Mở link và like các clip em đã chọn"
+    },
+    "1400-2": {
+      "ai": "Em đăng",
+      "lich": "14:00",
+      "thu_tu": 7,
+      "viec": "Đăng nguyên văn các comment anh đã bấm Duyệt, tối đa 5 câu"
+    },
+    "1400-3": {
+      "ai": "Em soạn, anh duyệt",
+      "lich": "14:00",
+      "thu_tu": 8,
+      "viec": "Trả lời comment và tin nhắn trên kênh mình"
+    },
+    "1400-4": {
+      "ai": "Anh tự làm",
+      "lich": "14:00",
+      "thu_tu": 9,
+      "viec": "Nhiệm vụ cần tài khoản, tiền hoặc điều khoản"
+    },
+    "1400-5": {
+      "ai": "Em ghi",
+      "lich": "14:00",
+      "thu_tu": 10,
+      "viec": "Đọc góp ý của anh, tìm thêm clip, ghi báo cáo phiên"
+    }
+  },
+  "quy_tac": {
+    "01": {
+      "cach_lam": "Trợ lý không bấm like, follow, chia sẻ. Thao tác do trợ lý bấm trong Chrome vẫn có thể bị coi là tự động, nên chủ kênh tự bấm theo danh sách trợ lý soạn.",
+      "nen_tang": "TikTok",
+      "quy_tac": "Không tạo tương tác giả và không dùng công cụ tự động để tăng like, follow hay comment.",
+      "thu_tu": 1,
+      "trang_thai": "Cần lưu ý"
+    },
+    "02": {
+      "cach_lam": "Trợ lý xem clip ít nhất 20 giây rồi mới soạn comment, và chỉ chọn clip đúng ngách của kênh.",
+      "nen_tang": "TikTok",
+      "quy_tac": "Tương tác phải chân thực, xuất phát từ nội dung đã xem.",
+      "thu_tu": 2,
+      "trang_thai": "Đạt"
+    },
+    "03": {
+      "cach_lam": "Mỗi comment viết riêng cho một clip, chủ kênh duyệt trước khi đăng, tối đa 5 comment mỗi phiên.",
+      "nen_tang": "TikTok",
+      "quy_tac": "Không spam: không comment lặp lại, vô nghĩa hoặc hàng loạt.",
+      "thu_tu": 3,
+      "trang_thai": "Đạt"
+    },
+    "04": {
+      "cach_lam": "Trợ lý không follow kênh nào.",
+      "nen_tang": "Cả hai",
+      "quy_tac": "Không follow rồi bỏ follow hàng loạt để kéo người theo dõi.",
+      "thu_tu": 4,
+      "trang_thai": "Đạt"
+    },
+    "05": {
+      "cach_lam": "Trợ lý chỉ đọc trang quản trị. Bài, tin, câu trả lời đều chờ chủ kênh duyệt.",
+      "nen_tang": "Facebook",
+      "quy_tac": "Không spam và không tạo tương tác không chân thực trên Trang.",
+      "thu_tu": 5,
+      "trang_thai": "Đạt"
+    },
+    "06": {
+      "cach_lam": "Gặp form tài khoản, mật khẩu hay điều khoản, trợ lý dừng và ghi việc chờ chủ kênh.",
+      "nen_tang": "Cả hai",
+      "quy_tac": "Tài khoản, mật khẩu và việc đồng ý điều khoản do chủ tài khoản tự làm.",
+      "thu_tu": 6,
+      "trang_thai": "Đạt"
+    },
+    "07": {
+      "cach_lam": "Comment không nhắc sản phẩm, quyền lợi hay con số. Ý nào chạm tới quyền lợi thì chủ kênh kiểm trước khi duyệt.",
+      "nen_tang": "Cả hai",
+      "quy_tac": "Nội dung về bảo hiểm và tài chính không được gây hiểu lầm hay cam kết quyền lợi.",
+      "thu_tu": 7,
+      "trang_thai": "Cần lưu ý"
+    },
+    "08": {
+      "cach_lam": "Trợ lý không vào các phòng này. Follower đổi chác không phải người xem thật của kênh và thuộc loại tương tác giả.",
+      "nen_tang": "TikTok",
+      "quy_tac": "Không trao đổi follow chéo qua các phòng kéo follow để lên mốc follower.",
+      "thu_tu": 8,
+      "trang_thai": "Cần lưu ý"
+    }
+  },
+  "quan_tri": {
+    "fb-hop-thu": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Tin nhắn trong hộp thư",
+      "nen_tang": "Facebook",
+      "thu_tu": 4
+    },
+    "fb-ke-hoach-tuan": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Kế hoạch tuần của Trang",
+      "nen_tang": "Facebook",
+      "thu_tu": 5
+    },
+    "fb-moc-10-bai": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Mốc 10 bài viết trên Facebook",
+      "nen_tang": "Facebook",
+      "thu_tu": 6
+    },
+    "tiktok-bai": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Bài đã đăng",
+      "nen_tang": "TikTok",
+      "thu_tu": 1
+    },
+    "tiktok-binh-luan": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Bình luận chưa trả lời",
+      "nen_tang": "TikTok",
+      "thu_tu": 3
+    },
+    "tiktok-follower": {
+      "cap_nhat": "",
+      "ghi_chu": "",
+      "hien_tai": "",
+      "muc": "Follower",
+      "nen_tang": "TikTok",
+      "thu_tu": 2
+    }
+  }
+}

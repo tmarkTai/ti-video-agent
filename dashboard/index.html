@@ -1,0 +1,1262 @@
+<meta name="dash-one-writer">
+<style>
+.kc-wrap{display:flex;flex-direction:column;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.kc-tabs{display:flex;gap:var(--cds-gap-sm);flex-wrap:wrap;border-bottom:1px solid var(--color-border-line);padding-bottom:var(--cds-gap-sm)}
+.kc-tab{font:inherit;color:var(--color-fg-muted);background:transparent;border:1px solid transparent;border-radius:var(--cds-radius);padding:var(--cds-pad-sm) var(--cds-pad-lg);cursor:pointer}
+.kc-tab[aria-selected="true"]{color:var(--color-fg);background:var(--color-panel);border-color:var(--color-border-line);font-weight:var(--cds-font-weight-medium)}
+.kc-tab:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+/* Phần Dựng và đăng clip */
+.ti { --ti-accent: #E87722; display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); max-width: 960px; }
+.ti h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+.ti p { margin: 0; }
+.ti-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ti-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ti-acc { color: var(--ti-accent); }
+.ti-summary { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-lg); font-size: var(--cds-font-size-body); }
+.ti-summary .ti-kpi { display: inline-flex; align-items: baseline; gap: 6px; }
+.ti-summary .ti-kpi b { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.6em; font-variant-numeric: tabular-nums; }
+.ti-kpi.ti-hot b { color: var(--ti-accent); }
+.ti-next { margin-top: var(--cds-gap-sm); font-size: var(--cds-font-size-body); }
+.ti-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+.ti-todo { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+.ti-todo-item { border-left: 3px solid var(--ti-accent); padding: var(--cds-pad-sm) var(--cds-pad-md); background: var(--color-panel); border-radius: 0 var(--cds-radius) var(--cds-radius) 0; display: flex; flex-direction: column; gap: 4px; }
+.ti-todo-item.ti-err { border-left-color: var(--color-bad); }
+.ti-todo-item ul { margin: 0; padding-left: 1.1em; }
+.ti-calm { color: var(--color-ok); font-size: var(--cds-font-size-body); }
+.ti-link a { color: var(--ti-accent); }
+.ti-board { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+.ti-stage { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); }
+.ti-stage-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-body); }
+.ti-stage-h b { font-variant-numeric: tabular-nums; }
+.ti-stage.ti-empty { border-style: dashed; color: var(--color-fg-muted); padding-top: 4px; padding-bottom: 4px; }
+.ti-stage.ti-empty .ti-cards { display: none; }
+.ti-stage.ti-hotstage { border-color: var(--ti-accent); }
+.ti-cards { display: flex; flex-direction: column; gap: 6px; margin-top: var(--cds-gap-sm); }
+.ti-clip { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--color-border-line); }
+.ti-clip:first-child { border-top: 0; }
+.ti-clip .ti-code { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ti-clip .ti-t { min-width: 0; overflow-wrap: anywhere; }
+.ti-clip .ti-d { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+.ti-clip .ti-pill { grid-column: 2 / 4; justify-self: start; }
+.ti-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--cds-gap-sm); }
+.ti-chip { font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
+.ti-pill { display: inline-block; font-size: var(--cds-font-size-caption); border-radius: 999px; padding: 1px 8px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); white-space: nowrap; }
+.ti-pill.st-wait { background: var(--ti-accent); border-color: var(--ti-accent); color: #15171C; }
+.ti-pill.st-err { border-color: var(--color-bad); color: var(--color-bad); }
+.ti-pill.st-posted { border-color: var(--color-ok); color: var(--color-ok); }
+.ti-pill.st-sched { border-color: var(--color-ok); color: var(--color-ok); border-style: dashed; }
+.ti-pill.st-ready { border-color: var(--color-fg); color: var(--color-fg); }
+.ti-pill.st-work { color: var(--color-fg); }
+.ti-week { grid-column: 1 / -1; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: 6px; }
+.ti-calrange { margin-bottom: var(--cds-gap-sm); }
+.ti-calnav { display: flex; align-items: center; gap: var(--cds-gap-sm); margin-bottom: var(--cds-gap-sm); }
+.ti-calnav button { background: transparent; color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); min-width: 36px; min-height: 32px; cursor: pointer; font: inherit; }
+.ti-calnav button:disabled { opacity: .35; cursor: default; }
+.ti-calnav b { flex: 1; text-align: center; font-weight: var(--cds-font-weight-medium); }
+.ti-cal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.ti-cal .ti-dow { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: center; }
+.ti-slot { min-height: 64px; border-radius: 6px; padding: 4px; font-size: 11px; line-height: 1.25; border: 1px solid var(--color-border-line); display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow: hidden; }
+.ti-slot .ti-day { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px; }
+.ti-slot .ti-st { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ti-slot .ti-tm { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ti-slot.ti-out { border: 0; background: transparent; min-height: 0; }
+.ti-slot.s-posted { background: color-mix(in srgb, var(--color-ok) 22%, transparent); border-color: var(--color-ok); }
+.ti-slot.s-sched { border-color: var(--color-ok); border-style: dashed; }
+.ti-slot.s-ready { border-color: var(--color-fg); }
+.ti-slot.s-work { background: var(--color-panel); }
+.ti-slot.s-wait { border-color: var(--ti-accent); border-width: 2px; }
+.ti-slot.s-err { border-color: var(--color-bad); border-width: 2px; }
+.ti-slot.s-idea { color: var(--color-fg-muted); }
+.ti-slot.s-empty { border-style: dotted; color: var(--color-fg-muted); }
+.ti-slot.ti-today { box-shadow: inset 0 0 0 2px var(--ti-accent); }
+.ti-slot.ti-today .ti-day { color: var(--ti-accent); }
+.ti-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ti-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.ti-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--color-border-line); }
+.ti-legend i.s-posted { background: color-mix(in srgb, var(--color-ok) 22%, transparent); border-color: var(--color-ok); }
+.ti-legend i.s-sched { border-color: var(--color-ok); border-style: dashed; }
+.ti-legend i.s-ready { border-color: var(--color-fg); }
+.ti-legend i.s-work { background: var(--color-panel); }
+.ti-legend i.s-wait { border: 2px solid var(--ti-accent); }
+.ti-legend i.s-empty { border-style: dotted; }
+.ti-legend i.ti-today { box-shadow: inset 0 0 0 2px var(--ti-accent); border: 0; }
+.ti-gap-n { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2em; color: var(--ti-accent); font-variant-numeric: tabular-nums; }
+.ti-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ti-log li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 6px 0; border-top: 1px solid var(--color-border-line); font-size: var(--cds-font-size-body); }
+.ti-log li:first-child { border-top: 0; }
+.ti-log .ti-when { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ti-log .ti-what { min-width: 0; overflow-wrap: anywhere; }
+.ti-log .ti-note { grid-column: 2; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; }
+.ti-fail { color: var(--color-bad); font-size: var(--cds-font-size-body); }
+.ti-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 var(--cds-gap-sm); color: var(--ti-accent); }
+.ti-tprog { display: flex; flex-direction: column; gap: 8px; }
+.ti-tp { display: flex; flex-direction: column; gap: 3px; }
+.ti-tp-l { display: flex; justify-content: space-between; gap: 8px; font-size: var(--cds-font-size-body); }
+.ti-tp-l span:last-child { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); white-space: nowrap; }
+.ti-bar { height: 4px; border-radius: 2px; background: var(--color-border-line); overflow: hidden; }
+.ti-bar i { display: block; height: 100%; background: var(--color-ok); }
+.ti-ask { font-weight: 600; font-size: var(--cds-font-size-body); }
+.ti-tgroups { display: flex; flex-direction: column; gap: var(--cds-gap-md); margin-top: var(--cds-gap-lg); }
+.ti-tg-h { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 4px; }
+.ti-task { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--color-border-line); }
+.ti-task .ti-t { min-width: 0; overflow-wrap: anywhere; }
+.ti-task .ti-note { grid-column: 1 / 3; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; }
+.ti-done summary { cursor: pointer; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: 6px 0; border-top: 1px solid var(--color-border-line); }
+.ti-why { color: var(--ti-accent); font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+.ti-ans { margin: 0; padding-left: 1.1em; font-size: var(--cds-font-size-caption); }
+.ti-scroll { overflow-x: auto; }
+.ti-none { display: none; }
+.ti-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.ti-table th, .ti-table td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.ti-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.ti-table tbody:empty { display: none; }
+.ti-mat-head { font-size: var(--cds-font-size-body); }
+.ti-ready { display: flex; flex-direction: column; }
+.ti-rd { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--color-border-line); font-size: var(--cds-font-size-body); }
+.ti-rd:first-child { border-top: 0; }
+.ti-rd .ti-meta { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ti-rd .ti-t { min-width: 0; overflow-wrap: anywhere; }
+.ti-rd .ti-ok { color: var(--color-ok); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+.ti-rd .ti-miss { color: var(--ti-accent); font-size: var(--cds-font-size-caption); font-weight: 600; white-space: nowrap; }
+.ti-sessions { display: flex; flex-direction: column; gap: var(--cds-gap-lg); margin-top: var(--cds-gap-lg); }
+.ti-sess-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 6px; }
+.ti-due { font-size: var(--cds-font-size-caption); border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; font-weight: 400; }
+.ti-due.ti-over { color: var(--color-bad); }
+.ti-due.ti-soon { color: var(--color-warn); }
+.ti-sess.ti-over .ti-mat { border-left-color: var(--color-bad); }
+.ti-sess.ti-soon .ti-mat { border-left-color: var(--color-warn); }
+.ti-mat { border-left: 3px solid var(--color-border-line); padding: 6px 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; background: var(--color-panel); border-radius: 0 var(--cds-radius) var(--cds-radius) 0; }
+.ti-mat-top { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ti-mat-main { font-size: var(--cds-font-size-body); font-weight: 600; overflow-wrap: anywhere; }
+.ti-mat-req { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.ti-mat-redo { font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; }
+.ti-pill.k-quay { border-color: var(--color-fg); color: var(--color-fg); }
+.ti-pill.k-thu { border-color: var(--ti-accent); color: var(--ti-accent); }
+.ti-closed-row { padding: 4px 0; border-top: 1px solid var(--color-border-line); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.ti-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+/* Phần Chăm sóc kênh */
+.tt-page{display:flex;flex-direction:column;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg);font-size:var(--cds-font-size-body)}
+.tt-head{display:flex;flex-direction:column;gap:var(--cds-gap-sm)}
+.tt-title{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0;text-wrap:balance}
+.tt-lead{margin:0;max-width:65ch;line-height:1.5}
+.tt-pick{display:flex;align-items:center;gap:var(--cds-gap-sm);color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.tt-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--cds-gap-md)}
+.tt-tile{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);display:flex;flex-direction:column;gap:var(--cds-gap-xs);min-width:0}
+.tt-tile-num{font-family:var(--font-anthropic-serif);font-weight:400;font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tt-tile-label{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.tt-sec{display:flex;flex-direction:column;gap:var(--cds-gap-sm);min-width:0}
+.tt-h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0;text-wrap:balance}
+.tt-note{margin:0;color:var(--color-fg-muted);max-width:70ch;line-height:1.5}
+.tt-scroll{overflow-x:auto;border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel)}
+.tt-table{border-collapse:collapse;width:100%;min-width:560px;font-variant-numeric:tabular-nums}
+.tt-table th{text-align:left;font-size:var(--cds-font-size-caption);font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);padding:var(--cds-pad-sm) var(--cds-pad-md);border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+.tt-table td{padding:var(--cds-pad-sm) var(--cds-pad-md);border-bottom:1px solid var(--color-border-line);vertical-align:top;line-height:1.45}
+.tt-table tr:last-child td{border-bottom:0}
+.tt-empty{color:var(--color-fg-muted)}
+.tt-pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--color-border-line);border-radius:999px;padding:1px 8px;font-size:var(--cds-font-size-caption)}
+.tt-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--color-fg-muted)}
+.tt-pill-ok::before{background:var(--color-ok)}
+.tt-pill-warn::before{background:var(--color-warn)}
+.tt-pill-bad::before{background:var(--color-bad)}
+.tt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--cds-gap-md)}
+.tt-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);display:flex;flex-direction:column;gap:var(--cds-gap-sm);min-width:0}
+.tt-card-top{display:flex;justify-content:space-between;align-items:center;gap:var(--cds-gap-sm);flex-wrap:wrap}
+.tt-card-name{font-weight:var(--cds-font-weight-medium)}
+.tt-card-text{margin:0;line-height:1.5}
+.tt-card-sub{margin:0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.tt-btns{display:flex;gap:var(--cds-gap-sm);flex-wrap:wrap}
+.tt-btn{font:inherit;font-size:var(--cds-font-size-caption);padding:6px 12px;border-radius:var(--cds-radius);border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg);cursor:pointer}
+.tt-btn:hover{border-color:var(--color-fg-muted)}
+.tt-btn:focus-visible,.tt-text:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.tt-btn-main{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+.tt-form{display:flex;flex-direction:column;gap:var(--cds-gap-sm);background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.tt-form-row{display:flex;gap:var(--cds-gap-sm);align-items:center;flex-wrap:wrap}
+.tt-text{font:inherit;width:100%;box-sizing:border-box;min-height:84px;padding:var(--cds-pad-sm);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-bg);color:var(--color-fg);resize:vertical}
+.tt-warn{margin:0;color:var(--color-bad)}
+.tt-link{color:inherit}
+</style>
+
+<div class="kc-wrap" lang="vi">
+  <nav class="kc-tabs" id="chon-phan" role="tablist" aria-label="Hai phần của dashboard">
+    <button class="kc-tab" type="button" role="tab" id="nut-dung-dang" data-phan="phan-dung-dang" aria-controls="phan-dung-dang" aria-selected="true">Dựng và đăng clip</button>
+    <button class="kc-tab" type="button" role="tab" id="nut-tuong-tac" data-phan="phan-tuong-tac" aria-controls="phan-tuong-tac" aria-selected="false">Chăm sóc kênh</button>
+  </nav>
+
+  <section id="phan-dung-dang" role="tabpanel" aria-labelledby="nut-dung-dang">
+<div class="ti" data-read lang="vi">
+
+  <section id="tom-tat">
+    <div class="ti-summary">
+      <span class="ti-kpi ti-hot">Việc chờ anh <b data-draw="task-wait-n" data-source="task_wait_n">—</b></span>
+      <span class="ti-kpi ti-hot">Cần quay/thu <b data-draw="mat-kpi" data-k="open_total" data-source="mat_summary" data-field="open_total" data-row="0">—</b> mục</span>
+      <span class="ti-kpi ti-hot">Clip chờ anh <b data-draw="kpi" data-k="cho_anh" data-source="summary" data-field="cho_anh" data-row="0">—</b></span>
+      <span class="ti-kpi">Đang dựng <b data-draw="kpi" data-k="dang_dung" data-source="summary" data-field="dang_dung" data-row="0">—</b></span>
+      <span class="ti-kpi">Sẵn sàng / đã hẹn giờ <b data-draw="kpi" data-k="san_sang_hen" data-source="summary" data-field="san_sang_hen" data-row="0">—</b></span>
+      <span class="ti-kpi">Đã đăng <span data-draw="kpi-month">—</span> <b data-draw="kpi" data-k="da_dang_thang" data-source="summary" data-field="da_dang_thang" data-row="0">—</b></span>
+    </div>
+    <p class="ti-next">Lần đăng tới: <b class="ti-acc" data-draw="next-date" data-source="summary" data-field="next_date" data-row="0">—</b> · <span data-draw="next-title" data-source="summary" data-field="next_title" data-row="0">—</span></p>
+  </section>
+
+  <section id="viec-da-giao">
+    <h2>Việc anh đã giao</h2>
+    <div class="ti-tprog" data-draw="task-progress" data-source="task_stats"></div>
+    <h3 class="ti-h3" id="dang-cho-anh">Đang chờ anh</h3>
+    <div class="ti-todo" data-draw="task-wait" data-source="tasks"></div>
+    <p class="ti-calm" id="task-wait-empty" hidden>Không có việc nào chờ anh.</p>
+    <div class="ti-tgroups" data-draw="task-groups" data-source="tasks"></div>
+  </section>
+
+  <section id="can-quay-thu">
+    <h2>Anh cần quay / thu</h2>
+    <p class="ti-mat-head">Còn <b class="ti-acc" data-draw="mat-kpi" data-k="open_quay" data-source="mat_summary" data-field="open_quay" data-row="0">—</b> mục cần quay, <b class="ti-acc" data-draw="mat-kpi" data-k="open_thu" data-source="mat_summary" data-field="open_thu" data-row="0">—</b> mục cần thu âm · hạn gần nhất: <b data-draw="mat-next" data-source="mat_summary" data-field="next_han" data-row="0">—</b></p>
+    <p class="ti-muted"><b data-draw="mat-kpi" data-k="redo" data-source="mat_summary" data-field="redo" data-row="0">—</b> mục “Nên làm lại” đang chờ anh quyết.</p>
+    <h3 class="ti-h3" id="clip-sap-len">10 clip sắp lên sóng</h3>
+    <div class="ti-ready" data-draw="mat-ready" data-source="readiness plan"></div>
+    <div class="ti-sessions" data-draw="mat-open" data-source="materials plan"></div>
+    <p class="ti-calm" id="mat-empty" hidden>Không còn gì phải quay hay thu.</p>
+    <details class="ti-done" id="mat-closed-box"><summary>Đã có (<span data-draw="mat-kpi" data-k="closed" data-source="mat_summary" data-field="closed" data-row="0">—</span>)</summary><div data-draw="mat-closed" data-source="materials"></div></details>
+  </section>
+
+  <section id="can-anh-xu-ly">
+    <h2>Cần anh xử lý</h2>
+    <div class="ti-todo" data-draw="todo" data-source="progress plan"></div>
+    <p class="ti-calm" id="todo-empty" hidden>Không có gì chờ anh.</p>
+  </section>
+
+  <section id="tien-trinh">
+    <h2>Các clip đang ở đâu</h2>
+    <div class="ti-board">
+      <div class="ti-stage" data-stage="y"><div class="ti-stage-h"><span>Ý tưởng · Chờ duyệt kế hoạch</span><b data-draw="stage-n" data-stage="y" data-source="stages" data-field="n" data-where="stage=y">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="y"></div></div>
+      <div class="ti-stage" data-stage="d"><div class="ti-stage-h"><span>Đã duyệt · Có clip thô</span><b data-draw="stage-n" data-stage="d" data-source="stages" data-field="n" data-where="stage=d">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="d"></div></div>
+      <div class="ti-stage" data-stage="u"><div class="ti-stage-h"><span>Đang dựng</span><b data-draw="stage-n" data-stage="u" data-source="stages" data-field="n" data-where="stage=u">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="u"></div></div>
+      <div class="ti-stage" data-stage="c"><div class="ti-stage-h"><span>Chờ anh</span><b data-draw="stage-n" data-stage="c" data-source="stages" data-field="n" data-where="stage=c">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="c"></div></div>
+      <div class="ti-stage" data-stage="s"><div class="ti-stage-h"><span>Sẵn sàng</span><b data-draw="stage-n" data-stage="s" data-source="stages" data-field="n" data-where="stage=s">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="s"></div></div>
+      <div class="ti-stage" data-stage="h"><div class="ti-stage-h"><span>Đã hẹn giờ</span><b data-draw="stage-n" data-stage="h" data-source="stages" data-field="n" data-where="stage=h">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="h"></div></div>
+      <div class="ti-stage" data-stage="p"><div class="ti-stage-h"><span>Đã đăng</span><b data-draw="stage-n" data-stage="p" data-source="stages" data-field="n" data-where="stage=p">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="p"></div></div>
+      <div class="ti-stage" data-stage="l"><div class="ti-stage-h"><span>Lỗi</span><b data-draw="stage-n" data-stage="l" data-source="stages" data-field="n" data-where="stage=l">—</b></div><div class="ti-cards" data-draw="stage-cards" data-stage="l"></div></div>
+    </div>
+  </section>
+
+  <section id="lich-dang">
+    <h2>Lịch đăng</h2>
+    <p class="ti-muted ti-calrange">Từ tuần lên sóng đầu tiên tới hết kế hoạch: <b data-draw="cal-range">—</b></p>
+    <div class="ti-cal" data-draw="cal" data-source="plan progress config"></div>
+    <div class="ti-legend">
+      <span><i class="s-posted"></i>Đã đăng</span>
+      <span><i class="s-sched"></i>Đã hẹn giờ</span>
+      <span><i class="s-ready"></i>Sẵn sàng</span>
+      <span><i class="s-work"></i>Đang làm</span>
+      <span><i class="s-wait"></i>Chờ anh</span>
+      <span><i></i>Chưa bắt đầu</span>
+      <span><i class="s-empty"></i>Ngày trống</span>
+      <span><i class="ti-today"></i>Hôm nay</span>
+    </div>
+  </section>
+
+  <section id="chua-co-noi-dung">
+    <h2>Kế hoạch chưa có nội dung</h2>
+    <p><span class="ti-gap-n" data-draw="gap-n" data-source="summary" data-field="chua_noi_dung" data-row="0">—</span> ngày đăng chưa có chủ đề. Đây là phần anh còn phải lên ý tưởng và quay.</p>
+    <div class="ti-chips" data-draw="gap-list" data-source="plan"></div>
+  </section>
+
+  <section id="hoat-dong">
+    <h2>Việc gần đây</h2>
+    <ul class="ti-log" data-draw="log" data-source="log"></ul>
+  </section>
+
+  <section id="so-lieu-tuan">
+    <h2>Số liệu tuần</h2>
+    <div class="ti-scroll">
+      <table class="ti-table" data-source="metrics" data-row-key="Mã,Nền tảng,Ngày lấy">
+        <thead><tr><th data-field="Mã">Mã</th><th data-field="Nền tảng">Nền tảng</th><th data-field="Ngày lấy">Ngày lấy</th><th data-field="Lượt xem">Lượt xem</th><th data-field="% xem hết">% xem hết</th><th data-field="% còn ở giây 3">% còn ở giây 3</th><th data-field="Theo dõi mới">Theo dõi mới</th></tr></thead>
+        <tbody data-draw="metrics"></tbody>
+      </table>
+    </div>
+    <p class="ti-fail" id="metrics-fail" hidden>Không đọc được tab Số liệu. Anh mở lại trang sau ít phút.</p>
+    <p class="ti-muted" id="metrics-empty" hidden>Chưa có số liệu — anh điền vào tab Số liệu sau mỗi tuần.</p>
+  </section>
+
+  <p class="ti-foot">Cài đặt: tự đăng <b data-draw="cfg" data-k="tu_dang" data-source="config" data-field="Giá trị" data-where="Khoá=tu_dang">—</b> · giờ đăng TikTok <b data-draw="cfg" data-k="gio_dang_tiktok" data-source="config" data-field="Giá trị" data-where="Khoá=gio_dang_tiktok">—</b>, Facebook <b data-draw="cfg" data-k="gio_dang_facebook" data-source="config" data-field="Giá trị" data-where="Khoá=gio_dang_facebook">—</b> hôm sau · giai đoạn <b data-draw="cfg" data-k="giai_doan" data-source="config" data-field="Giá trị" data-where="Khoá=giai_doan">—</b>. Mọi số liệu đọc trực tiếp từ bảng tính <span class="ti-link"><a href="https://docs.google.com/spreadsheets/d/PLACEHOLDER_SHEET_ID/edit" target="_blank" rel="noopener">Kế hoạch video</a></span>.</p>
+</div>
+  </section>
+
+  <section id="phan-tuong-tac" role="tabpanel" aria-labelledby="nut-tuong-tac" hidden>
+<div class="tt-page">
+  <header class="tt-head">
+    <h1 class="tt-title" id="tieu-de">Chăm sóc kênh</h1>
+    <p class="tt-lead" id="tt-tom-tat">Ngày <b data-draw="ngay_xem" data-source="viec">—</b>: xong <b data-draw="viec_xong" data-source="viec_xong">—</b> trên <b data-draw="viec_tong" data-source="viec_tong">—</b> việc, đã like <b data-draw="so_like" data-source="so_like">—</b> video, còn <b data-draw="cho_duyet" data-source="cho_duyet">—</b> comment chờ anh duyệt.</p>
+    <label class="tt-pick">Xem ngày
+      <select class="dash-select" id="chon-ngay" data-draw="chon_ngay" data-source="viec" aria-label="Chọn ngày"></select>
+    </label>
+  </header>
+
+  <section class="tt-tiles" id="so-lieu" aria-label="Số liệu trong ngày">
+    <div class="tt-tile" id="o-viec"><span class="tt-tile-num"><span data-draw="viec_xong" data-source="viec_xong">—</span>/<span data-draw="viec_tong" data-source="viec_tong">—</span></span><span class="tt-tile-label">Việc đã xong trong ngày</span></div>
+    <div class="tt-tile" id="o-like"><span class="tt-tile-num" data-draw="so_like" data-source="so_like">—</span><span class="tt-tile-label">Video đã xem hết và like</span></div>
+    <div class="tt-tile" id="o-duyet"><span class="tt-tile-num" data-draw="cho_duyet" data-source="cho_duyet">—</span><span class="tt-tile-label">Comment chờ anh duyệt</span></div>
+    <div class="tt-tile" id="o-cho-anh"><span class="tt-tile-num" data-draw="cho_anh" data-source="cho_anh">—</span><span class="tt-tile-label">Việc đang chờ anh</span></div>
+  </section>
+
+  <section class="tt-sec" id="viec-hom-nay">
+    <h2 class="tt-h2">Việc trong ngày</h2>
+    <p class="tt-note">Việc nào đang chờ anh, anh làm xong thì bấm nút Anh làm xong ở dòng đó. Phiên sau em kiểm lại rồi chuyển sang Xong.</p>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="viec" data-row-key="id">
+        <thead><tr><th data-field="gio">Phiên</th><th data-field="viec">Việc</th><th data-field="nen_tang">Nền tảng</th><th data-field="trang_thai">Trạng thái</th><th data-field="ghi_chu">Ghi chú</th></tr></thead>
+        <tbody data-draw="viec_rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tt-sec" id="comment-cho-duyet">
+    <h2 class="tt-h2">Comment em soạn, chờ anh duyệt</h2>
+    <p class="tt-note">Anh sửa thẳng vào ô chữ của từng câu rồi bấm Duyệt câu này. Em đăng đúng nguyên văn câu anh đã duyệt, ở phiên kế tiếp. Bấm Lưu câu sửa nếu anh muốn sửa trước, duyệt sau.</p>
+    <p class="tt-warn" id="tt-unsaved" hidden>Chưa lưu được. Anh thử lại giúp em.</p>
+    <div class="tt-cards" data-draw="comment_list" data-source="hanh_dong"></div>
+  </section>
+
+  <section class="tt-sec" id="da-lam">
+    <h2 class="tt-h2">Em đã làm gì</h2>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="hanh_dong" data-row-key="id">
+        <thead><tr><th data-field="gio">Phiên</th><th data-field="nen_tang">Nền tảng</th><th data-field="kenh">Kênh hoặc trang</th><th data-field="noi_dung">Nội dung</th><th data-field="hanh_dong">Em đã làm</th><th data-field="ket_qua">Kết quả</th><th data-field="link">Link</th></tr></thead>
+        <tbody data-draw="hanh_dong_rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tt-sec" id="quan-tri">
+    <h2 class="tt-h2">Trang quản trị</h2>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="quan_tri" data-row-key="id">
+        <thead><tr><th data-field="nen_tang">Nền tảng</th><th data-field="muc">Mục</th><th data-field="hien_tai">Hiện tại</th><th data-field="ghi_chu">Ghi chú</th><th data-field="cap_nhat">Cập nhật</th></tr></thead>
+        <tbody data-draw="quan_tri_rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tt-sec" id="quy-tac">
+    <h2 class="tt-h2">Quy tắc nền tảng và cách em giữ</h2>
+    <p class="tt-note">Mỗi phiên em tự giới hạn 5 đến 10 lượt like và 2 đến 3 comment. Đây là giới hạn em tự đặt cho an toàn, không phải con số nền tảng công bố.</p>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="quy_tac" data-row-key="id">
+        <thead><tr><th data-field="nen_tang">Nền tảng</th><th data-field="quy_tac">Quy tắc</th><th data-field="cach_lam">Cách em làm</th><th data-field="trang_thai">Đánh giá</th></tr></thead>
+        <tbody data-draw="quy_tac_rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tt-sec" id="viec-co-dinh">
+    <h2 class="tt-h2">Việc cố định mỗi ngày</h2>
+    <p class="tt-note">Hai phiên mỗi ngày, mặc định 5h và 14h. Lịch chỉ chạy khi máy anh bật và ứng dụng Claude đang mở. Em không tự like và chỉ đăng comment anh đã bấm Duyệt.</p>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="mau_ngay" data-row-key="id">
+        <thead><tr><th data-field="lich">Giờ</th><th data-field="viec">Việc</th><th data-field="ai">Ai làm</th></tr></thead>
+        <tbody data-draw="mau_ngay_rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tt-sec" id="gop-y">
+    <h2 class="tt-h2">Góp ý của anh</h2>
+    <form class="tt-form" id="gopy-form">
+      <div class="tt-form-row">
+        <label for="gopy-ve">Về phần</label>
+        <select class="dash-select" id="gopy-ve">
+          <option>Chung</option>
+          <option>Việc trong ngày</option>
+          <option>Comment</option>
+          <option>Báo cáo</option>
+          <option>Quy tắc</option>
+        </select>
+      </div>
+      <label for="gopy-text">Anh muốn em sửa hoặc làm khác điều gì?</label>
+      <textarea class="tt-text" id="gopy-text" required></textarea>
+      <div class="tt-form-row"><button class="tt-btn tt-btn-main" type="submit" id="gopy-gui">Gửi góp ý</button></div>
+    </form>
+    <div class="tt-scroll">
+      <table class="tt-table" data-source="gop_y" data-row-key="id">
+        <thead><tr><th data-field="luc">Lúc</th><th data-field="ve">Về phần</th><th data-field="noi_dung">Góp ý</th><th data-field="trang_thai">Trạng thái</th><th data-field="tra_loi">Em trả lời</th></tr></thead>
+        <tbody data-draw="gop_y_rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+  </section>
+</div>
+
+<script>
+// ---------- Loaders: Google Sheets get_values -> rows (first row = column names) ----------
+dash.loader('plan', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+dash.loader('progress', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+dash.loader('log', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+dash.loader('config', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+
+// ---------- Calculations ----------
+dash.calc('clips', {
+  title: 'Clip: kế hoạch ghép với tiến độ',
+  description: 'Mỗi dòng Kế hoạch tháng, kèm trạng thái, cờ, lý do và giờ hẹn từ tab Tiến độ theo cùng mã.',
+  inputs: ['plan', 'progress'],
+  fn: (plan, progress) => {
+    const byCode = new Map(progress.map((p) => [String(p['Mã'] || '').trim(), p]));
+    return plan.filter((r) => String(r['Mã'] || '').trim()).map((r) => {
+      const code = String(r['Mã']).trim();
+      const p = byCode.get(code) || {};
+      return { code, date: String(r['Ngày đăng'] || '').trim(), time: String(r['Giờ'] || '').trim(), title: String(r['Tiêu đề vàng'] || '').trim(), topic: String(r['Chủ đề'] || '').trim(), status: String(p['Trạng thái'] || '').trim(), flags: String(p['Cờ'] || '').trim(), reason: String(p['Lý do'] || '').trim(), tiktok: String(p['Hẹn TikTok'] || '').trim(), facebook: String(p['Hẹn Facebook'] || '').trim(), hasProgress: !!byCode.get(code) };
+    });
+  },
+});
+
+dash.calc('summary', {
+  title: 'Tóm tắt',
+  description: 'Đếm clip theo trạng thái, số đã đăng trong tháng đang theo dõi, lần đăng tới và số ngày chưa có chủ đề. "Hôm nay" tính theo giờ Việt Nam.',
+  inputs: ['clips'],
+  fn: (clips) => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const thisMonth = today.slice(0, 7);
+    const months = [...new Set(clips.map((c) => c.date.slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))].sort();
+    const month = months.includes(thisMonth) ? thisMonth : (months.find((m) => m > thisMonth) || thisMonth);
+    const n = (f) => clips.filter(f).length;
+    const upcoming = clips.filter((c) => c.date >= today && c.status !== 'Đã đăng' && c.title).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const next = upcoming[0];
+    return [{
+      cho_anh: n((c) => c.status === 'Chờ anh'),
+      loi: n((c) => c.status === 'Lỗi'),
+      dang_dung: n((c) => c.status === 'Đang dựng'),
+      san_sang_hen: n((c) => ['Sẵn sàng', 'Đã hẹn giờ TikTok', 'Đã hẹn giờ Facebook'].includes(c.status)),
+      da_dang_thang: n((c) => c.status === 'Đã đăng' && c.date.slice(0, 7) === month),
+      thang: month,
+      next_date: next ? next.date : '',
+      next_time: next ? next.time : '',
+      next_code: next ? next.code : '',
+      next_title: next ? next.title : '',
+      chua_noi_dung: n((c) => c.date >= today && (!c.topic || c.topic.startsWith('Chưa có'))),
+    }];
+  },
+});
+
+dash.calc('stages', {
+  title: 'Số clip ở mỗi chặng',
+  description: 'Gom trạng thái thành các chặng: ý tưởng, có clip thô, đang dựng, chờ anh, sẵn sàng, đã hẹn giờ, đã đăng, lỗi.',
+  inputs: ['clips'],
+  fn: (clips) => {
+    const groups = { y: ['Ý tưởng', 'Chờ duyệt kế hoạch', ''], d: ['Đã duyệt', 'Có clip thô'], u: ['Đang dựng'], c: ['Chờ anh'], s: ['Sẵn sàng'], h: ['Đã hẹn giờ TikTok', 'Đã hẹn giờ Facebook'], p: ['Đã đăng'], l: ['Lỗi'] };
+    return Object.entries(groups).map(([stage, sts]) => ({ stage, n: clips.filter((c) => sts.includes(c.status)).length }));
+  },
+});
+
+// ---------- Shared helpers ----------
+window.ti = (() => {
+  const STAGE = { y: ['Ý tưởng', 'Chờ duyệt kế hoạch', ''], d: ['Đã duyệt', 'Có clip thô'], u: ['Đang dựng'], c: ['Chờ anh'], s: ['Sẵn sàng'], h: ['Đã hẹn giờ TikTok', 'Đã hẹn giờ Facebook'], p: ['Đã đăng'], l: ['Lỗi'] };
+  const FLAGS = {
+    1: 'Có nhắc tên công ty, sản phẩm, thu nhập hoặc hứa hẹn kết quả',
+    2: 'Còn thấy tài liệu nội bộ, đề thi hoặc màn hình hệ thống',
+    3: 'Còn thấy mặt anh (kênh đang ẩn danh)',
+    4: 'Còn thấy số tài khoản, số thẻ, mã QR, biển số xe hoặc mặt người lạ',
+    5: 'Clip dùng giọng máy (AI)',
+    6: 'Lời trong clip khác kịch bản anh đã duyệt',
+    7: 'Có đoạn nghe không rõ, có thể sai nghĩa',
+    8: 'Máy kiểm tra chưa chắc chắn, cần anh xem lại',
+  };
+  const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const SHEET = 'https://docs.google.com/spreadsheets/d/PLACEHOLDER_SHEET_ID/edit';
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const parts = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+  const dow = (iso) => { const p = parts(iso); return p ? new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() : -1; };
+  const fmtDate = (iso) => { const p = parts(iso); if (!p) return iso || ''; return `${DOW[dow(iso)]} ${String(p[2]).padStart(2, '0')}/${String(p[1]).padStart(2, '0')}`; };
+  const fmtMonth = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `Tháng ${+m[2]}/${m[1]}` : ''; };
+  // Lý do chờ (cột "Chờ vì") và ý nghĩa từng câu trả lời, theo bảng trong hợp đồng dữ liệu.
+  const WAIT = {
+    kiem_duyet: { why: 'Clip có điểm cần anh xem', ans: { 'Duyệt': 'Chấp nhận đúng bản đã kiểm này; clip chuyển sang Sẵn sàng', 'Sửa': 'Clip quay lại bước dựng, kèm ghi chú của anh', 'Bỏ': 'Bỏ clip này, quay về Ý tưởng' } },
+    ke_hoach: { why: 'Kế hoạch clip này cần anh duyệt', ans: { 'Duyệt': 'Duyệt dòng kế hoạch; clip đi tiếp sang bước dựng' }, more: 'Muốn sửa hoặc bỏ: ghi Sửa/Bỏ ở cột Duyệt của tab Kế hoạch tháng.' },
+    hoi: { why: 'Em cần anh trả lời một câu hỏi', ans: { 'Duyệt': 'Ghi chú của anh là câu trả lời; việc làm tiếp' } },
+    dang_tiktok_khong_ro: { why: 'Không chắc TikTok đã hẹn giờ chưa — anh kiểm trên TikTok', ans: { 'Duyệt': 'Bài ĐÃ được hẹn: ghi lại lịch và đi tiếp, không tải lên lại', 'Sửa': 'Bài CHƯA được hẹn: thử đăng lại đúng một lần', 'Bỏ': 'Dừng clip này (về Ý tưởng); bài trên nền tảng kia, nếu có, anh tự xử lý' } },
+    dang_facebook_khong_ro: { why: 'Không chắc Facebook đã hẹn giờ chưa — anh kiểm trên trang Facebook', ans: { 'Duyệt': 'Bài ĐÃ được hẹn: ghi lại lịch và đi tiếp, không tải lên lại', 'Sửa': 'Bài CHƯA được hẹn: thử đăng lại đúng một lần', 'Bỏ': 'Dừng clip này (về Ý tưởng); bài trên nền tảng kia, nếu có, anh tự xử lý' } },
+    can_dang_nhap: { why: 'Cần anh đăng nhập lại', ans: { 'Duyệt': 'Anh đã đăng nhập xong: máy thử lại' } },
+    loi: { why: 'Có lỗi khi chạy', ans: { 'Duyệt': 'Thử lại từ bước trước' } },
+    tu_dang_tiktok: { why: 'Clip đã sẵn sàng — anh tải lên TikTok và hẹn giờ theo gói em gửi', ans: { 'Duyệt': 'Anh đã hẹn (hoặc đã đăng) trên TikTok: máy ghi giờ hẹn và link nếu anh ghi trong ghi chú, rồi đi tiếp', 'Sửa': 'Chưa, nhắc lại sau: giữ nguyên, mỗi ngày nhắc anh một lần', 'Bỏ': 'Bỏ TikTok cho clip này; Facebook vẫn đăng như đã hẹn' }, tiktok: true },
+  };
+  const hhmm = (iso) => { if (!iso) return ''; const local = /^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})(:\d{2})?$/.exec(String(iso).trim()); if (local) return `${local[1]}:${local[2]}`; const d = new Date(iso); if (isNaN(d)) return String(iso); return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(d); };
+  const pillClass = (s) => ({ 'Chờ anh': 'st-wait', 'Lỗi': 'st-err', 'Đã đăng': 'st-posted', 'Đã hẹn giờ TikTok': 'st-sched', 'Đã hẹn giờ Facebook': 'st-sched', 'Sẵn sàng': 'st-ready', 'Đang dựng': 'st-work', 'Có clip thô': 'st-work', 'Đã duyệt': 'st-work' }[s] || '');
+  const slotClass = (s) => ({ 'Đã đăng': 's-posted', 'Đã hẹn giờ TikTok': 's-sched', 'Đã hẹn giờ Facebook': 's-sched', 'Sẵn sàng': 's-ready', 'Chờ anh': 's-wait', 'Lỗi': 's-err', 'Đang dựng': 's-work', 'Có clip thô': 's-work', 'Đã duyệt': 's-work', 'Chờ duyệt kế hoạch': 's-work' }[s] || 's-idea');
+  const h = (tag, attrs, text) => { const el = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v != null && v !== false) el.setAttribute(k, v); } if (text != null) el.textContent = text; return el; };
+  const where = (col, val) => `${col}=${encodeURIComponent(val)}`;
+  // status of several sources: 'ok' | 'loading' | 'error' | 'wait'
+  const st = (...ids) => { const s = ids.map((id) => dash.data(id).status); if (s.includes('error')) return 'error'; if (s.includes('loading')) return 'loading'; if (s.every((x) => x === 'ok')) return 'ok'; return 'wait'; };
+  const placeholder = (el, s) => { if (s === 'error') { el.classList.remove('dash-skeleton'); el.replaceChildren(h('p', { class: 'ti-fail' }, 'Không đọc được bảng tính. Anh mở lại trang sau ít phút.')); } else if (s === 'loading') { el.replaceChildren(); el.classList.add('dash-skeleton'); } else { el.classList.remove('dash-skeleton'); el.replaceChildren(); } };
+  return { STAGE, FLAGS, WAIT, SHEET, today, fmtDate, fmtMonth, hhmm, pillClass, slotClass, h, where, st, placeholder, dow, cal: { month: null } };
+})();
+
+// ---------- 1. Summary ----------
+dash.draw('kpi', (el) => {
+  const s = dash.data('summary');
+  if (s.status !== 'ok' || !s.data || !s.data[0]) { el.textContent = '—'; return; }
+  el.textContent = String(s.data[0][el.dataset.k] ?? 0);
+});
+dash.draw('kpi-month', (el) => {
+  const s = dash.data('summary');
+  el.textContent = s.status === 'ok' && s.data && s.data[0] ? ti.fmtMonth(s.data[0].thang).replace('Tháng', 'tháng') : '—';
+});
+dash.draw('next-date', (el) => {
+  const s = dash.data('summary');
+  if (s.status !== 'ok' || !s.data || !s.data[0]) { el.textContent = '—'; return; }
+  const r = s.data[0];
+  el.textContent = r.next_date ? `${ti.fmtDate(r.next_date)}${r.next_time ? ' ' + r.next_time : ''}` : 'chưa có';
+});
+dash.draw('next-title', (el) => {
+  const s = dash.data('summary');
+  if (s.status !== 'ok' || !s.data || !s.data[0]) { el.textContent = '—'; return; }
+  el.textContent = s.data[0].next_title || 'chưa có clip nào xếp lịch';
+});
+
+// ---------- 2. Needs the owner ----------
+dash.draw('todo', (el) => {
+  const s = ti.st('plan', 'progress');
+  const empties = document.querySelectorAll('#todo-empty');
+  if (s !== 'ok') { empties.forEach((p) => { p.hidden = true; }); ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const plan = dash.data('plan').data;
+  const titleOf = new Map(plan.map((r) => [String(r['Mã'] || '').trim(), r]));
+  const rows = dash.data('progress').data.filter((r) => ['Chờ anh', 'Lỗi'].includes(String(r['Trạng thái'] || '').trim()));
+  empties.forEach((p) => { p.hidden = rows.length > 0; });
+  el.replaceChildren(...rows.map((r) => {
+    const code = String(r['Mã'] || '').trim();
+    const status = String(r['Trạng thái'] || '').trim();
+    const item = ti.h('div', { class: 'ti-todo-item' + (status === 'Lỗi' ? ' ti-err' : ''), id: 'todo-' + code });
+    const head = ti.h('div');
+    head.append(ti.h('span', { class: 'ti-pill ' + ti.pillClass(status), 'data-source': 'progress', 'data-field': 'Trạng thái', 'data-where': ti.where('Mã', code) }, status), ' ');
+    head.append(ti.h('span', { class: 'ti-num', 'data-source': 'progress', 'data-field': 'Mã', 'data-where': ti.where('Mã', code) }, code), ' ');
+    const p = titleOf.get(code);
+    if (p && p['Tiêu đề vàng']) head.append(ti.h('span', { 'data-source': 'plan', 'data-field': 'Tiêu đề vàng', 'data-where': ti.where('Mã', code) }, p['Tiêu đề vàng']));
+    item.append(head);
+    const flags = String(r['Cờ'] || '').split(/[,;\s]+/).filter(Boolean);
+    if (flags.length) {
+      const ul = ti.h('ul', { 'data-source': 'progress', 'data-field': 'Cờ', 'data-where': ti.where('Mã', code) });
+      flags.forEach((f) => ul.append(ti.h('li', {}, ti.FLAGS[f] || ('Cờ ' + f))));
+      item.append(ul);
+    }
+    const waitKey = String(r['Chờ vì'] || '').trim();
+    const wait = ti.WAIT[waitKey];
+    if (waitKey) item.append(ti.h('p', { class: 'ti-why', 'data-source': 'progress', 'data-field': 'Chờ vì', 'data-where': ti.where('Mã', code) }, wait ? wait.why : waitKey));
+    if (r['Câu hỏi']) item.append(ti.h('p', { class: 'ti-ask', 'data-source': 'progress', 'data-field': 'Câu hỏi', 'data-where': ti.where('Mã', code) }, r['Câu hỏi']));
+    if (wait && wait.tiktok) {
+      const w = ti.where('Mã', code);
+      const pl = p || {};
+      const when = ti.h('p', {});
+      when.append('Giờ hẹn TikTok: ');
+      if (r['Hẹn TikTok']) when.append(ti.h('b', { 'data-source': 'progress', 'data-field': 'Hẹn TikTok', 'data-where': w }, r['Hẹn TikTok']));
+      else { when.append(ti.h('b', { 'data-source': 'plan', 'data-field': 'Ngày đăng', 'data-where': w }, ti.fmtDate(pl['Ngày đăng'] || '')), ' ', ti.h('b', { 'data-source': 'plan', 'data-field': 'Giờ', 'data-where': w }, pl['Giờ'] || '')); }
+      item.append(when);
+      const fc = String(r['File cuối'] || '').trim();
+      if (fc) {
+        const segs = fc.replace(/\\/g, '/').split('/').filter(Boolean);
+        const folder = segs.length > 1 && /\.[A-Za-z0-9]{2,4}$/.test(segs[segs.length - 1]) ? segs[segs.length - 2] : segs[segs.length - 1];
+        const pk = ti.h('p', {});
+        pk.append('Gói đăng: thư mục ', ti.h('b', { 'data-source': 'progress', 'data-field': 'File cuối', 'data-where': w }, folder || fc), ' trong Xuất ra');
+        item.append(pk);
+      }
+    }
+    if (wait) {
+      const ul = ti.h('ul', { class: 'ti-ans' });
+      Object.entries(wait.ans).forEach(([k, v]) => { const li = ti.h('li', {}); li.append(ti.h('b', {}, k), ': ' + v); ul.append(li); });
+      item.append(ul);
+      if (wait.more) item.append(ti.h('p', { class: 'ti-muted' }, wait.more));
+    }
+    if (r['Lý do']) item.append(ti.h('p', { class: 'ti-muted', 'data-source': 'progress', 'data-field': 'Lý do', 'data-where': ti.where('Mã', code) }, r['Lý do']));
+    const link = ti.h('p', { class: 'ti-link ti-muted' });
+    link.append(ti.h('a', { href: ti.SHEET, target: '_blank', rel: 'noopener' }, 'Mở bảng tính để trả lời ở cột “Anh quyết”'));
+    item.append(link);
+    return item;
+  }));
+});
+
+// ---------- 3. Board ----------
+dash.draw('stage-n', (el) => {
+  const s = dash.data('stages');
+  const box = el.closest('.ti-stage');
+  if (s.status !== 'ok' || !Array.isArray(s.data)) { el.textContent = '—'; return; }
+  const row = s.data.find((r) => r.stage === el.dataset.stage);
+  const n = row ? row.n : 0;
+  el.textContent = String(n);
+  if (box) { box.classList.toggle('ti-empty', n === 0); box.classList.toggle('ti-hotstage', n > 0 && (el.dataset.stage === 'c' || el.dataset.stage === 'l')); }
+});
+dash.draw('stage-cards', (el) => {
+  const s = ti.st('plan', 'progress');
+  if (s !== 'ok') { ti.placeholder(el, s === 'loading' ? 'none' : s); return; }
+  const c = dash.data('clips');
+  if (c.status !== 'ok' || !Array.isArray(c.data)) { el.replaceChildren(); return; }
+  const sts = ti.STAGE[el.dataset.stage] || [];
+  const clips = c.data.filter((x) => sts.includes(x.status)).sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+  const withTitle = clips.filter((x) => x.title);
+  const noTitle = clips.filter((x) => !x.title);
+  const out = withTitle.map((x) => {
+    const row = ti.h('div', { class: 'ti-clip', id: 'clip-' + x.code });
+    row.append(ti.h('span', { class: 'ti-code', 'data-source': 'plan', 'data-field': 'Mã', 'data-where': ti.where('Mã', x.code) }, x.code));
+    row.append(ti.h('span', { class: 'ti-t', 'data-source': 'plan', 'data-field': 'Tiêu đề vàng', 'data-where': ti.where('Mã', x.code) }, x.title));
+    row.append(ti.h('span', { class: 'ti-d', 'data-source': 'plan', 'data-field': 'Ngày đăng', 'data-where': ti.where('Mã', x.code) }, ti.fmtDate(x.date)));
+    row.append(x.hasProgress ? ti.h('span', { class: 'ti-pill ' + ti.pillClass(x.status), 'data-source': 'progress', 'data-field': 'Trạng thái', 'data-where': ti.where('Mã', x.code) }, x.status || 'Chưa có trạng thái') : ti.h('span', { class: 'ti-pill' }, 'Chưa có trạng thái'));
+    return row;
+  });
+  if (noTitle.length) {
+    const wrap = ti.h('div', {});
+    wrap.append(ti.h('p', { class: 'ti-muted' }, 'Chưa có tiêu đề:'));
+    const chips = ti.h('div', { class: 'ti-chips' });
+    noTitle.forEach((x) => chips.append(ti.h('span', { class: 'ti-chip', title: x.code, 'data-source': 'plan', 'data-field': 'Ngày đăng', 'data-where': ti.where('Mã', x.code) }, ti.fmtDate(x.date))));
+    wrap.append(chips);
+    out.push(wrap);
+  }
+  el.replaceChildren(...out);
+});
+
+// ---------- 4. Calendar ----------
+window.tiCalSpan = () => {
+  const c = dash.data('clips');
+  if (c.status !== 'ok' || !Array.isArray(c.data)) return null;
+  const ds = c.data.map((x) => x.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  if (!ds.length) return null;
+  const first = ds[0];
+  const last = ds[ds.length - 1];
+  const [fy, fm, fd] = first.split('-').map(Number);
+  const f = new Date(Date.UTC(fy, fm - 1, fd));
+  const back = (f.getUTCDay() + 6) % 7;
+  const startD = new Date(Date.UTC(fy, fm - 1, fd - back));
+  const [ly, lm] = last.split('-').map(Number);
+  const endD = new Date(Date.UTC(ly, lm, 0));
+  return { first, last, start: startD.toISOString().slice(0, 10), end: endD.toISOString().slice(0, 10) };
+};
+dash.draw('cal-range', (el) => {
+  const sp = tiCalSpan();
+  const dm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  el.textContent = sp ? `${dm(sp.first)} – ${dm(sp.end)}/${sp.end.slice(0, 4)}` : '—';
+});
+dash.draw('cal', (el) => {
+  const s = ti.st('plan', 'progress');
+  if (s !== 'ok') { ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const c = dash.data('clips');
+  if (c.status !== 'ok' || !Array.isArray(c.data)) { el.replaceChildren(); return; }
+  const cfg = dash.data('config');
+  const cfgRow = cfg.status === 'ok' && Array.isArray(cfg.data) ? cfg.data.find((r) => String(r['Khoá'] || '').trim() === 'gio_dang_facebook') : null;
+  const cfgFb = cfgRow ? String(cfgRow['Giá trị'] || '').trim() : '';
+  const sp = tiCalSpan();
+  if (!sp) { el.replaceChildren(); return; }
+  const today = ti.today();
+  const byDate = new Map();
+  c.data.forEach((x) => { if (!byDate.has(x.date)) byDate.set(x.date, []); byDate.get(x.date).push(x); });
+  const nextDay = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); };
+  const cells = ['T2', 'T3', 'T4', 'T5', 'T6'].map((x) => ti.h('div', { class: 'ti-dow' }, x));
+  for (let iso = sp.start; iso <= sp.end; iso = nextDay(iso)) {
+    const w = ti.dow(iso);
+    if (w === 0 || w === 6) continue;
+    if (w === 1) {
+      const mon = iso; let fri = mon; for (let k = 0; k < 4; k++) fri = nextDay(fri);
+      cells.push(ti.h('div', { class: 'ti-week' }, `Tuần ${mon.slice(8, 10)}/${mon.slice(5, 7)} – ${fri.slice(8, 10)}/${fri.slice(5, 7)}`));
+    }
+    if (iso < sp.first) { cells.push(ti.h('div', { class: 'ti-slot ti-out', 'aria-hidden': 'true' })); continue; }
+    const d = Number(iso.slice(8, 10));
+    const items = byDate.get(iso) || [];
+    const x = items[0];
+    const cls = x ? ti.slotClass(x.status) : 's-empty';
+    const cell = ti.h('div', { class: `ti-slot ${cls}${iso === today ? ' ti-today' : ''}`, id: 'ngay-' + iso });
+    cell.append(ti.h('span', { class: 'ti-day' }, d === 1 ? `1/${Number(iso.slice(5, 7))}` : String(d)));
+    if (!x) cell.append(ti.h('span', { class: 'ti-st' }, 'Trống'));
+    items.forEach((it) => {
+      if (it.title) cell.append(ti.h('span', { class: 'ti-st', 'data-source': 'plan', 'data-field': 'Tiêu đề vàng', 'data-where': ti.where('Mã', it.code) }, it.title));
+      else cell.append(ti.h('span', { class: 'ti-st' }, 'Chưa có nội dung'));
+      if (!it.title && !it.tiktok && !it.facebook) return;
+      const wh = ti.where('Mã', it.code);
+      const tt = ti.hhmm(it.tiktok);
+      if (tt) cell.append(ti.h('span', { class: 'ti-tm', 'data-source': 'progress', 'data-field': 'Hẹn TikTok', 'data-where': wh }, 'TikTok ' + tt));
+      else if (it.time) { const s2 = ti.h('span', { class: 'ti-tm' }); s2.append('TikTok ', ti.h('span', { 'data-source': 'plan', 'data-field': 'Giờ', 'data-where': wh }, it.time)); cell.append(s2); }
+      const fb = ti.hhmm(it.facebook);
+      if (fb) {
+        const fd = String(it.facebook).slice(0, 10);
+        const suffix = fd === iso ? '' : (fd === nextDay(iso) ? ' hôm sau' : (' ' + fd.slice(8, 10) + '/' + fd.slice(5, 7)));
+        cell.append(ti.h('span', { class: 'ti-tm', 'data-source': 'progress', 'data-field': 'Hẹn Facebook', 'data-where': wh }, 'Facebook ' + fb + suffix));
+      } else if (cfgFb) { const s3 = ti.h('span', { class: 'ti-tm' }); s3.append('Facebook ', ti.h('span', { 'data-source': 'config', 'data-field': 'Giá trị', 'data-where': 'Khoá=gio_dang_facebook' }, cfgFb), ' hôm sau'); cell.append(s3); }
+    });
+    cells.push(cell);
+  }
+  el.replaceChildren(...cells);
+});
+
+// ---------- 5. Slots without content ----------
+dash.draw('gap-n', (el) => {
+  const s = dash.data('summary');
+  el.textContent = s.status === 'ok' && s.data && s.data[0] ? String(s.data[0].chua_noi_dung) : '—';
+});
+dash.draw('gap-list', (el) => {
+  const s = ti.st('plan');
+  if (s !== 'ok') { ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const today = ti.today();
+  const rows = dash.data('plan').data.filter((r) => { const t = String(r['Chủ đề'] || '').trim(); const d = String(r['Ngày đăng'] || '').trim(); return d >= today && (!t || t.startsWith('Chưa có')); })
+    .sort((a, b) => String(a['Ngày đăng']).localeCompare(String(b['Ngày đăng'])));
+  el.replaceChildren(...rows.map((r) => ti.h('span', { class: 'ti-chip', title: r['Mã'], 'data-source': 'plan', 'data-field': 'Ngày đăng', 'data-where': ti.where('Mã', String(r['Mã']).trim()) }, ti.fmtDate(String(r['Ngày đăng']).trim()))));
+});
+
+// ---------- 6. Recent activity ----------
+dash.draw('log', (el) => {
+  const s = ti.st('log');
+  if (s !== 'ok') { ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const all = dash.data('log').data;
+  const idx = all.map((r, i) => i).slice(-10).reverse();
+  if (!idx.length) { el.replaceChildren(ti.h('li', { class: 'ti-muted' }, 'Chưa có việc nào được ghi.')); return; }
+  el.replaceChildren(...idx.map((i) => {
+    const r = all[i];
+    const li = ti.h('li', {});
+    const when = String(r['Thời điểm'] || '');
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(when);
+    li.append(ti.h('span', { class: 'ti-when', 'data-source': 'log', 'data-field': 'Thời điểm', 'data-row': String(i) }, m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : when));
+    const what = ti.h('span', { class: 'ti-what' });
+    what.append(ti.h('b', { 'data-source': 'log', 'data-field': 'Vai', 'data-row': String(i) }, r['Vai'] || ''));
+    if (r['Mã']) { what.append(' · '); what.append(ti.h('span', { 'data-source': 'log', 'data-field': 'Mã', 'data-row': String(i) }, r['Mã'])); }
+    what.append(' · '); what.append(ti.h('span', { 'data-source': 'log', 'data-field': 'Việc', 'data-row': String(i) }, r['Việc'] || ''));
+    if (r['Kết quả']) { what.append(': '); what.append(ti.h('span', { 'data-source': 'log', 'data-field': 'Kết quả', 'data-row': String(i) }, r['Kết quả'])); }
+    li.append(what);
+    if (r['Ghi chú']) li.append(ti.h('span', { class: 'ti-note', 'data-source': 'log', 'data-field': 'Ghi chú', 'data-row': String(i) }, r['Ghi chú']));
+    return li;
+  }));
+});
+
+// ---------- Tasks the owner ordered ----------
+dash.loader('tasks', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+
+dash.calc('task_stats', {
+  title: 'Việc đã giao: tiến độ theo giai đoạn',
+  description: 'Mỗi giai đoạn: số việc Xong trên tổng số việc, theo thứ tự xuất hiện trong bảng.',
+  inputs: ['tasks'],
+  fn: (tasks) => {
+    const order = [];
+    const m = new Map();
+    tasks.forEach((t) => {
+      const g = String(t['Giai đoạn'] || '').trim() || 'Khác';
+      if (!m.has(g)) { m.set(g, { stage: g, xong: 0, tong: 0 }); order.push(g); }
+      const r = m.get(g);
+      r.tong += 1;
+      if (String(t['Trạng thái'] || '').trim() === 'Xong') r.xong += 1;
+    });
+    return order.map((g) => m.get(g));
+  },
+});
+
+dash.calc('task_wait_n', {
+  title: 'Số việc chờ anh',
+  description: 'Số dòng trong Việc đã giao có Trạng thái là Chờ anh.',
+  inputs: ['tasks'],
+  fn: (tasks) => tasks.filter((t) => String(t['Trạng thái'] || '').trim() === 'Chờ anh').length,
+});
+
+window.tiTaskOpen = window.tiTaskOpen || new Set();
+window.tiTaskPill = (s) => ({ 'Xong': 'st-posted', 'Đang làm': 'st-work', 'Chờ anh': 'st-wait' }[s] || '');
+
+dash.draw('task-wait-n', (el) => {
+  const s = dash.data('task_wait_n');
+  el.textContent = s.status === 'ok' && typeof s.data === 'number' ? String(s.data) : '—';
+});
+
+dash.draw('task-progress', (el) => {
+  const s = ti.st('tasks');
+  if (s !== 'ok') { ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const c = dash.data('task_stats');
+  if (c.status !== 'ok' || !Array.isArray(c.data)) { el.replaceChildren(); return; }
+  el.replaceChildren(...c.data.map((r) => {
+    const w = ti.where('stage', r.stage);
+    const box = ti.h('div', { class: 'ti-tp' });
+    const line = ti.h('div', { class: 'ti-tp-l' });
+    line.append(ti.h('span', { 'data-source': 'task_stats', 'data-field': 'stage', 'data-where': w }, r.stage));
+    const nums = ti.h('span', {});
+    nums.append(ti.h('span', { 'data-source': 'task_stats', 'data-field': 'xong', 'data-where': w }, String(r.xong)), '/', ti.h('span', { 'data-source': 'task_stats', 'data-field': 'tong', 'data-where': w }, String(r.tong)), ' xong');
+    line.append(nums);
+    const bar = ti.h('div', { class: 'ti-bar', role: 'img', 'aria-label': `${r.stage}: ${r.xong} trên ${r.tong} việc xong` });
+    const fill = ti.h('i', {});
+    fill.style.width = (r.tong ? Math.round((r.xong / r.tong) * 100) : 0) + '%';
+    bar.append(fill);
+    box.append(line, bar);
+    return box;
+  }));
+});
+
+dash.draw('task-wait', (el) => {
+  const s = ti.st('tasks');
+  const empties = document.querySelectorAll('#task-wait-empty');
+  if (s !== 'ok') { empties.forEach((p) => { p.hidden = true; }); ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const rows = dash.data('tasks').data.filter((t) => String(t['Trạng thái'] || '').trim() === 'Chờ anh');
+  empties.forEach((p) => { p.hidden = rows.length > 0; });
+  el.replaceChildren(...rows.map((t) => {
+    const k = String(t['STT'] || '').trim();
+    const w = ti.where('STT', k);
+    const item = ti.h('div', { class: 'ti-todo-item', id: 'viec-' + k });
+    if (t['Cần anh làm']) item.append(ti.h('p', { class: 'ti-ask', 'data-source': 'tasks', 'data-field': 'Cần anh làm', 'data-where': w }, t['Cần anh làm']));
+    const sub = ti.h('p', { class: 'ti-muted' });
+    sub.append(ti.h('span', { 'data-source': 'tasks', 'data-field': 'Việc', 'data-where': w }, t['Việc'] || ''));
+    if (t['Giai đoạn']) { sub.append(' · '); sub.append(ti.h('span', { 'data-source': 'tasks', 'data-field': 'Giai đoạn', 'data-where': w }, t['Giai đoạn'])); }
+    item.append(sub);
+    if (t['Ghi chú']) item.append(ti.h('p', { class: 'ti-muted', 'data-source': 'tasks', 'data-field': 'Ghi chú', 'data-where': w }, t['Ghi chú']));
+    return item;
+  }));
+});
+
+dash.draw('task-groups', (el) => {
+  const s = ti.st('tasks');
+  if (s !== 'ok') { ti.placeholder(el, s === 'loading' ? 'none' : s); return; }
+  const all = dash.data('tasks').data;
+  const order = [];
+  const groups = new Map();
+  all.forEach((t) => { const g = String(t['Giai đoạn'] || '').trim() || 'Khác'; if (!groups.has(g)) { groups.set(g, []); order.push(g); } groups.get(g).push(t); });
+  const taskRow = (t) => {
+    const k = String(t['STT'] || '').trim();
+    const w = ti.where('STT', k);
+    const st = String(t['Trạng thái'] || '').trim();
+    const row = ti.h('div', { class: 'ti-task' });
+    row.append(ti.h('span', { class: 'ti-t', 'data-source': 'tasks', 'data-field': 'Việc', 'data-where': w }, t['Việc'] || ''));
+    row.append(ti.h('span', { class: 'ti-pill ' + tiTaskPill(st), 'data-source': 'tasks', 'data-field': 'Trạng thái', 'data-where': w }, st || 'Chưa rõ'));
+    if (t['Ghi chú']) row.append(ti.h('span', { class: 'ti-note', 'data-source': 'tasks', 'data-field': 'Ghi chú', 'data-where': w }, t['Ghi chú']));
+    return row;
+  };
+  el.replaceChildren(...order.map((g) => {
+    const rows = groups.get(g);
+    const open = rows.filter((t) => !['Xong', 'Chờ anh'].includes(String(t['Trạng thái'] || '').trim()));
+    const done = rows.filter((t) => String(t['Trạng thái'] || '').trim() === 'Xong');
+    const box = ti.h('div', { class: 'ti-tg' });
+    box.append(ti.h('p', { class: 'ti-tg-h' }, g));
+    open.forEach((t) => box.append(taskRow(t)));
+    if (done.length) {
+      const det = ti.h('details', { class: 'ti-done' });
+      if (tiTaskOpen.has(g)) det.open = true;
+      det.addEventListener('toggle', () => { if (det.open) tiTaskOpen.add(g); else tiTaskOpen.delete(g); });
+      const sum = ti.h('summary', {});
+      sum.append('Đã xong (', ti.h('span', { 'data-source': 'task_stats', 'data-field': 'xong', 'data-where': ti.where('stage', g) }, String(done.length)), ')');
+      det.append(sum);
+      done.forEach((t) => det.append(taskRow(t)));
+      box.append(det);
+    }
+    return box;
+  }));
+});
+
+// ---------- Weekly numbers (tab Số liệu, filled by the owner) ----------
+dash.loader('metrics', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+dash.draw('metrics', (el) => {
+  const s = ti.st('metrics');
+  const empties = document.querySelectorAll('#metrics-empty');
+  const fails = document.querySelectorAll('#metrics-fail');
+  const boxes = document.querySelectorAll('#so-lieu-tuan .ti-scroll');
+  fails.forEach((p) => { p.hidden = s !== 'error'; });
+  if (s !== 'ok') { empties.forEach((p) => { p.hidden = true; }); boxes.forEach((b) => b.classList.toggle('ti-none', s === 'error')); el.replaceChildren(); return; }
+  const cols = ['Mã', 'Nền tảng', 'Ngày lấy', 'Lượt xem', '% xem hết', '% còn ở giây 3', 'Theo dõi mới'];
+  const rows = dash.data('metrics').data.filter((r) => String(r['Mã'] || '').trim()).slice().sort((a, b) => String(b['Ngày lấy'] || '').localeCompare(String(a['Ngày lấy'] || ''))).slice(0, 14);
+  empties.forEach((p) => { p.hidden = rows.length > 0; });
+  boxes.forEach((b) => b.classList.toggle('ti-none', rows.length === 0));
+  el.replaceChildren(...rows.map((r) => {
+    const tr = ti.h('tr', { 'data-key': ['Mã', 'Nền tảng', 'Ngày lấy'].map((k) => encodeURIComponent(String(r[k] || ''))).join(',') });
+    cols.forEach((c) => tr.append(ti.h('td', {}, String(r[c] ?? ''))));
+    return tr;
+  }));
+});
+
+// ---------- Capture to-do (tab Nguyên liệu) ----------
+dash.loader('materials', { description: 'Hàng 1 của tab là tên cột; mỗi hàng sau là một dòng, bỏ hàng trống.', fn: ({ answer }) => {
+  const a = answer && answer.content && answer.content.values ? answer.content : answer;
+  if (a && a.error) throw new Error(typeof a.error === 'string' ? a.error : (a.error.message || 'Lỗi đọc bảng tính'));
+  const v = (a && Array.isArray(a.values)) ? a.values : [];
+  if (!v.length) return { columns: [], rows: [] };
+  const cols = v[0].map((c) => String(c));
+  const rows = v.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] == null ? '' : String(r[i])])));
+  return { columns: cols, rows };
+}});
+
+dash.calc('mat_summary', {
+  title: 'Nguyên liệu còn thiếu',
+  description: 'Dòng mở = Trạng thái Thiếu hoặc Nên làm lại, và Anh quyết không phải Dùng luôn hay Bỏ. Đếm theo Loại, số Nên làm lại, hạn gần nhất và số dòng đã đóng.',
+  inputs: ['materials'],
+  fn: (materials) => {
+    const isOpen = (r) => ['Thiếu', 'Nên làm lại'].includes(String(r['Trạng thái'] || '').trim()) && !['Dùng luôn', 'Bỏ'].includes(String(r['Anh quyết'] || '').trim());
+    const open = materials.filter(isOpen);
+    const hans = open.map((r) => String(r['Hạn'] || '').trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    return [{
+      open_quay: open.filter((r) => String(r['Loại'] || '').trim() === 'Quay').length,
+      open_thu: open.filter((r) => String(r['Loại'] || '').trim() === 'Thu âm').length,
+      open_total: open.length,
+      redo: open.filter((r) => String(r['Trạng thái'] || '').trim() === 'Nên làm lại').length,
+      closed: materials.length - open.length,
+      next_han: hans[0] || '',
+    }];
+  },
+});
+
+dash.calc('readiness', {
+  title: 'Clip sắp lên sóng: đủ nguyên liệu chưa',
+  description: '10 clip có ngày đăng từ hôm nay (giờ Việt Nam) trở đi; với mỗi clip, số dòng Nguyên liệu còn mở (cùng cách tính như trên).',
+  inputs: ['clips', 'materials'],
+  fn: (clips, materials) => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const isOpen = (r) => ['Thiếu', 'Nên làm lại'].includes(String(r['Trạng thái'] || '').trim()) && !['Dùng luôn', 'Bỏ'].includes(String(r['Anh quyết'] || '').trim());
+    const miss = new Map();
+    materials.filter(isOpen).forEach((r) => { const c = String(r['Mã'] || '').trim(); miss.set(c, (miss.get(c) || 0) + 1); });
+    return clips.filter((c) => c.date >= today && c.status !== 'Đã đăng').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 10).map((c) => {
+      const m = /^Ngày\s+(\d+)/.exec(c.topic || '');
+      const k = miss.get(c.code) || 0;
+      return { code: c.code, date: c.date, ngay: m ? 'Ngày ' + m[1] : '', title: c.title, thieu: k, trang_thai: k ? `thiếu ${k} mục` : 'đủ nguyên liệu' };
+    });
+  },
+});
+
+window.tiMat = {
+  isOpen: (r) => ['Thiếu', 'Nên làm lại'].includes(String(r['Trạng thái'] || '').trim()) && !['Dùng luôn', 'Bỏ'].includes(String(r['Anh quyết'] || '').trim()),
+  key: (r) => `${ti.where('Mã', String(r['Mã'] || '').trim())}&${ti.where('STT', String(r['STT'] || '').trim())}`,
+  days: (a, b) => { const p = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); },
+};
+
+dash.draw('mat-kpi', (el) => {
+  const s = dash.data('mat_summary');
+  el.textContent = s.status === 'ok' && s.data && s.data[0] ? String(s.data[0][el.dataset.k] ?? 0) : '—';
+});
+dash.draw('mat-next', (el) => {
+  const s = dash.data('mat_summary');
+  if (s.status !== 'ok' || !s.data || !s.data[0]) { el.textContent = '—'; return; }
+  const d = s.data[0].next_han;
+  el.textContent = d ? ti.fmtDate(d) : 'không có';
+  const today = ti.today();
+  el.style.color = d && d < today ? 'var(--color-bad)' : (d && tiMat.days(today, d) <= 2 ? 'var(--color-warn)' : '');
+});
+
+dash.draw('mat-ready', (el) => {
+  const s = ti.st('plan', 'progress', 'materials');
+  if (s !== 'ok') { ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const r = dash.data('readiness');
+  if (r.status !== 'ok' || !Array.isArray(r.data)) { el.replaceChildren(); return; }
+  if (!r.data.length) { el.replaceChildren(ti.h('p', { class: 'ti-muted' }, 'Chưa có clip nào sắp lên sóng.')); return; }
+  el.replaceChildren(...r.data.map((x) => {
+    const w = ti.where('code', x.code);
+    const wp = ti.where('Mã', x.code);
+    const row = ti.h('div', { class: 'ti-rd', id: 'san-sang-' + x.code });
+    const meta = ti.h('span', { class: 'ti-meta' });
+    meta.append(ti.h('span', { 'data-source': 'readiness', 'data-field': 'code', 'data-where': w }, x.code), ' · ', ti.h('span', { 'data-source': 'plan', 'data-field': 'Ngày đăng', 'data-where': wp }, ti.fmtDate(x.date)));
+    if (x.ngay) meta.append(' · ', ti.h('span', { 'data-source': 'readiness', 'data-field': 'ngay', 'data-where': w }, x.ngay));
+    row.append(meta);
+    row.append(ti.h('span', { class: 'ti-t', 'data-source': 'plan', 'data-field': 'Tiêu đề vàng', 'data-where': wp }, x.title || 'Chưa có tiêu đề'));
+    if (x.thieu > 0) { const m = ti.h('span', { class: 'ti-miss' }); m.append('thiếu ', ti.h('span', { 'data-source': 'readiness', 'data-field': 'thieu', 'data-where': w }, String(x.thieu)), ' mục'); row.append(m); }
+    else row.append(ti.h('span', { class: 'ti-ok', 'data-source': 'readiness', 'data-field': 'trang_thai', 'data-where': w }, 'đủ nguyên liệu'));
+    return row;
+  }));
+});
+
+dash.draw('mat-open', (el) => {
+  const s = ti.st('materials', 'plan');
+  const empties = document.querySelectorAll('#mat-empty');
+  if (s !== 'ok') { empties.forEach((p) => { p.hidden = true; }); ti.placeholder(el, s); return; }
+  el.classList.remove('dash-skeleton');
+  const today = ti.today();
+  const titles = new Map(dash.data('plan').data.map((r) => [String(r['Mã'] || '').trim(), String(r['Tiêu đề vàng'] || '').trim()]));
+  const open = dash.data('materials').data.filter(tiMat.isOpen);
+  empties.forEach((p) => { p.hidden = open.length > 0; });
+  const groups = new Map();
+  open.forEach((r) => { const h = String(r['Hạn'] || '').trim(); const k = /^\d{4}-\d{2}-\d{2}$/.test(h) ? h : '~'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  const keys = [...groups.keys()].sort();
+  el.replaceChildren(...keys.map((k) => {
+    const rows = groups.get(k).sort((a, b) => String(a['Mã']).localeCompare(String(b['Mã'])) || (Number(a['STT']) - Number(b['STT'])));
+    const over = k !== '~' && k < today;
+    const soon = k !== '~' && !over && tiMat.days(today, k) <= 2;
+    const box = ti.h('div', { class: 'ti-sess' + (over ? ' ti-over' : soon ? ' ti-soon' : ''), id: 'buoi-' + (k === '~' ? 'chua-co-han' : k) });
+    const head = ti.h('p', { class: 'ti-sess-h' });
+    if (k === '~') head.append('Chưa có hạn');
+    else head.append('Buổi ', ti.h('span', { 'data-source': 'materials', 'data-field': 'Hạn', 'data-where': tiMat.key(rows[0]) }, ti.fmtDate(k)));
+    head.append(ti.h('span', { class: 'ti-muted' }, `${rows.length} mục`));
+    if (over) head.append(ti.h('span', { class: 'ti-due ti-over' }, 'Quá hạn'));
+    else if (soon) head.append(ti.h('span', { class: 'ti-due ti-soon' }, tiMat.days(today, k) === 0 ? 'Hôm nay' : 'Còn ' + tiMat.days(today, k) + ' ngày'));
+    box.append(head);
+    rows.forEach((r) => {
+      const code = String(r['Mã'] || '').trim();
+      const wk = tiMat.key(r);
+      const loai = String(r['Loại'] || '').trim();
+      const st = String(r['Trạng thái'] || '').trim();
+      const item = ti.h('div', { class: 'ti-mat', id: `nl-${code}-${String(r['STT'] || '').trim()}` });
+      const top = ti.h('div', { class: 'ti-mat-top' });
+      top.append(ti.h('span', { class: 'ti-pill ' + (loai === 'Quay' ? 'k-quay' : 'k-thu'), 'data-source': 'materials', 'data-field': 'Loại', 'data-where': wk }, loai || '—'));
+      top.append(ti.h('span', { class: 'ti-num', 'data-source': 'materials', 'data-field': 'Mã', 'data-where': wk }, code));
+      if (titles.get(code)) top.append(ti.h('span', { 'data-source': 'plan', 'data-field': 'Tiêu đề vàng', 'data-where': ti.where('Mã', code) }, titles.get(code)));
+      if (st === 'Nên làm lại') top.append(ti.h('span', { class: 'ti-pill st-wait', 'data-source': 'materials', 'data-field': 'Trạng thái', 'data-where': wk }, st));
+      item.append(top);
+      item.append(ti.h('p', { class: 'ti-mat-main', 'data-source': 'materials', 'data-field': 'Cần gì', 'data-where': wk }, r['Cần gì'] || ''));
+      const req = String(r['Yêu cầu'] || '').trim();
+      if (req && req !== '—') item.append(ti.h('p', { class: 'ti-mat-req', 'data-source': 'materials', 'data-field': 'Yêu cầu', 'data-where': wk }, req));
+      if (st === 'Nên làm lại') {
+        if (r['Nhận xét']) item.append(ti.h('p', { class: 'ti-mat-redo', 'data-source': 'materials', 'data-field': 'Nhận xét', 'data-where': wk }, r['Nhận xét']));
+        const aq = String(r['Anh quyết'] || '').trim();
+        if (aq) { const p = ti.h('p', { class: 'ti-mat-req' }); p.append('Anh đã chọn: ', ti.h('b', { 'data-source': 'materials', 'data-field': 'Anh quyết', 'data-where': wk }, aq)); item.append(p); }
+        const ch = ti.h('p', { class: 'ti-mat-req ti-link' });
+        ch.append(ti.h('b', {}, 'Sẽ làm lại / Dùng luôn / Bỏ'), ' — anh chọn ở cột Anh quyết trong ', ti.h('a', { href: ti.SHEET, target: '_blank', rel: 'noopener' }, 'Sheet'));
+        item.append(ch);
+      }
+      box.append(item);
+    });
+    return box;
+  }));
+});
+
+dash.draw('mat-closed', (el) => {
+  const s = ti.st('materials');
+  if (s !== 'ok') { ti.placeholder(el, s === 'loading' ? 'none' : s); return; }
+  const closed = dash.data('materials').data.filter((r) => !tiMat.isOpen(r)).sort((a, b) => String(a['Mã']).localeCompare(String(b['Mã'])) || (Number(a['STT']) - Number(b['STT'])));
+  el.replaceChildren(...closed.map((r) => {
+    const wk = tiMat.key(r);
+    const row = ti.h('div', { class: 'ti-closed-row' });
+    row.append(ti.h('b', { 'data-source': 'materials', 'data-field': 'Mã', 'data-where': wk }, String(r['Mã'] || '')), ' · ', ti.h('span', { 'data-source': 'materials', 'data-field': 'Loại', 'data-where': wk }, r['Loại'] || ''), ' · ', ti.h('span', { 'data-source': 'materials', 'data-field': 'Trạng thái', 'data-where': wk }, r['Trạng thái'] || ''), ' — ', ti.h('span', { 'data-source': 'materials', 'data-field': 'Cần gì', 'data-where': wk }, r['Cần gì'] || ''));
+    return row;
+  }));
+});
+
+// ---------- Footer settings ----------
+dash.draw('cfg', (el) => {
+  const s = dash.data('config');
+  if (s.status !== 'ok') { el.textContent = '—'; return; }
+  const row = s.data.find((r) => String(r['Khoá'] || '').trim() === el.dataset.k);
+  const v = row ? String(row['Giá trị'] || '') : '';
+  el.textContent = el.dataset.k === 'giai_doan' ? ({ an_danh: 'ẩn danh', lo_dien: 'lộ diện' }[v] || v || 'chưa đặt') : (v || 'chưa đặt');
+});
+</script>
+<script>
+const CLS = {'Xong':'ok','Đạt':'ok','Anh duyệt':'ok','Đã đăng':'ok','Đã xử lý':'ok','Anh báo xong':'ok','Chờ anh':'warn','Chưa xác nhận':'warn','Cần lưu ý':'warn','Chờ anh duyệt':'warn','Mới':'warn'};
+
+function tiNgay(viec) {
+  const chon = dash.params().ngay;
+  if (chon) return chon;
+  let moiNhat = '';
+  for (const r of viec) if (r.ngay && r.ngay > moiNhat) moiNhat = r.ngay;
+  return moiNhat;
+}
+function ngayVN(s) { const p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (s || '—'); }
+function theoThuTu(a, b) { return (Number(a.thu_tu) || 0) - (Number(b.thu_tu) || 0); }
+
+dash.calc('viec_tong', {inputs: ['viec'], title: 'Số việc trong ngày', description: 'Đếm việc của ngày đang xem.',
+  fn: (viec) => { const ngay = tiNgay(viec); return viec.filter((r) => r.ngay === ngay).length; }});
+dash.calc('viec_xong', {inputs: ['viec'], title: 'Số việc đã xong', description: 'Đếm việc có trạng thái Xong của ngày đang xem.',
+  fn: (viec) => { const ngay = tiNgay(viec); return viec.filter((r) => r.ngay === ngay && r.trang_thai === 'Xong').length; }});
+dash.calc('cho_anh', {inputs: ['viec'], title: 'Số việc chờ anh', description: 'Đếm việc có trạng thái Chờ anh của ngày đang xem.',
+  fn: (viec) => { const ngay = tiNgay(viec); return viec.filter((r) => r.ngay === ngay && r.trang_thai === 'Chờ anh').length; }});
+dash.calc('so_like', {inputs: ['viec', 'hanh_dong'], title: 'Số video đã like', description: 'Đếm hành động có loại Like của ngày đang xem.',
+  fn: (viec, hanh_dong) => { const ngay = tiNgay(viec); return hanh_dong.filter((r) => r.ngay === ngay && r.loai === 'Like').length; }});
+dash.calc('cho_duyet', {inputs: ['viec', 'hanh_dong'], title: 'Số comment chờ duyệt', description: 'Đếm comment nháp có trạng thái Chờ anh duyệt của ngày đang xem.',
+  fn: (viec, hanh_dong) => { const ngay = tiNgay(viec); return hanh_dong.filter((r) => r.ngay === ngay && r.comment_tt === 'Chờ anh duyệt').length; }});
+
+for (const ten of ['viec_tong', 'viec_xong', 'cho_anh', 'so_like', 'cho_duyet']) {
+  dash.draw(ten, (el) => { const d = dash.data(ten); el.textContent = d.status === 'ok' && d.data != null ? String(d.data) : '—'; });
+}
+
+function pill(text) {
+  const s = document.createElement('span');
+  s.className = 'tt-pill tt-pill-' + (CLS[text] || 'muted');
+  s.textContent = text || '—';
+  return s;
+}
+function lienKet(url) {
+  if (typeof url !== 'string' || !/^https:\/\//.test(url)) return '';
+  const a = document.createElement('a');
+  a.className = 'tt-link'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Mở';
+  return a;
+}
+function veBang(tb, d, rows, cols, trong) {
+  tb.replaceChildren();
+  if (d.status !== 'ok' || !rows.length) {
+    const td = tb.insertRow().insertCell();
+    td.colSpan = cols.length; td.className = 'tt-empty';
+    td.textContent = d.status === 'loading' ? 'Đang tải…' : d.status === 'ok' ? trong : 'Chưa tải được phần này.';
+    return;
+  }
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    tr.dataset.key = r.id;
+    for (const c of cols) {
+      const td = tr.insertCell();
+      const v = c(r);
+      if (v instanceof Node) td.append(v); else td.textContent = v == null ? '' : String(v);
+    }
+  }
+}
+function cuaNgay(rows) {
+  const v = dash.data('viec');
+  const ngay = tiNgay(v.status === 'ok' ? v.data : []);
+  return rows.filter((r) => r.ngay === ngay).sort(theoThuTu);
+}
+
+dash.draw('ngay_xem', (el) => {
+  const d = dash.data('viec');
+  el.textContent = d.status === 'ok' ? ngayVN(tiNgay(d.data)) : '—';
+});
+dash.draw('chon_ngay', (sel) => {
+  const d = dash.data('viec');
+  const rows = d.status === 'ok' ? d.data : [];
+  const ngay = [...new Set(rows.map((r) => r.ngay).filter(Boolean))].sort().reverse();
+  sel.replaceChildren(...ngay.map((n) => new Option(ngayVN(n), n)));
+  sel.value = tiNgay(rows);
+  sel.onchange = () => dash.setParams({ngay: sel.value});
+});
+dash.draw('viec_rows', (tb) => {
+  const d = dash.data('viec');
+  veBang(tb, d, d.status === 'ok' ? cuaNgay(d.data) : [],
+    [(r) => r.gio, (r) => r.viec, (r) => r.nen_tang, (r) => { const box = document.createElement('div'); box.className = 'tt-btns'; box.append(pill(r.trang_thai)); if (r.trang_thai === 'Chờ anh') { const b = document.createElement('button'); b.type = 'button'; b.className = 'tt-btn'; b.textContent = 'Anh làm xong'; b.onclick = () => { const {id, ...row} = r; luu((db) => db.doc('data/ti/viec/' + id).set({...row, trang_thai: 'Anh báo xong'})); }; box.append(b); } return box; }, (r) => r.ghi_chu], 'Ngày này chưa có việc nào.');
+});
+dash.draw('hanh_dong_rows', (tb) => {
+  const d = dash.data('hanh_dong');
+  veBang(tb, d, d.status === 'ok' ? cuaNgay(d.data) : [],
+    [(r) => r.gio, (r) => r.nen_tang, (r) => r.kenh, (r) => r.noi_dung, (r) => r.hanh_dong, (r) => r.ket_qua, (r) => lienKet(r.link)], 'Ngày này em chưa làm gì.');
+});
+dash.draw('quan_tri_rows', (tb) => {
+  const d = dash.data('quan_tri');
+  veBang(tb, d, d.status === 'ok' ? [...d.data].sort(theoThuTu) : [],
+    [(r) => r.nen_tang, (r) => r.muc, (r) => r.hien_tai, (r) => r.ghi_chu, (r) => ngayVN(r.cap_nhat)], 'Chưa có số liệu trang quản trị.');
+});
+dash.draw('quy_tac_rows', (tb) => {
+  const d = dash.data('quy_tac');
+  veBang(tb, d, d.status === 'ok' ? [...d.data].sort(theoThuTu) : [],
+    [(r) => r.nen_tang, (r) => r.quy_tac, (r) => r.cach_lam, (r) => pill(r.trang_thai)], 'Chưa có quy tắc nào.');
+});
+dash.draw('mau_ngay_rows', (tb) => {
+  const d = dash.data('mau_ngay');
+  veBang(tb, d, d.status === 'ok' ? [...d.data].sort(theoThuTu) : [],
+    [(r) => r.lich, (r) => r.viec, (r) => r.ai], 'Chưa có việc cố định.');
+});
+dash.draw('gop_y_rows', (tb) => {
+  const d = dash.data('gop_y');
+  const rows = d.status === 'ok' ? [...d.data].sort((a, b) => String(b.luc).localeCompare(String(a.luc))) : [];
+  veBang(tb, d, rows,
+    [(r) => { const t = new Date(r.luc); return isNaN(t) ? '' : t.toLocaleString('vi-VN', {dateStyle: 'short', timeStyle: 'short'}); },
+     (r) => r.ve, (r) => r.noi_dung, (r) => pill(r.trang_thai), (r) => r.tra_loi],
+    'Chưa có góp ý nào. Anh ghi ở ô trên, phiên sau em đọc và trả lời tại đây.');
+});
+
+async function luu(viecLuu) {
+  let ok = true;
+  try { const db = await claude.use('db'); await viecLuu(db); } catch { ok = false; }
+  document.querySelectorAll('#tt-unsaved').forEach((p) => { p.hidden = ok; });
+  return ok;
+}
+function doiComment(r, trangThai) {
+  const {id, ...row} = r;
+  return luu((db) => db.doc('data/ti/hanh_dong/' + id).set({...row, comment_tt: trangThai}));
+}
+dash.draw('comment_list', (box) => {
+  const d = dash.data('hanh_dong');
+  const rows = d.status === 'ok' ? cuaNgay(d.data).filter((r) => r.comment_nhap) : [];
+  if (document.activeElement && document.activeElement.tagName === 'TEXTAREA' && box.contains(document.activeElement)) return;
+  box.replaceChildren();
+  if (!rows.length) {
+    const p = document.createElement('p');
+    p.className = 'tt-note';
+    p.textContent = d.status === 'loading' ? 'Đang tải…' : d.status === 'ok' ? 'Ngày này không có comment nào chờ duyệt.' : 'Chưa tải được phần này.';
+    box.append(p);
+    return;
+  }
+  for (const r of rows) {
+    const card = document.createElement('div'); card.className = 'tt-card';
+    const top = document.createElement('div'); top.className = 'tt-card-top';
+    const name = document.createElement('span'); name.className = 'tt-card-name'; name.textContent = r.kenh || '';
+    top.append(name, pill(r.comment_tt));
+    const sub = document.createElement('p'); sub.className = 'tt-card-sub'; sub.textContent = r.noi_dung || '';
+    const daDang = r.comment_tt === 'Đã đăng';
+    const text = document.createElement(daDang ? 'p' : 'textarea');
+    if (daDang) { text.className = 'tt-card-text'; text.textContent = r.comment_nhap; }
+    else { text.className = 'tt-text'; text.style.minHeight = '92px'; text.value = r.comment_nhap; text.setAttribute('aria-label', 'Câu comment, anh sửa trực tiếp ở đây'); }
+    card.append(top, sub, text);
+    if (!daDang) {
+      const cau = () => text.value.trim() || r.comment_nhap;
+      const btns = document.createElement('div'); btns.className = 'tt-btns';
+      const duyet = document.createElement('button'); duyet.type = 'button'; duyet.className = 'tt-btn tt-btn-main'; duyet.textContent = 'Duyệt câu này';
+      duyet.onclick = () => doiComment({...r, comment_nhap: cau()}, 'Anh duyệt');
+      const sua = document.createElement('button'); sua.type = 'button'; sua.className = 'tt-btn'; sua.textContent = 'Lưu câu sửa';
+      const bao = document.createElement('p'); bao.className = 'tt-note'; bao.style.margin = '0'; bao.setAttribute('role', 'status');
+      if (window.tiVuaLuu === r.id) bao.textContent = 'Đã lưu câu sửa. Câu này chưa được đăng, anh bấm Duyệt câu này khi ưng.';
+      card.append(bao);
+      sua.onclick = async () => { sua.textContent = 'Đang lưu…'; window.tiVuaLuu = r.id; const ok = await doiComment({...r, comment_nhap: cau()}, 'Chờ anh duyệt'); sua.textContent = 'Lưu câu sửa'; bao.textContent = ok ? 'Đã lưu câu sửa. Câu này chưa được đăng, anh bấm Duyệt câu này khi ưng.' : ''; };
+      const khong = document.createElement('button'); khong.type = 'button'; khong.className = 'tt-btn'; khong.textContent = 'Không đăng';
+      khong.onclick = () => doiComment(r, 'Không đăng');
+      btns.append(duyet, sua, khong);
+      const link = lienKet(r.link);
+      if (link) { link.textContent = 'Xem video'; link.className = 'tt-btn'; link.style.textDecoration = 'none'; btns.append(link); }
+      card.append(btns);
+    }
+    box.append(card);
+  }
+});
+
+document.querySelectorAll('#gopy-form').forEach((form) => {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ve = form.querySelector('#gopy-ve');
+    const text = form.querySelector('#gopy-text');
+    const noiDung = text ? text.value.trim() : '';
+    if (!noiDung) return;
+    const ok = await luu((db) => db.collection('data/ti/gop_y').add({luc: new Date().toISOString(), ve: ve ? ve.value : 'Chung', noi_dung: noiDung, trang_thai: 'Mới', tra_loi: ''}));
+    if (ok && text) text.value = '';
+  });
+});
+</script>
+<script>
+// Chuyển giữa hai phần. Phần đang ẩn mang thuộc tính hidden nên dữ liệu của nó chỉ nạp khi được mở.
+(function () {
+  var nut = document.querySelectorAll('.kc-tab');
+  function mo(id, ghiLink) {
+    nut.forEach(function (n) {
+      var chon = n.getAttribute('data-phan') === id;
+      n.setAttribute('aria-selected', chon ? 'true' : 'false');
+      var phan = document.querySelectorAll('#' + n.getAttribute('data-phan'));
+      phan.forEach(function (p) { p.hidden = !chon; });
+    });
+    if (ghiLink && typeof dash.setLink === 'function') dash.setLink(id);
+  }
+  nut.forEach(function (n) { n.addEventListener('click', function () { mo(n.getAttribute('data-phan'), true); }); });
+})();
+</script>

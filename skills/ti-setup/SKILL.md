@@ -27,6 +27,7 @@ Không nhập mật khẩu, mã xác minh, token thay chủ kênh: chỉ chỗ �
 | Skill HyperFrames (`install.sh` kiểm) | Dựng clip | Chạy lệnh `npx skills add …` khi được nhắc |
 | Google Chrome đã cài | Trình duyệt dựng clip (và trình duyệt riêng cho TikTok nếu chọn chế độ `trinh_duyet`) | Tải từ google.com/chrome |
 | Google Drive cho máy tính, đã đồng bộ | Clip từ điện thoại về máy | Cài và đăng nhập |
+| Tiện ích Claude in Chrome, Chrome đã đăng nhập TikTok và Facebook | Phần chăm sóc kênh đọc trang quản trị và đăng comment đã duyệt | Cài tiện ích từ trang của Claude, tự đăng nhập hai nền tảng |
 | Bot Telegram (tạo qua @BotFather) | Nhận thông báo | Tạo bot, lưu token vào file (bước 7) |
 
 Chủ kênh trả lời "có đủ" hoặc nói thiếu gì; thiếu thì hướng dẫn mục đó rồi mới đi tiếp.
@@ -258,6 +259,28 @@ Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không
 
 **Kiểm:** công cụ liệt kê đủ năm tác vụ với đúng lịch.
 
+## Bước 12b: Dashboard chung
+
+Một trang hai phần (Dựng và đăng clip, Chăm sóc kênh). Làm đúng "Cách tạo" trong `REPO/dashboard/README.md`: nguyên liệu là `REPO/dashboard/index.html`, `REPO/dashboard/datasets.json`, `REPO/dashboard/du-lieu-mau.json`. Mã Sheet và địa chỉ dashboard chỉ ghi vào dashboard và `<docsDir>/tuong-tac.json`, không ghi vào repo. Chủ kênh mở dashboard, bấm cho phép connector Google Sheets, xem cả hai phần.
+
+Tài khoản không có loại Dashboard: ghi "Chưa" ở dòng 1.14, nói rõ phần Chăm sóc kênh chưa bật được, đi tiếp bước 12d.
+
+**Kiểm:** `check` của dashboard là `passed`; chủ kênh thấy phần Dựng và đăng hiện đúng dòng clip thử, và bấm sang được phần Chăm sóc kênh.
+
+## Bước 12c: Chăm sóc kênh
+
+Chép `REPO/examples/tuong-tac.mau.json` thành `<docsDir>/tuong-tac.json` nếu chưa có, rồi nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm Claude in Chrome, điền cấu hình, **mẫu giọng comment chủ kênh duyệt**, tạo tác vụ định kỳ `ti-tuong-tac-hang-ngay`, chạy thử tới khi không còn hỏi quyền.
+
+**Kiểm:** `tuong-tac.json` không còn `PLACEHOLDER`; `mau_comment_da_duyet` có ít nhất 2 câu; dashboard có dòng phiên chạy thử ở trạng thái `Xong`.
+
+## Bước 12d: Cấp quyền trước và các phiên làm việc
+
+1. Với từng tác vụ trong năm tác vụ ở bước 12: chủ kênh bấm "Run now" khi đang ngồi ở máy, chọn cho phép luôn mỗi lần được hỏi, lặp tới khi một lần chạy đi hết mà không hỏi gì (`REPO/docs/treo-may.md`).
+2. Tạo các phiên theo `REPO/docs/cac-phien-lam-viec.md`, đúng tên và lời nhắn mở đầu. Có công cụ tạo phiên thì tạo, mỗi phiên hỏi chủ kênh một lần; không có thì đưa từng lời nhắn để họ dán.
+3. Đọc cho chủ kênh `REPO/docs/lich-hang-ngay.md` và làm cùng họ phần "Thiết lập một lần" của `REPO/docs/treo-may.md`.
+
+**Kiểm:** sáu tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
+
 ## Bước 13: Bảng kiểm giai đoạn 1
 
 Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (lệnh đã chạy và kết quả), không có bằng chứng thì ghi "Chưa".
@@ -278,6 +301,9 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.11 | Hai file nhạc trong `nhac/` đọc được, và khác nhau (lệnh so `sha256` ra mã 0) | | |
 | 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
 | 1.13 | Năm tác vụ định kỳ đã tạo | | |
+| 1.14 | Dashboard chung mở được, hai phần, `check` là `passed` | | |
+| 1.15 | `tuong-tac.json` đủ, mẫu giọng comment đã duyệt, tác vụ `ti-tuong-tac-hang-ngay` chạy thử không kẹt | | |
+| 1.16 | Sáu tác vụ đã cấp quyền trước; bốn phiên làm việc đã tạo; chủ kênh đã nghe lịch hằng ngày | | |
 
 Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip thử.
 
@@ -292,4 +318,5 @@ Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip
 | "Từ cấm để trống tạm" | Trống thì không clip nào tự đăng. Hỏi lại tới khi có |
 | "Ghi tên kênh vào README cho tiện" | Thông tin riêng chỉ vào `config.json`, Sheet, `docsDir` |
 | "Bật `trinh_duyet` cho chủ kênh đỡ việc" | Trái Điều khoản của TikTok. Chỉ khi chủ kênh tự chọn sau khi nghe rõ rủi ro |
+| "Tác vụ tạo xong là treo máy được" | Chưa. Mỗi tác vụ phải chạy thử một lần tới hết không hỏi quyền; không thì đêm đầu nó đứng chờ và chết |
 | "Mẫu ổn rồi, khỏi hỏi chủ kênh" | Mỗi kiểu mới một mẫu, chủ kênh duyệt rồi mới làm loạt |

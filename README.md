@@ -1,37 +1,72 @@
-# Đội agent video
+# Đội trợ lý xây kênh video
 
-Bộ công cụ chạy trong Claude Code trên máy Mac: biến clip quay bằng điện thoại thành clip dọc hoàn chỉnh (giọng sạch, cắt khoảng lặng, phụ đề, tiêu đề, ảnh bìa, người que che mặt hoặc kể chuyện khi chỉ có giọng), tự hẹn giờ đăng lên fanpage Facebook, và chuẩn bị sẵn gói đăng để bạn tự hẹn giờ trên TikTok, theo kế hoạch tháng bạn duyệt trên Google Sheet.
+Bộ công cụ chạy trong app Claude trên máy Mac, giúp một người bận rộn xây kênh TikTok và fanpage Facebook từ clip quay bằng điện thoại. Hai phần, xem chung trên một dashboard:
 
-Bạn chỉ làm bốn việc: duyệt kế hoạch tháng, quay và thu đúng những thứ còn thiếu rồi thả vào thư mục `Video thô`, hẹn giờ từng clip trên TikTok Studio từ gói đăng agent chuẩn bị (vài phút mỗi clip), và trả lời khi agent dừng lại hỏi. Mỗi dòng đang chờ ở tab `Tiến độ` có cột `Câu hỏi` (một câu) và `Chờ vì` (lý do dừng); bạn trả lời bằng `Duyệt`, `Sửa` hoặc `Bỏ` ở cột `Anh quyết`, kèm `Ghi chú của anh` nếu cần. Câu hỏi luôn nói rõ mỗi lựa chọn nghĩa là gì. Agent làm theo câu trả lời xong thì xoá ô `Anh quyết` (câu trả lời vẫn được lưu ở tab `Nhật ký`), nên lần sau dòng đó hỏi lại thì ô đã trống. Câu hỏi không gắn với clip nào (một file thuộc câu chuyện nào…) nằm ở tab `Nguyên liệu`, dòng có `Mã` = `hoi`. Các cột và trạng thái có chữ "anh" (`Chờ anh`, `Anh quyết`, `Ghi chú của anh`) là tên cố định của bảng và luôn chỉ chủ kênh, tức là bạn. Phần còn lại đội agent tự làm.
+- **Dựng và đăng clip:** từ ý tưởng kênh của bạn, trợ lý soạn kế hoạch tháng, nhận clip thô, dựng thành clip dọc hoàn chỉnh (giọng sạch, cắt khoảng lặng, phụ đề, tiêu đề, ảnh bìa, người que che mặt hoặc kể chuyện khi chỉ có giọng), kiểm duyệt, hẹn giờ lên fanpage và chuẩn bị gói đăng TikTok.
+- **Chăm sóc kênh:** mỗi ngày hai phiên, trợ lý đọc trang quản trị, tìm clip cùng ngách, soạn comment nháp để bạn duyệt, đăng comment đã duyệt.
+
+Bạn chỉ làm: đưa ý tưởng kênh, bấm cho phép những gì cần, duyệt kế hoạch và các mẫu, quay theo danh sách, và khoảng 20 phút mỗi ngày.
+
+## Nếu bạn là Claude
+
+Được đưa link repo này và nhờ dẫn một người mới: đọc [BAT-DAU.md](BAT-DAU.md) và làm đúng thứ tự trong đó. Không tự điền con số nào tài liệu không ghi.
+
+Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu:
+
+```text
+Tôi mới mua bộ này. Hãy lấy repo về máy, đọc BAT-DAU.md và dẫn tôi từ đầu, hỏi tôi mỗi lần một câu.
+```
+
+## Hệ thống có gì
+
+| Phần | Trợ lý làm | Bạn làm |
+|---|---|---|
+| Dựng và đăng clip | Kế hoạch tháng, kịch bản, danh sách cảnh, dựng, kiểm duyệt, hẹn giờ Facebook, gói đăng TikTok | Duyệt kế hoạch, quay và thu, hẹn giờ TikTok từ gói đăng, trả lời khi được hỏi |
+| Chăm sóc kênh | Đọc trang quản trị, tìm clip cùng ngách, soạn comment, đăng comment đã duyệt | Duyệt comment, tự bấm like |
+| Dashboard chung | Ghi mọi việc đã làm và việc đang chờ bạn | Mở xem, bấm duyệt |
+
+Chi tiết: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md).
+
+## Chi phí
+
+Giá kiểm ngày 22/11/2026. **Bắt buộc: 100 USD/tháng (khoảng 2.600.000 đ), là tiền gói Claude; không có khoản một lần.** Các dịch vụ còn lại dùng gói miễn phí. Chưa gồm giá mua bộ cài và máy Mac. Bảng từng khoản, link chính thức và các mục tuỳ chọn: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md); số liệu gốc ở [docs/chi-phi.json](docs/chi-phi.json).
+
+## Các giai đoạn
+
+Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duyệt thì không sang giai đoạn sau.
+
+| Giai đoạn | Làm gì | Bao lâu | Mẫu bạn duyệt |
+|---|---|---|---|
+| 0. Chuẩn bị | Mua Claude, đăng ký tài khoản, cài vài app | 30 đến 60 phút | Đủ danh sách chuẩn bị |
+| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách, dashboard, lịch tự chạy | 3 đến 4 giờ liền | Một clip thử dựng trọn quy trình |
+| 2. Kế hoạch | Kế hoạch tháng đầu, đăng thử có trợ lý đi cùng | 1 đến 2 giờ | Bảng kế hoạch tháng và một bài đăng thử mỗi kênh |
+| 3. Tự chạy | Bật tự đăng và hai phiên chăm sóc kênh | khoảng 20 phút mỗi ngày | Báo cáo tuần đầu tiên |
+
+## Chuẩn bị
+
+Máy Mac chip Apple còn trống 10 GB, điện thoại quay dọc, hai bài nhạc nền có quyền dùng, ý tưởng kênh, danh sách điều công ty bạn cấm nói. Tài khoản: Claude gói Max, GitHub, Google, TikTok, fanpage Facebook, Composio, Telegram. App tự cài trước: Claude, Google Chrome kèm tiện ích Claude in Chrome, Google Drive cho máy tính, Homebrew. Không cần repo hay plugin nào khác; skill HyperFrames và các công cụ còn lại do `install.sh` cài hoặc nhắc lệnh.
+
+Danh sách đầy đủ kèm link và từng bước của buổi cài: [Chuẩn bị và cài đặt](docs/chuan-bi-va-cai-dat.md).
+
+## Mỗi ngày bạn làm gì
+
+Sáng 5 phút và chiều 5 phút duyệt comment và like ở phần Chăm sóc kênh; tối 10 phút trả lời câu hỏi, hẹn giờ TikTok và thả clip mới ở phần Dựng và đăng. Mỗi tuần 1 đến 2 buổi quay. Ngày 20 đến 25 duyệt kế hoạch tháng sau. Bảng giờ: [Lịch hằng ngày](docs/lich-hang-ngay.md). Nên có bốn phiên chat, mỗi phiên một việc: [Các phiên làm việc](docs/cac-phien-lam-viec.md).
+
+## Treo máy
+
+Lịch chỉ chạy khi máy thức và app Claude mở: cắm sạc, tắt tự ngủ, mở sẵn Chrome đã đăng nhập, và cho mỗi tác vụ định kỳ chạy thử một lần để cấp quyền trước. Lỡ lần nào thì lần sau làm bù; clip đã hẹn giờ vẫn lên dù máy tắt. Cách làm: [Treo máy](docs/treo-may.md).
+
+## An toàn cho máy
+
+Bộ cài chỉ ghi vào `~/VideoAgent`, tạo liên kết trong `~/.claude/skills`, và cài vài công cụ Homebrew khi bạn cho phép; không cần quyền quản trị, không sửa cài đặt hệ thống. Trợ lý không bao giờ nhập mật khẩu, không xoá clip gốc, không tự like hay follow, không đăng thứ bạn chưa duyệt. Gỡ bằng `bash uninstall.sh`. Chi tiết: [An toàn cho máy](docs/an-toan-may.md).
+
+## Cách bạn và trợ lý trao đổi
+
+Mỗi dòng đang chờ ở tab `Tiến độ` của Google Sheet có cột `Câu hỏi` (một câu) và `Chờ vì` (lý do dừng); bạn trả lời bằng `Duyệt`, `Sửa` hoặc `Bỏ` ở cột `Anh quyết`, kèm `Ghi chú của anh` nếu cần. Câu hỏi luôn nói rõ mỗi lựa chọn nghĩa là gì. Trợ lý làm theo xong thì xoá ô `Anh quyết` (câu trả lời vẫn lưu ở tab `Nhật ký`). Câu hỏi không gắn với clip nào nằm ở tab `Nguyên liệu`, dòng có `Mã` = `hoi`. Các cột và trạng thái có chữ "anh" (`Chờ anh`, `Anh quyết`, `Ghi chú của anh`) là tên cố định của bảng và luôn chỉ chủ kênh, tức là bạn. Dashboard chung hiện lại đúng các câu hỏi này.
 
 **Danh mục nguyên liệu (tab `Nguyên liệu`).** Kế hoạch tháng đi từ một đường dây truyện có chủ đích, không ghép từ clip sẵn có. Mỗi clip liệt kê mọi thứ nó cần (cảnh quay, lời thu), thứ nào đã có, thứ nào thiếu, kèm hướng dẫn làm bằng điện thoại trong vài phút và hạn theo vài buổi quay/thu ngắn. Lời thu là câu gợi để bạn kể bằng lời mình, không phải bài để đọc. File bạn gửi được đo (nghe rõ, không vỡ tiếng, không quá ồn, đủ sáng, đủ dài, quay dọc); chưa đạt thì agent xin làm lại, và chỉ dùng nguyên khi bạn chọn `Dùng luôn` ở cột `Anh quyết` của tab đó (hoặc `Bỏ` để agent sửa kế hoạch). Clip chỉ được dựng khi đủ nguyên liệu; mỗi sáng có một tin nhắc gom mọi thứ sắp tới hạn hay đã quá hạn.
 
-## Cần có
-
-- Máy Mac (Apple Silicon), còn trống khoảng 10 GB.
-- Claude Code (app Claude trên máy).
-- Bảng tài khoản và quyền dưới đây.
-- Hai bài nhạc không lời bạn có quyền dùng (một bài êm, một bài sáng) làm nhạc nền.
-
-| Cần có | Để làm gì |
-|---|---|
-| Tài khoản Composio, thêm vào Claude Code làm connector, kết nối Facebook có quyền trên fanpage (bạn là quản trị viên trang) | Hẹn giờ Reels trên fanpage |
-| Connector Google Drive và Google Sheets của Claude | Sheet "Kế hoạch video" |
-| Tài khoản TikTok, mở được TikTok Studio | Bạn tự hẹn giờ TikTok từ gói đăng |
-| Skill HyperFrames (`install.sh` nhắc lệnh cài nếu thiếu) | Dựng clip |
-| Google Chrome | Dựng clip, chụp ảnh bìa |
-| Google Drive cho máy tính, đã đồng bộ | Clip từ điện thoại về máy |
-| Một bot Telegram (tạo miễn phí qua @BotFather) | Nhận thông báo |
-
-## Cài trong 3 bước
-
-1. Tải bộ này về máy, mở Terminal ở thư mục vừa tải, chạy:
-   ```bash
-   bash install.sh --install
-   ```
-   Lệnh này cài công cụ bằng Homebrew, chạy `npm ci`, kiểm Chrome và skill HyperFrames, tải model chép lời khoảng 1,6 GB và tạo `~/VideoAgent/config.json`. Thiếu Homebrew hay Chrome thì nó chỉ chỗ tải; thiếu skill HyperFrames thì nó in lệnh cài. Chạy lại `bash install.sh` (không cờ) tới khi thấy "Xong" và mã thoát 0.
-2. Mở Claude Code, gõ: `chạy ti-setup`. Agent đọc bảng tài khoản ở trên với bạn, rồi hỏi từng câu một: thư mục Google Drive trên máy, tên kênh, giờ đăng, từ cấm; tạo Google Sheet; kết nối Facebook, chọn cách đăng TikTok, Telegram (bạn tự lưu token bot vào một file, agent gửi tin thử bằng `node scripts/notify.mjs`); phỏng vấn để lập hồ sơ nhân vật; hỏi tên kênh, lời kêu gọi và màu để ghi `kenh.json`; cho bạn xem thử khuôn dựng và duyệt bảng phong cách.
-3. Thả một clip thử vào `Video thô`. Agent tạo một dòng kế hoạch luồng 2 cho clip đó; bạn ghi `Duyệt` ở cột `Duyệt` của tab `Kế hoạch tháng`, và agent dựng tới bản cuối đã kiểm. Cuối cùng agent soạn kế hoạch tháng đầu nếu bạn muốn và tạo năm lịch tự chạy.
+## TikTok: ai hẹn giờ
 
 **TikTok: mặc định bạn tự hẹn giờ** (`tiktokMode` = `thu_cong` trong `config.json`), vì Điều khoản của TikTok cấm tự động hoá tài khoản bằng script. Với mỗi clip, agent để trong thư mục `Xuất ra` của clip: `clip.mp4`, `cover.jpg`, `caption.txt`, `dang-tiktok.txt` (giờ hẹn và từng bước bấm, kể cả khi nào bật nhãn AI hay công khai nội dung thương mại) và `xem-nhanh.mp4`, rồi hỏi bạn qua Sheet và Telegram "đã hẹn giờ clip này trên TikTok chưa?". Facebook vẫn tự hẹn giờ đúng giờ của nó, không chờ câu trả lời đó.
 
@@ -52,7 +87,7 @@ npx --yes hyperframes@0.9.77 preview
 
 Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`mau_nhan`, `mau_chu`, `mau_nen`) của bạn nằm ở `<docsDir>/kenh.json`; mỗi clip được chép đè file này vào `data/kenh.json`. Muốn đổi sâu hơn (phông, dáng người que) thì chép khuôn sang `<docsDir>/template/` và sửa bản chép. Chi tiết các nút chỉnh: `template/README.md`.
 
-## Ba giai đoạn và mẫu duyệt
+## Mẫu duyệt của từng giai đoạn
 
 Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duyệt thì không sang giai đoạn sau.
 
@@ -62,7 +97,7 @@ Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duy
 | 2. Kế hoạch | Kế hoạch tháng đầu trên Sheet, đăng thử có bạn theo dõi (TikTok: bạn làm theo `dang-tiktok.txt` lần đầu cùng agent) | Bảng kế hoạch tháng và một bài đăng thử trên mỗi kênh |
 | 3. Tự chạy | Bật tự đăng (`tu_dang`), lịch chạy tự động đã tạo lúc cài | Báo cáo tuần đầu tiên: đã đăng gì, dừng ở đâu, vì sao |
 
-## Bảy vai
+## Tám vai
 
 | Vai (skill) | Việc |
 |---|---|
@@ -72,12 +107,14 @@ Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duy
 | Phân cảnh (`ti-phan-canh`) | Xem và nghe clip thô, gom thành câu chuyện, ghép với dòng kế hoạch |
 | Dựng (`ti-dung`) | Dựng clip bằng HyperFrames: cắt, phụ đề, tiêu đề, che vùng nhạy cảm, người que |
 | Kiểm duyệt (`ti-kiem-duyet`) | Rà 8 cờ rủi ro và thông số kỹ thuật trên bản nháp, rồi kiểm lại bản cuối được đăng |
+| Tương tác (`ti-tuong-tac`) | Hai phiên chăm sóc kênh mỗi ngày: đọc trang quản trị, tìm clip cùng ngách, soạn comment chờ duyệt, đăng comment đã duyệt |
 | Đăng bài (`ti-dang-bai`) | Chuẩn bị gói đăng TikTok cho bạn, hẹn giờ Reels trên fanpage Facebook (Composio) |
 
 ## Lịch tự chạy
 
 | Khi nào | Việc |
 |---|---|
+| Mỗi ngày 05:00 và 14:00 | Phiên chăm sóc kênh (`ti-tuong-tac`) |
 | Mỗi ngày 08:00 và 20:00 | Quét clip mới và Sheet, chạy các bước đang chờ |
 | Ngày 20 | Soạn kế hoạch tháng sau, mời bạn duyệt |
 | Ngày 23, 24 | Nhắc nếu bạn chưa duyệt |
@@ -95,6 +132,7 @@ Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác v�
 | Gói đăng: clip cuối, caption, ảnh bìa, hướng dẫn hẹn giờ TikTok (`dang-tiktok.txt`), bản xem nhanh trên điện thoại (`xem-nhanh.mp4`) | `<thư mục media>/Xuất ra/<ngày>_<mã>_<tên>/` |
 | Hồ sơ nhân vật, bảng phong cách, nhận diện kênh (`kenh.json`), nhạc nền (`nhac/`), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
 | Kế hoạch, tiến độ, nguyên liệu, nhật ký, số liệu từng clip | Google Sheet "Kế hoạch video" |
+| Việc và comment của phần Chăm sóc kênh | Dashboard chung (địa chỉ ghi ở `<docsDir>/tuong-tac.json`) |
 | Cấu hình máy | `~/VideoAgent/config.json` (không nằm trong bộ cài) |
 | File làm việc tạm | `~/VideoAgent/work/` (ngoài Drive; tự dọn sau khi đăng 14 ngày) |
 
@@ -104,6 +142,7 @@ Bộ cài không chứa thông tin riêng của bạn. Mọi thứ riêng nằm 
 
 - **Duyệt kế hoạch tháng và clip có cờ:** luôn do bạn quyết. Duyệt kế hoạch là lời cho phép đăng các clip trong kế hoạch đó.
 - **Mẫu trước, hàng loạt sau:** mỗi kiểu mới (phong cách, clip đầu tiên, bìa đầu tiên của mỗi kiểu, cách cắt lời, clip đầu chỉ có giọng với người que) được làm một mẫu và dừng chờ bạn duyệt; các clip cùng kiểu chờ tới khi mẫu được duyệt.
+- **Like, follow, comment:** trợ lý không bao giờ like hay follow; comment chỉ đăng khi bạn đã duyệt nguyên văn, tối đa 5 mỗi phiên.
 - **Đăng TikTok:** mặc định bạn tự hẹn giờ từ gói đăng (xem trên).
 - **Đổi giờ, đổi khuôn theo số liệu:** agent chỉ đề xuất trong báo cáo tuần, mỗi tuần một thay đổi; bạn quyết.
 - **Đăng nhập, mật khẩu, mã xác minh:** agent không bao giờ nhập. Gặp trang đăng nhập thì dừng và báo bạn.
@@ -125,5 +164,6 @@ Ghi chú kỹ thuật: không cần FFmpeg bản có bộ lọc vẽ chữ (`dra
 | Hỏi "đã hẹn giờ clip này trên TikTok chưa?" | Mở `dang-tiktok.txt` trong thư mục `Xuất ra` của clip, làm theo, rồi ghi `Duyệt` ở `Anh quyết` (dán link vào `Ghi chú của anh` nếu có). Chưa kịp: `Sửa` (agent nhắc lại mỗi ngày). Không đăng TikTok clip này: `Bỏ` |
 | Báo "cần đăng nhập TikTok" (chỉ chế độ `trinh_duyet`) | Trong thư mục bộ cài chạy `node scripts/tiktok-login.mjs`, tự đăng nhập, đóng cửa sổ, rồi ghi `Duyệt` ở `Anh quyết` |
 | Báo "dừng vì trang đăng nhập" Facebook | Kết nối lại Facebook trong Composio, rồi gõ `chạy ti-dieu-phoi` |
+| Dashboard không có dòng mới của phần Chăm sóc kênh | Xem [Treo máy](docs/treo-may.md), mục dấu hiệu cần xem lại |
 | Clip đứng ở `Chờ anh` | Đọc cột `Câu hỏi`, ghi `Duyệt`/`Sửa`/`Bỏ` ở cột `Anh quyết`. Ô còn chữ của lần trước thì xoá ô đó, chờ một lần chạy, rồi trả lời lại |
 | Tháng mới không chạy gì | Kế hoạch tháng chưa được khoá vì còn dòng chưa duyệt. Điền cột `Duyệt` cho mọi dòng, rồi nhắn agent khoá kế hoạch |
