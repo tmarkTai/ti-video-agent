@@ -16,7 +16,9 @@
  *            in posted; KHÔNG mở trình duyệt); 6 bản ghi `clicking`/`maybe_scheduled` của video này (CÓ THỂ đã hẹn);
  *            5 giờ hẹn sai/ngoài 20 phút – 10 ngày, hoặc đã hẹn ở giờ khác (scheduleMismatch); 4 clip nặng hơn
  *            chromeUploadMaxBytes (đi đường tay); 3 gói khác review.json.final; 1 đối số/cấu hình/bản ghi không hợp lệ.
- *   bam:     0 ghi `clicking`, được bấm "Lên lịch" đúng một lần; 6 bản ghi không còn là `started` của lần chạy này: KHÔNG bấm.
+ *   bam:     0 ghi `clicking`, được bấm "Lên lịch" đúng một lần; 6 bản ghi không còn là `started` của lần chạy này;
+ *            5 giờ hẹn đã qua hay còn dưới 15 phút; 3 clip/bìa/caption khác lúc bat-dau; 1 đối số sai hay không ghi được
+ *            bản ghi. Mọi mã khác 0: KHÔNG bấm, không ghi `clicking`.
  *   ket-qua: 0 ghi `scheduled` (in posted); 4 ghi `failed` (chỉ khi chưa bấm: chưa đăng gì);
  *            6 ghi `maybe_scheduled` (sau lần bấm mà không chắc, hay đọc lại lệch), hoặc bản ghi không phải của lần chạy này
  *            (không ghi gì); 1 đối số sai.

@@ -37,7 +37,8 @@ Thêm `--force-rerun` **chỉ** khi lời giao việc có `cho_phep_chay_lai: tr
 | 1 + `busy: true` | Có lần chạy khác đang làm clip này (bản ghi `started` chưa quá 30 phút) | Không mở trang. `ok:false`, `next` = trạng thái hiện tại, `log` = `message`; lần chạy sau thử (bản ghi `started` quá 30 phút là của lần chạy đã chết, được ghi đè) |
 | 1 | Đối số, cấu hình hay bản ghi không hợp lệ | `Lỗi`, `log` = `message` nguyên văn |
 
-**1a. Trước khi chạy lại (`cho_phep_chay_lai: true`), em tự kiểm trước.** Nạp công cụ Chrome (bước 2), mở `https://www.tiktok.com/tiktokstudio/content` và tìm bài có dòng đầu của `caption.txt`, ở mọi trạng thái (đã lên lịch, đã đăng, riêng tư, đang xử lý) và mọi giờ. Thấy dù chỉ một bài → **không chạy `bat-dau`, không tải lên**: `Chờ anh`, `flags: [8]`, `dang_tiktok_khong_ro`, câu hỏi bước 6 kèm "Em vừa thấy trên TikTok Studio: <trạng thái, giờ đang thấy>". Không thấy bài nào → bước 1 với `--force-rerun`.
+**1a. Trước khi chạy lại (`cho_phep_chay_lai: true`), em tự kiểm trước.** Nạp công cụ Chrome (bước 2), mở `https://www.tiktok.com/tiktokstudio/content` và tìm bài theo dòng đầu của `caption.txt`, ở mọi trạng thái (đã lên lịch, đã đăng, riêng tư, đang xử lý) và mọi giờ; mỗi bài trùng dòng đầu thì mở xem và so **cả caption** với `caption.txt` (các clip cùng chuỗi có thể chung dòng đầu). Có bài trùng cả caption → **không chạy `bat-dau`, không tải lên**: `Chờ anh`, `flags: [8]`, `dang_tiktok_khong_ro`, câu hỏi bước 6 kèm "Em vừa thấy trên TikTok Studio: <trạng thái, giờ đang thấy>". Chỉ có bài trùng dòng đầu mà caption khác (bài của clip khác) → vẫn hỏi như vậy (không chắc thì không tải), nhưng câu hỏi nói rõ "bài em thấy chỉ trùng dòng đầu, caption khác: có thể là clip khác; Sửa = đăng clip này". Không thấy bài nào → bước 1 với `--force-rerun`.
+
 ## 2. Các bước trên TikTok Studio (đã chạy thật)
 
 Nạp công cụ Chrome một lần (deferred): ToolSearch `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__find,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__file_upload`. Công cụ Chrome không kết nối được → bước 4 (`failed`), `Lỗi`, "Chrome chưa bật tiện ích Claude in Chrome".
@@ -87,6 +88,7 @@ Chỉ thêm `--caption-khop` khi caption đọc lại khớp thật; `--gio-doc-
 | 1 | Đối số sai, hay không ghi được bản ghi | Trước lần bấm: sửa đối số, gọi lại một lần, vẫn 1 → `Lỗi`. **Sau lần bấm: coi là không rõ**: `Chờ anh`, `flags: [8]`, `dang_tiktok_khong_ro` (bước 6), `log` = `message`; không bao giờ coi là chưa đăng |
 
 Ghi lại `message` của `ket-qua` (và giờ, trạng thái đã đọc thấy ở `/tiktokstudio/content`): bước 6 đưa nguyên văn cho chủ kênh.
+
 ## 4. Bỏ dở trước lần bấm
 
 Mọi lỗi ở bước 2 trước khi `bam` thoát 0 (đăng nhập, sai tài khoản, hộp thoại lạ, tải không được, không đặt được giờ, caption không khớp):
