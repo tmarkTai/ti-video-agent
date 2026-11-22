@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scanText } from "../scripts/lib/flags.mjs";
+import { readStageGroups, scanText } from "../scripts/lib/flags.mjs";
 
 const cfg = { phase: "an_danh", bannedTerms: ["CongTyMau"] };
 
@@ -91,4 +91,16 @@ test("E8 scanText đọc nhóm từ cfg.sensitiveList; quét nhạy cảm (cờ 
   const list = loadList(JSON.parse(JSON.stringify([{ tier: "C", category: "c", patterns: ["nợ"], action: "chi_ghi_chu" }, NHOM])));
   assert.deepEqual(list.map((e) => e.category), ["c"]);
   assert.deepEqual(scanText(CAU, { phase: "an_danh", sensitiveList: join(d, "khong-co.json") }), []);
+});
+
+test("Fix E8: file danh sách từ hỏng → readStageGroups/scanText báo lỗi rõ (không lặng lẽ bỏ nhóm); thiếu file vẫn không có nhóm", () => {
+  const d = mkdtempSync(join(tmpdir(), "va-e8h-"));
+  const f = join(d, "hong.json");
+  writeFileSync(f, "{ không phải json");
+  assert.throws(() => readStageGroups(f), /danh sách từ.*hỏng|không đọc được/);
+  assert.throws(() => scanText(CAU, { phase: "an_danh", sensitiveList: f }), /hong\.json/);
+  const g = join(d, "khong-mang.json");
+  writeFileSync(g, JSON.stringify({ a: 1 }));
+  assert.throws(() => readStageGroups(g), /mảng/);
+  assert.deepEqual(readStageGroups(join(d, "khong-co.json")), []);
 });

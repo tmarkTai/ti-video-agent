@@ -157,14 +157,36 @@ export function findRepo({ repo } = {}) {
   return { root: null, error: "không tìm thấy repo video-agent-kit. " + REPO_HELP };
 }
 
-/** Nạp bộ quét từ cấm của repo. Trả về { scanText, path, root } hoặc { scanText: null, error }. */
+/**
+ * Nạp bộ quét từ cấm của repo. Trả về { scanText, path, root } hoặc { scanText: null, error }.
+ * Nhóm giai đoạn (E8): đọc `sensitiveList` và `phase` từ config của repo (`opt.config`, không có thì đường mặc định của repo);
+ * `opt.phase` (cờ --giai-doan, lấy theo Sheet `Cấu hình.giai_doan`) thắng `phase` của config. Không có config thì chỉ quét từ cấm
+ * thường. Config hay danh sách từ hỏng → không quét được (đóng khi hỏng), lỗi nêu rõ file.
+ */
 export async function loadScanner(opt = {}) {
-  const found = findRepo(typeof opt === "object" && opt ? opt : {});
+  opt = typeof opt === "object" && opt ? opt : {};
+  const found = findRepo(opt);
   if (!found.root) return { scanText: null, error: found.error };
   const p = join(found.root, "scripts/lib/flags.mjs");
   const m = await import(pathToFileURL(p).href);
   if (typeof m.scanText !== "function") return { scanText: null, error: `${p} không có hàm scanText.` };
-  return { scanText: m.scanText, path: p, root: found.root };
+  let stage = {};
+  const cp = join(found.root, "scripts/lib/config.mjs");
+  if (existsSync(cp)) {
+    try {
+      const c = await import(pathToFileURL(cp).href);
+      const file = opt.config || c.DEFAULT_CONFIG_PATH;
+      if (file && existsSync(file)) {
+        const cfg = c.loadConfig(file);
+        stage = { phase: opt.phase || cfg.phase };
+        if (cfg.sensitiveList) stage.stageGroups = typeof m.readStageGroups === "function" ? m.readStageGroups(cfg.sensitiveList) : undefined;
+      } else if (opt.phase) stage = { phase: opt.phase };
+    } catch (e) {
+      return { scanText: null, error: `không nạp được nhóm từ theo giai đoạn: ${e.message}` };
+    }
+  }
+  const scanText = (text, o = {}) => m.scanText(text, { ...stage, ...o });
+  return { scanText, path: p, root: found.root, phase: stage.phase ?? null };
 }
 
 /** Quét tiêu đề (bỏ dấu [ ] |). Trả về danh sách cụm bị cấm. */

@@ -23,6 +23,8 @@
 //   --out       file JPG ra (bắt buộc; chỉ bị thay khi bìa mới đạt mọi kiểm tra)      --json   in kết quả dạng JSON
 //   --repo      thư mục repo video-agent-kit (bộ quét từ cấm + playwright-core); hoặc biến môi trường
 //               VIDEO_AGENT_REPO. Không cần khi khuôn nằm ngay trong repo.
+//   --giai-doan an_danh|lo_dien   giai đoạn theo Sheet `Cấu hình` (thắng `phase` của config repo) để quét cả nhóm từ theo
+//               giai đoạn (`sensitiveList` của config). Danh sách từ hỏng → không làm bìa.
 //
 // Mã thoát: 0 = xong; 2 = dữ liệu sai / bị từ chối / thiếu phần mềm (từ cấm, chữ đè người, ảnh quá sáng,
 // không tìm thấy repo, thiếu playwright-core hay Chrome…); 1 = lỗi máy.
@@ -341,7 +343,7 @@ export async function main(argv) {
     const st = typeof c.still === "string" ? c.still : c.still && c.still.src;
     if (typeof st === "string" && srcOutside(st, ROOT)) throw new UserError(`cover.still: "${st}" nằm ngoài thư mục dự án — chép file vào media/ rồi ghi "media/<tên file>".`);
   }
-  const scanner = await loadScanner({ repo: a.repo });
+  const scanner = await loadScanner({ repo: a.repo, phase: a["giai-doan"] });
   if (!scanner.scanText) throw new UserError("chưa quét được từ cấm — không quét được thì không làm bìa. " + scanner.error);
   const banned = bannedList(a.banned, kenh);
   const v = validateCover(c, { scanText: scanner.scanText, banned });

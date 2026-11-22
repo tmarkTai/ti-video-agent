@@ -983,14 +983,14 @@ export function applyBlocks(html, built) {
 async function main(argv) {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("Cách dùng: node tools/nap-cat.mjs [data/cat.json] [--kenh data/kenh.json] [--repo <thư mục repo>] [--kiem]");
+    console.log("Cách dùng: node tools/nap-cat.mjs [data/cat.json] [--kenh data/kenh.json] [--repo <thư mục repo>] [--giai-doan an_danh|lo_dien] [--kiem]");
     return 0;
   }
   const flag = (name, def) => {
     const i = argv.indexOf(name);
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def;
   };
-  const valued = new Set(["--kenh", "--repo"].map((f) => argv.indexOf(f)).filter((i) => i >= 0).map((i) => i + 1));
+  const valued = new Set(["--kenh", "--repo", "--giai-doan"].map((f) => argv.indexOf(f)).filter((i) => i >= 0).map((i) => i + 1));
   const positional = argv.filter((a, i) => !a.startsWith("--") && !valued.has(i));
   const cutPath = resolve(ROOT, positional[0] || "data/cat.json");
   const kenhPath = resolve(ROOT, flag("--kenh", "data/kenh.json"));
@@ -1016,7 +1016,7 @@ async function main(argv) {
   // từ cấm trên bìa: bắt buộc quét bằng bộ quét của repo (như tao-bia)
   let scanText = null;
   if (cut && cut.cover) {
-    const sc = await loadScanner({ repo: flag("--repo", null) });
+    const sc = await loadScanner({ repo: flag("--repo", null), phase: flag("--giai-doan", null) });
     if (!sc.scanText) {
       console.error("Lỗi: có cover nhưng chưa quét được từ cấm trên bìa — " + sc.error);
       return 2;

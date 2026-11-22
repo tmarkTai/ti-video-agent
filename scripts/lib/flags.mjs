@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 const L = "\\p{L}\\p{N}";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -28,16 +28,20 @@ function stageRegex(pattern) {
   return new RegExp(`(?<![${L}])${toks.map(tok).join("\\s+")}(?![${L}])`, "giu");
 }
 const groupCache = new Map();
-/** Đọc các nhóm giai đoạn từ file danh sách từ; file thiếu/hỏng → [] (quét nhạy cảm tự báo lỗi file đó). */
+/** Đọc các nhóm giai đoạn từ file danh sách từ. Thiếu file → [] (kênh không dùng nhóm). File có mà hỏng (không phải JSON, không
+ * phải mảng) → ném lỗi nêu tên file: không lặng lẽ bỏ nhóm (đóng khi hỏng). */
 export function readStageGroups(file) {
   if (!file) return [];
-  if (groupCache.has(file)) return groupCache.get(file);
-  let out = [];
-  try {
-    const raw = JSON.parse(readFileSync(file, "utf8"));
-    if (Array.isArray(raw)) out = raw.filter((e) => e && typeof e === "object" && typeof e.giai_doan === "string" && Array.isArray(e.patterns));
-  } catch { out = []; }
-  groupCache.set(file, out);
+  if (!existsSync(file)) return [];
+  const st = statSync(file), key = `${file}|${st.mtimeMs}|${st.size}`;
+  if (groupCache.has(key)) return groupCache.get(key);
+  let raw;
+  try { raw = JSON.parse(readFileSync(file, "utf8")); } catch (e) {
+    throw new Error(`File danh sách từ hỏng, không đọc được (${file}): ${e.message}. Sửa file rồi chạy lại; chưa sửa thì không quét được nhóm giai đoạn.`);
+  }
+  if (!Array.isArray(raw)) throw new Error(`File danh sách từ hỏng (${file}): phải là mảng các mục.`);
+  const out = raw.filter((e) => e && typeof e === "object" && typeof e.giai_doan === "string" && Array.isArray(e.patterns));
+  groupCache.set(key, out);
   return out;
 }
 

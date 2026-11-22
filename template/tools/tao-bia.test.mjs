@@ -250,3 +250,22 @@ test("D5 dòng tràn vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu so v�
   );
   assert.equal(existsSync(out), false);
 });
+
+test("Fix E8: loadScanner nạp nhóm giai đoạn theo config của repo (sensitiveList, phase); --giai-doan thắng config; danh sách hỏng → không quét được (đóng)", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const d = mkdtempSync(join(tmpdir(), "bia-e8-"));
+  const list = join(d, "list.json"), cfg = join(d, "config.json");
+  writeFileSync(list, JSON.stringify([{ tier: "B", category: "thu_nhap", giai_doan: "an_danh", patterns: ["đỗ {so} tầng"], action: "chi_ghi_chu" }]));
+  writeFileSync(cfg, JSON.stringify({ phase: "an_danh", sensitiveList: list }));
+  const sc = await loadScanner({ config: cfg });
+  assert.ok(sc.scanText, sc.error);
+  assert.ok(scanTitle(sc.scanText, "Bin [đỗ 3 tầng] rồi", []).length, "nhóm giai đoạn bắt trên bìa");
+  const lo = await loadScanner({ config: cfg, phase: "lo_dien" });
+  assert.deepEqual(scanTitle(lo.scanText, "Bin [đỗ 3 tầng] rồi", []), [], "giai đoạn khác: không áp nhóm");
+  writeFileSync(list, "{ hỏng");
+  const hong = await loadScanner({ config: join(d, "config.json"), phase: "an_danh", fresh: true });
+  assert.equal(hong.scanText, null);
+  assert.match(hong.error, /list\.json/);
+});

@@ -221,7 +221,7 @@ JS
 Giờ từng chữ của bản chép nguồn (`timing: token`) lệch 0,7–1,6 s so với tiếng thật, nên phụ đề không lấy giờ từ đó. **Đường chuẩn:** chép lại **cả file** `media/loi.wav` (sau mục 3b) bằng `transcribe.mjs --wav`: nó chuyển file sang 16 kHz trong thư mục tạm của máy (không bao giờ chép thẳng file 48 kHz, không chép từng đoạn ngắn: whisper hay sinh chữ ảo), luôn lấy mốc DTW, chỉnh mốc theo đoạn có tiếng của chính `loi.wav`, ghi `data/loi-chep.json`. Rồi lệnh thứ hai so câu với `clip.json.script` và đặt lại giờ phụ đề theo mốc đó (`retimeWords` của `scripts/lib/loi.mjs`: chữ phụ đề giữ nguyên, chỉ đổi giờ). Không gọi `runWhisper` hay chép lời bằng tay theo cách khác.
 
 ```bash
-node "$REPO/scripts/transcribe.mjs" --wav "$P/media/loi.wav" --out "$P/data/loi-chep.json"; echo "mã $?"
+node "$REPO/scripts/transcribe.mjs" --wav "$P/media/loi.wav" --out "$P/data/loi-chep.json" || { echo "mã $? (chép lại lỗi: không đặt giờ phụ đề theo loi-chep.json cũ)"; false; } && \
 node --input-type=module - "$P" "$REPO" <<'JS'
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const [P, REPO, giu] = process.argv.slice(2);
@@ -236,9 +236,10 @@ console.log(JSON.stringify({ cau: t.segments.length, timing: t.timing, dtw_loi: 
   gio_phu_de: pd ? { khop: pd.khop, noi_suy: pd.noi_suy } : "giữ data/phu-de.json (giu): chỉ đổi phu-de.may.json",
   chi_trong_loi: may.chi_trong_loi.map((w) => `${w.start}s "${w.text}"`) }));
 JS
+echo "mã $?"
 ```
 
-- Mã khác 0 của lệnh đầu → dừng, `ok:false`, `log` dòng lỗi nguyên văn. `timing` = `token` (có `dtw_loi`): giờ phụ đề vẫn được đặt theo bản chép này nhưng kém chính xác; mục 8 kiểm ở mức **Kỹ** (`references/phu-de.md`), ghi `dtw_loi` vào `log`.
+- Lệnh thứ hai chỉ chạy khi chép lại xong (`&&`), nên không bao giờ đặt giờ phụ đề theo `data/loi-chep.json` cũ của lần trước. Mã khác 0 của lệnh đầu → dừng, `ok:false`, `log` dòng lỗi nguyên văn. `timing` = `token` (có `dtw_loi`): giờ phụ đề vẫn được đặt theo bản chép này nhưng kém chính xác; mục 8 kiểm ở mức **Kỹ** (`references/phu-de.md`), ghi `dtw_loi` vào `log`.
 - Thêm `giu` sau `"$REPO"` khi phụ đề đã sửa tay (mục 9): lệnh chỉ đổi giờ `phu-de.may.json`, `phu-de.json` giữ nguyên.
 - `chi_trong_loi`: chữ nghe được trên `loi.wav` mà phụ đề không có. Phần lớn là chữ máy nghe khác (bỏ qua); chữ thật bị rơi ở mép đoạn (thường trùng `TỪ RƠI Ở MÉP ĐOẠN` của mục 3) thì thêm vào đúng câu trong `data/phu-de.json` với giờ in ở đây. Ghi `log`.
 - `la` có câu (câu không có trong `script`: chữ ảo, hay lời ngoài kịch bản lọt vào chỗ nối) → nghe đúng giây đó trong `media/loi.wav`. Không dừng dựng: ghi `log` và thêm vào `outputs.canh_bao` (mảng, mỗi câu một dòng `"câu lạ trong lời đã cắt ở <giây> s: <chữ>"`), để Điều phối chuyển cho Kiểm duyệt. Nghe ra lời thật ngoài kịch bản thì đó là lỗi cắt: sửa `bo` hay mốc cảnh rồi dựng lại lời.
@@ -301,10 +302,10 @@ Chỉ rủi ro **nhìn thấy** mới thành khối che: cờ 2, 3, 4 (`box: nul
 | `asFirstFrame` | luôn `true` |
 
 ```bash
-cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --repo "$REPO" --cat data/cat.json --out renders/bia.jpg --banned "$HOME/VideoAgent/config.json" --json
+cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --repo "$REPO" --giai-doan "<giai_doan>" --cat data/cat.json --out renders/bia.jpg --banned "$HOME/VideoAgent/config.json" --json
 ```
 
-Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do (lý do "không tìm thấy repo" = thiếu `--repo`: sửa lệnh, không phải lỗi dữ liệu):
+Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). `--giai-doan` = `giai_doan` Điều phối giao (theo Sheet `Cấu hình`): bìa được quét cả nhóm từ theo giai đoạn của danh sách từ nhạy cảm, không chỉ từ cấm. Lỗi "File danh sách từ hỏng" = không quét được, không làm bìa: `ok:false`, `next` = trạng thái hiện tại, `log` nguyên văn (chủ kênh sửa file). Dự án cũ có `tools/` chép trước bản sửa này thì cờ đó bị bỏ qua: chép lại `tools/bia-chu.mjs`, `tools/tao-bia.mjs`, `tools/nap-cat.mjs` từ khuôn trước khi vẽ bìa, ghi `log`. Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do (lý do "không tìm thấy repo" = thiếu `--repo`: sửa lệnh, không phải lỗi dữ liệu):
 
 - Lý do về ảnh (quá sáng, người que chạm chữ, "pose gai_dau đã có sẵn dấu hỏi"): chọn khung `still` khác, hoặc đổi tư thế hay đồ vật (`gai_dau` kèm `dau_hoi` → đổi `prop` hoặc `pose`, ví dụ `nhin_len`), chạy lại; ghi `log` khi đổi `pose`/`prop` của Biên kịch.
 - Dấu của dòng kề chạm nền nhấn: `tao-bia` tự giãn riêng khoảng dòng đó, mỗi khoảng tới 0,5 em (JSON có `gianDong: [{dong, px}]`; chạy không `--json` thì in "giãn … px trên dòng N"; khối chữ cao lên làm người que chạm chữ thì nó tự hạ cỡ chữ). Vẫn chạm thì mã 2, `error` nêu chữ bị chạm (`result.cham`): lý do về chữ, như dưới.
@@ -314,7 +315,7 @@ Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` m�
 ## 7. Nạp vào dự án
 
 ```bash
-cd "$P" && node tools/nap-cat.mjs --repo "$REPO" --kiem && node tools/nap-cat.mjs --repo "$REPO"
+cd "$P" && node tools/nap-cat.mjs --repo "$REPO" --giai-doan "<giai_doan>" --kiem && node tools/nap-cat.mjs --repo "$REPO" --giai-doan "<giai_doan>"
 node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" --gap 0.35
 ```
 

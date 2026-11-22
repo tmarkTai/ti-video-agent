@@ -33,7 +33,7 @@ const no = (reason, message, details) => ({ ok: false, reason, message, ...(deta
  * Trả {ok:true, reason:"ok"} hoặc {ok:false, reason, message}. Ném lỗi khi thiếu file/thư mục (lỗi dùng).
  */
 /** m-5: `final.pass` = mọi cờ của bản cuối đều có trong cờ của bản nháp (chủ kênh đã xét), **và** kỹ thuật bản cuối đạt. */
-export function finalPass({ draftFlags = [], finalFlags = [], technicalOk = true } = {}) {
+export function finalPass({ draftFlags = [], finalFlags = [], technicalOk } = {}) {
   const d = flagList(draftFlags), f = flagList(finalFlags);
   if (d === null || f === null) return false;
   return technicalOk === true && f.every((x) => d.includes(x));

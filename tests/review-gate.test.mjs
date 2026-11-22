@@ -223,6 +223,9 @@ test("m-5: final.pass chỉ đúng khi mọi cờ của bản cuối đều có 
   assert.equal(finalPass({ draftFlags: [9], finalFlags: [9, 3], technicalOk: true }), false, "cờ mới ở bản cuối");
   assert.equal(finalPass({ draftFlags: [9], finalFlags: [], technicalOk: false }), false, "kỹ thuật hỏng");
   assert.equal(finalPass({ draftFlags: [], finalFlags: [], technicalOk: true }), true);
+  // Fix (minor): thiếu technicalOk thì không qua (đóng khi thiếu)
+  assert.equal(finalPass({ draftFlags: [], finalFlags: [] }), false, "thiếu technicalOk");
+  assert.equal(finalPass(), false);
   // review.json ghi final.pass = true mà bản cuối có cờ mới, hay kỹ thuật bản cuối hỏng → cổng chặn
   const a = await setup((r) => { r.pass = false; r.flags = [9]; r.final.flags = [9, 3]; });
   const ra = await gate(a.P, a.F, { accepted: { sha256: a.review.sha256, flags: [9] } });
