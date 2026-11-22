@@ -157,3 +157,41 @@ export function alignWordsToSpeechDetailed(words, speech, { duration = Infinity 
 export function alignWordsToSpeech(words, speech, opts) {
   return alignWordsToSpeechDetailed(words, speech, opts).words;
 }
+
+/** Khoảng gần như lặng dài nhất được giữ trong một đoạn giữ (E3): 1,5 s. */
+export const MAX_PAUSE = 1.5;
+/** "Gần như lặng" = cửa sổ 10 ms thấp hơn mức lời to (phân vị 95) ít nhất chừng này dB (hơi thở, lách cách nhỏ vẫn tính là lặng). */
+export const NEAR_SILENCE_BELOW = 22;
+
+/**
+ * Rút các khoảng gần như lặng dài hơn `maxPause` nằm trong đoạn giữ (hàm thuần). `dbs` = dB từng cửa sổ `window` giây (lưới từ 0).
+ * Cửa sổ dưới `threshold` là gần như lặng. Mỗi khoảng như vậy (phần nằm trong một đoạn giữ) dài hơn `maxPause` bị rút còn `keepGap`
+ * (chừa keepGap/2 mỗi bên; chạm mép đoạn giữ thì cắt sát phía đó). Trả {keep, capped:[{start,end}] (khoảng đã rút, giây gốc)}.
+ */
+export function capLongPauses(keep, dbs, { threshold, maxPause = MAX_PAUSE, keepGap, window = 0.01 } = {}) {
+  const runs = [];
+  for (let k = 0; k < dbs.length;) {
+    if (!(dbs[k] < threshold)) { k++; continue; }
+    let e = k;
+    while (e + 1 < dbs.length && dbs[e + 1] < threshold) e++;
+    runs.push({ start: k * window, end: (e + 1) * window });
+    k = e + 1;
+  }
+  const half = keepGap / 2;
+  const capped = [];
+  let out = keep.map((k) => ({ ...k }));
+  for (const r of runs) {
+    const next = [];
+    for (const k of out) {
+      const a = Math.max(r.start, k.start), b = Math.min(r.end, k.end);
+      if (b - a <= maxPause + 1e-9) { next.push(k); continue; }
+      const x = r.start > k.start ? a + half : k.start;
+      const y = r.end < k.end ? b - half : k.end;
+      capped.push({ start: r6(a), end: r6(b) });
+      if (x - k.start > 1e-6) next.push({ ...k, start: k.start, end: r6(x) });
+      if (k.end - y > 1e-6) next.push({ ...k, start: r6(y), end: k.end });
+    }
+    out = next;
+  }
+  return { keep: out, capped };
+}

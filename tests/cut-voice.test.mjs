@@ -294,3 +294,76 @@ test("A3/A15 cutVoice: joinPause qua tới file, CLI --join-pause; có loudnorm 
   const bad = spawnSync(process.execPath, [SCRIPT, dir, "--keep", JSON.stringify([{ start: 0, end: 1 }]), "--out", out2, "--join-pause", "-1"], { encoding: "utf8" });
   assert.equal(bad.status, 1);
 });
+
+// ---- Task 21 (E3): điểm cắt tự lùi về khoảng lặng gần nhất trong ±0,25 s ----
+import { snapToQuiet, SNAP_RADIUS } from "../scripts/lib/cut-voice.mjs";
+
+/** "Chữ" giả: tiếng 300 Hz biên 0,4 trong các khoảng [a,b) giây, còn lại lặng tuyệt đối. */
+const words = (spans, secs = 4) => Float32Array.from({ length: 48000 * secs }, (_, i) => { const t = i / 48000; return spans.some(([a, b]) => t >= a && t < b) ? 0.4 * Math.sin(2 * Math.PI * 300 * t) : 0; });
+const loud = (arr, from, to) => rms(arr, Math.round(from * 48000), Math.round(to * 48000));
+
+test("E3 snapToQuiet: điểm cắt lọt 0,1 s vào chữ kề thì lùi về khoảng lặng; cắt cụt đuôi chữ thì tiến ra khoảng lặng; đã lặng thì giữ", () => {
+  assert.equal(SNAP_RADIUS, 0.25);
+  const src = words([[0, 1.0], [1.3, 2.0]]); // chữ A 0–1, lặng 1,0–1,3, chữ B 1,3–2
+  const lot = snapToQuiet(src, 1.4); // đuôi đoạn giữ lọt 0,1 s đầu chữ B
+  assert.equal(lot.how, "lang");
+  assert.ok(lot.t >= 1.15 && lot.t <= 1.3, `lùi về chỗ lặng trước chữ B: ${lot.t}`);
+  const cut = snapToQuiet(src, 0.92); // cắt cụt 0,08 s cuối chữ A
+  assert.equal(cut.how, "lang");
+  assert.ok(cut.t >= 1.0 && cut.t <= 1.1, `tiến ra chỗ lặng sau chữ A: ${cut.t}`);
+  assert.deepEqual(snapToQuiet(src, 1.15), { t: 1.15, moved: 0, how: "giu" });
+  assert.ok(Math.abs(lot.moved - (lot.t - 1.4)) < 0.001);
+});
+
+test("E3 snapToQuiet: tiếng liền không lặng không trũng → giữ, báo khong_lang; có chỗ trũng sâu giữa hai chữ nói liền → giữa chỗ trũng", () => {
+  const flat = Float32Array.from(sine(N, 300, 0.4));
+  assert.deepEqual(snapToQuiet(flat, 1.5), { t: 1.5, moved: 0, how: "khong_lang" });
+  const dip = Float32Array.from(sine(N, 300, 0.4)); // chỗ trũng −24 dB ở 1,60–1,64 (không xuống dưới −38 dBFS)
+  for (let i = Math.round(1.6 * 48000); i < Math.round(1.64 * 48000); i++) dip[i] *= 0.06;
+  const r = snapToQuiet(dip, 1.5);
+  assert.equal(r.how, "trung");
+  assert.ok(r.t >= 1.6 && r.t <= 1.64, String(r.t));
+  assert.equal(snapToQuiet(flat, 1.5, { radius: 0.25 }).how, "khong_lang");
+});
+
+test("E3 snapToQuiet allow: mép trước một khoảng bo chỉ được lùi, mép sau chỉ được tiến (không bao giờ kéo câu bị bỏ trở lại)", () => {
+  const src = words([[0, 1.0], [1.3, 2.0]]);
+  // t = 0,95 trong đuôi chữ A: chỗ lặng gần nhất ở sau (1,0–1,3) nhưng allow before → không được tiến
+  const r = snapToQuiet(src, 0.95, { allow: "before" });
+  assert.ok(r.t <= 0.95, JSON.stringify(r));
+  // t = 1,35 trong đầu chữ B, allow after: không được lùi về 1,25
+  const a = snapToQuiet(src, 1.35, { allow: "after" });
+  assert.ok(a.t >= 1.35, JSON.stringify(a));
+});
+
+test("E3 cutVoice: mép đoạn giữ lọt đầu chữ kề / cắt cụt đuôi chữ được dời về chỗ lặng; pieces có in/out mới và snap; --no-snap giữ nguyên", async () => {
+  const dir = inbox([...words([[0, 1.0], [1.3, 2.3], [2.6, 3.5]])]);
+  const out = join(tmp(), "loi.wav");
+  // đoạn 1 lọt 0,1 s đầu chữ B; đoạn 2 bắt đầu cụt 0,1 s đầu chữ C
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1.4 }, { start: 2.7, end: 3.5 }], out, loudnorm: false });
+  assert.ok(r.pieces[0].out <= 1.3 && r.pieces[0].out >= 1.0, `out đoạn 1 ${r.pieces[0].out}`);
+  assert.ok(r.pieces[1].in >= 2.3 && r.pieces[1].in <= 2.6, `in đoạn 2 ${r.pieces[1].in}`);
+  assert.ok(r.pieces[0].snap && r.pieces[0].snap.out < 0 && r.pieces[1].snap.in < 0, JSON.stringify(r.pieces));
+  const w = readWav(out);
+  const p1 = r.pieces[0].out; // phần cuối đoạn 1 (từ 1,0 s tới chỗ nối) phải lặng: không còn mẩu chữ B
+  assert.ok(db(loud(w, 1.0, p1 - 0.006) + 1e-9) < -50, `đuôi đoạn 1 còn tiếng ${db(loud(w, 1.0, p1 - 0.006) + 1e-9)}`);
+  const c0 = r.pieces[1].at + (2.6 - r.pieces[1].in); // chữ C bắt đầu đủ, không cụt
+  assert.ok(db(loud(w, c0 + 0.005, c0 + 0.05)) > -15, "đầu chữ C còn nguyên");
+  assert.ok(Array.isArray(r.snap?.khong_lang) && r.snap.moved === 2, JSON.stringify(r.snap));
+  const raw = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1.4 }, { start: 2.7, end: 3.5 }], out, loudnorm: false, snap: false });
+  assert.deepEqual(raw.pieces.map((p) => [p.in, p.out]), [[0, 1.4], [2.7, 3.5]]);
+  const c = spawnSync(process.execPath, [SCRIPT, dir, "--keep", JSON.stringify([{ start: 0, end: 1.4 }]), "--out", out, "--no-loudnorm", "--no-snap"], { encoding: "utf8" });
+  assert.equal(c.status, 0, c.stderr);
+  assert.equal(JSON.parse(c.stdout).pieces[0].out, 1.4);
+});
+
+test("E3 cutVoice: mép do bo tạo ra chỉ dời ra xa câu bị bỏ; hai đoạn liền nhau cùng nguồn vẫn liền", async () => {
+  const dir = inbox([...words([[0, 1.0], [1.3, 2.3], [2.6, 3.5]])]);
+  const out = join(tmp(), "loi.wav");
+  // bỏ chữ B; mốc bo lệch: bắt đầu 1,35 (sau đầu chữ B 0,05 s), kết thúc 2,25 (trước cuối chữ B 0,05 s)
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 3.5 }], bo: [{ start: 1.35, end: 2.25 }], out, loudnorm: false });
+  assert.ok(r.pieces[0].out <= 1.3, `mép trước bo lùi về trước chữ B: ${r.pieces[0].out}`);
+  assert.ok(r.pieces[1].in >= 2.3, `mép sau bo tiến qua hết chữ B: ${r.pieces[1].in}`);
+  const j = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1.7 }, { start: 1.7, end: 3.5 }], out, loudnorm: false });
+  assert.equal(j.pieces[0].out, j.pieces[1].in, "liền nhau: cùng một điểm (không dời, không lặp, không hở)");
+});

@@ -94,7 +94,7 @@ node -e 'for (const s of require(process.argv[1]).scenes) if (s.use!=="audio") c
 while read -r N; do cp -c "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4" 2>/dev/null || cp "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4"; done
 ```
 
-**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh, chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
+**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh, chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. **Điểm cắt tự về chỗ lặng:** mốc cảnh và mốc `bo` lấy từ giờ từng chữ của máy chép (lệch 0,1–0,8 s), nên `cut-voice` dời mỗi mép đoạn về khoảng lặng gần nhất trong ±0,25 s theo dạng sóng `voice.wav` (không cắt giữa chữ, không lọt đuôi chữ kề; mép của `bo` chỉ dời ra xa câu bị bỏ), và `cut-plan` rút mọi khoảng gần như lặng dài hơn 1,5 s (tiếng thở, lách cách nhỏ) về khoảng nghỉ của chế độ. Không tự đặt lại điểm cắt bằng tay theo dạng sóng; chỉ nghe lại các mép lệnh in ra là `GIỮA TIẾNG`. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
 
 ```bash
 node --input-type=module - "$P" "$WORK" "$REPO" <<'JS'
@@ -106,11 +106,15 @@ const run = (...a) => JSON.parse(execFileSync("node", a, { encoding: "utf8" }));
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), keep = [];
 const daGhi = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).joinPause ?? 0 : null);
 const pause = daGhi(`${P}/data/loi-cat.json`) ?? (clip.goc ? daGhi(`${WORK}/${clip.goc}/data/loi-cat.json`) : null) ?? (clip.loai === "tam_su" ? 0.4 : 0.24);
-for (const [i, s] of clip.scenes.entries()) if (s.use !== "video")
-  for (const k of run(`${REPO}/scripts/cut-plan.mjs`, `${WORK}/_inbox/${s.inbox}`, "--mode", clip.cutMode).keep) {
+const rut = [];
+for (const [i, s] of clip.scenes.entries()) if (s.use !== "video") {
+  const plan = run(`${REPO}/scripts/cut-plan.mjs`, `${WORK}/_inbox/${s.inbox}`, "--mode", clip.cutMode);
+  for (const c of plan.capped ?? []) if (c.end > s.start && c.start < s.end) rut.push(`${s.inbox} ${c.start}–${c.end}`);
+  for (const k of plan.keep) {
     const a = Math.max(k.start, s.start), b = Math.min(k.end, s.end);
     if (b > a) keep.push({ start: a, end: b, inbox: s.inbox, bo: s.bo || [], scene: i });
   }
+}
 if (!keep.length) throw new Error("KHÔNG CÓ LỜI trong các cảnh audio/both");
 writeFileSync(`${P}/data/loi-giu.json`, JSON.stringify(keep));
 const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`, "--join-pause", String(pause));
@@ -127,13 +131,17 @@ if (!existsSync(`${P}/data/phu-de.json`) || (giu !== "giu" && JSON.stringify(old
 else console.log("Giữ data/phu-de.json (có thể đã sửa tay)");
 const video = clip.scenes.filter((s) => s.use !== "audio").reduce((n, s) => n + s.end - s.start, 0);
 console.log(`Lời ${cut.duration.toFixed(2)} s, ${cut.lufs} LUFS, ${ranges.length} đoạn, nghỉ chỗ nối ${pause} s (chèn ${ranges.filter((r) => r.pauseAfter).length} chỗ), timing ${[...timing].join("+")}, hình/lời ${(video / cut.duration).toFixed(2)}`);
+if (rut.length) console.log(`RÚT KHOẢNG GẦN NHƯ LẶNG > 1,5 s: ${rut.join("; ")}`);
+console.log(`Điểm cắt dời về chỗ lặng: ${cut.snap?.moved ?? 0} mép`);
+if (cut.snap?.khong_lang?.length) console.log(`GIỮA TIẾNG (không tìm được chỗ lặng trong ±0,25 s, nghe lại): ${cut.snap.khong_lang.map((x) => `${x.inbox ?? keep[0].inbox} ${x.t}s`).join("; ")}`);
 if (dropped.length) console.log(`TỪ RƠI Ở MÉP ĐOẠN (dưới 50 % nằm trong đoạn giữ): ${dropped.map((d) => `"${d.text}" ${d.inbox} ${d.start}s (${Math.round(d.phan * 100)} %)`).join("; ")}`);
 const nUnp = Object.values(unplacedCount).reduce((a, b) => a + b, 0);
 if (nUnp) console.log(`TỪ CHƯA ĐẶT ĐƯỢC CHỖ (alignment.unplaced ${Object.entries(unplacedCount).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`).join(", ")}): ${unplaced.length ? unplaced.map((u) => `"${u.text}" ${u.inbox} ${u.start}s`).join("; ") : "bản chép cũ không đánh dấu từng từ, tìm theo dạng sóng"}`);
 JS
 ```
 
-- Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice`, thiếu `voice.wav` (chép lời hỏng, `clean-voice` chưa chạy) → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn.
+- Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice` → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn. Thiếu `voice.wav` (`cut-plan` mã 3, in lệnh `clean-voice` cần chạy): thư mục có lời thì chạy đúng lệnh đó (Phân cảnh lẽ ra đã chạy), ghi `log`, rồi chạy lại lệnh lời; `clean-voice` lỗi thì dừng như trên.
+- `GIỮA TIẾNG`: mép đó nằm giữa tiếng liền, không có chỗ lặng hay chỗ trũng nào trong ±0,25 s. Nghe chỗ nối đó trong `media/loi.wav`; lọt chữ hay cụt chữ thì dời mốc cảnh hay mốc `bo` (giây file gốc) tới chỗ ngắt câu gần nhất rồi chạy lại. `RÚT KHOẢNG GẦN NHƯ LẶNG`: ghi `log`, không cần làm gì.
 - Dòng in ra có `timing`; đọc thêm `onsetError`, `alignment` của từng `transcript.json`. Mức kiểm phụ đề ở mục 8 theo `references/phu-de.md` (bảng "Mức kiểm").
 - `TỪ RƠI Ở MÉP ĐOẠN`: từ chạm đoạn giữ nhưng chưa tới nửa độ dài nằm trong đó (thường là giờ từng chữ lệch, như "Nhưng", "Thì", "Mọi"). Nghe chỗ nối đó: có tiếng của từ trong `media/loi.wav` thì thêm từ vào đúng câu trong `data/phu-de.json` (giờ theo dạng sóng, `references/phu-de.md` mục 3); không có tiếng thì để rơi. `TỪ CHƯA ĐẶT ĐƯỢC CHỖ`: từ đó vẫn ở giờ máy chép, soát giờ của nó theo dạng sóng. Ghi cả hai vào `log`.
 - Đoạn `both` có `pauseAfter` (lặng chèn sau nó): hình của đoạn phải phủ cả chỗ nghỉ (mục 4, `video[]`).

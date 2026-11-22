@@ -140,6 +140,8 @@ test("cut-plan CLI: inbox không có voice.wav -> mã thoát 3 và thông báo t
   assert.equal(r.status, 3);
   assert.match(r.stderr, /voice\.wav/);
   assert.match(r.stderr, /không có lời|chưa có/i);
+  assert.match(r.stderr, /node .*scripts\/clean-voice\.mjs/, "E1: in đúng lệnh clean-voice cần chạy");
+  assert.ok(r.stderr.includes(d), "E1: nêu thư mục inbox");
   assert.doesNotMatch(r.stderr, /at .*\.mjs:\d+/, "không in stack trace");
   const usage = spawnSync(process.execPath, [new URL("../scripts/cut-plan.mjs", import.meta.url).pathname], { encoding: "utf8" });
   assert.equal(usage.status, 2);
@@ -229,4 +231,42 @@ test("B2: từ không đặt được chỗ (unplaced) được đánh dấu pla
   assert.equal(d.unplaced, 1);
   assert.equal(d.words[0].placed, false);
   assert.ok(!("placed" in d.words[1]) && !("placed" in d.words[2]));
+});
+
+// ---- Task 21 (E3): cut-plan không giữ khoảng gần như lặng > 1,5 s (hơi thở, lách cách nhỏ làm silencedetect tưởng có tiếng) ----
+import { writeFileSync } from "node:fs";
+import { capLongPauses, MAX_PAUSE } from "../scripts/lib/silence.mjs";
+
+function writeWav16(file, f, secs) {
+  const n = Math.round(48000 * secs), b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, f(i / 48000))) * 32767), 44 + i * 2);
+  writeFileSync(file, b);
+}
+// lời 0–1 s, 3 s gần như lặng có hai tiếng thở/lách cách nhỏ (−35 dBFS, 50 ms) ở 1,9 và 2,9 s, lời 4–5 s
+const breathy = (t) => (t < 1 || (t >= 4 && t < 5) ? 0.4 * Math.sin(2 * Math.PI * 300 * t) : (t >= 1.9 && t < 1.95) || (t >= 2.9 && t < 2.95) ? 0.025 * Math.sin(2 * Math.PI * 900 * t) : 0);
+
+test("E3 cutPlan tam_su: 3 s gần như lặng xen tiếng thở không được giữ nguyên; còn ≤ 1,5 s (rút về keepGap)", async () => {
+  assert.equal(MAX_PAUSE, 1.5);
+  const d = mkdtempSync(join(tmpdir(), "sil-"));
+  writeWav16(join(d, "voice.wav"), breathy, 5);
+  for (const mode of ["tam_su", "gon"]) {
+    const p = await cutPlan(d, mode);
+    let gapKept = 0; // phần của 1–4 s còn giữ
+    for (const k of p.keep) gapKept += Math.max(0, Math.min(k.end, 4) - Math.max(k.start, 1));
+    assert.ok(gapKept <= MAX_PAUSE + 0.01, `${mode}: còn giữ ${gapKept} s của khoảng gần như lặng 3 s`);
+    assert.ok(p.keep[0].start <= 0.001 && p.keep.at(-1).end >= 4.99, `${mode}: lời hai đầu giữ đủ ${JSON.stringify(p.keep)}`);
+    assert.ok(Array.isArray(p.capped) && p.capped.length >= 1, `${mode}: báo chỗ đã rút ${JSON.stringify(p)}`);
+  }
+});
+
+test("E3 capLongPauses (hàm thuần): chỉ rút khoảng gần như lặng dài hơn maxPause nằm TRONG đoạn giữ, chừa keepGap/2 mỗi bên", () => {
+  // lưới 10 ms: lời 0–1 s (−12 dB), gần lặng 1–4 s (−45 dB), lời 4–5 s
+  const dbs = Array.from({ length: 500 }, (_, k) => (k < 100 || k >= 400 ? -12 : -45));
+  const r = capLongPauses([{ start: 0, end: 5 }], dbs, { threshold: -34, maxPause: 1.5, keepGap: 0.7 });
+  assert.deepEqual(r.keep, [{ start: 0, end: 1.35 }, { start: 3.65, end: 5 }]);
+  assert.deepEqual(r.capped, [{ start: 1, end: 4 }]);
+  const short = capLongPauses([{ start: 0, end: 5 }], Array.from({ length: 500 }, (_, k) => (k < 100 || k >= 220 ? -12 : -45)), { threshold: -34, maxPause: 1.5, keepGap: 0.7 });
+  assert.deepEqual(short.keep, [{ start: 0, end: 5 }], "khoảng 1,2 s ≤ 1,5 s: giữ nguyên");
 });

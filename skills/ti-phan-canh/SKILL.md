@@ -25,6 +25,15 @@ node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib
 
 Điều phối đã chạy `ingest`, `transcribe` (từ âm thanh gốc của cả file), rồi `clean-voice`. Thư mục nào chưa có `transcript.json` → bỏ qua, ghi vào `log` để lần sau.
 
+**Giọng sạch (`voice.wav`) cho mọi thư mục có tiếng.** Dựng cắt lời từ `voice.wav`; thiếu file này thì `cut-plan` thoát mã 3 và clip không dựng được. Trước khi ghi `canh.json`, với mỗi thư mục được giao mà `transcript.json` có chữ và chưa có `voice.wav`, em tự chạy (từng thư mục một, không song song; demucs mất vài phút cho mỗi phút tiếng):
+
+```bash
+D="<workDir>/_inbox/<tên>"
+node -e 'const t=require(process.argv[1]+"/transcript.json");process.exit((t.segments||[]).some(s=>(s.text||"").trim())?0:1)' "$D" && [ ! -f "$D/voice.wav" ] && node "REPO/scripts/clean-voice.mjs" "$D"
+```
+
+In `{"skipped":"no_speech"}` hay `{"skipped":"up_to_date"}` là bình thường. Lỗi thì không ghi `canh.json` cho thư mục đó, trả `ok:false` với dòng lỗi nguyên văn trong `log` (lần sau làm lại).
+
 - **`segments: []` không có nghĩa là clip im lặng.** Với clip `meta.hasAudio` = `true` mà rỗng, đo:
   ```bash
   ffmpeg -hide_banner -nostats -i "<workDir>/_inbox/<tên>/audio.wav" -af volumedetect -f null - 2>&1 | grep mean_volume

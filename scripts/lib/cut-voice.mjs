@@ -48,6 +48,76 @@ export function quietAt(src, s, e, side, { quietDb = QUIET_DB } = {}) {
   return n / SAMPLE_RATE;
 }
 
+/** Độ dài cửa sổ đo năng lượng (giây) khi dò chỗ lặng quanh điểm cắt. */
+export const SNAP_WINDOW = 0.01;
+/** Bán kính dò chỗ lặng quanh mỗi điểm cắt (E3): ±0,25 s. */
+export const SNAP_RADIUS = 0.25;
+/** Điểm cắt dời vào sâu trong khoảng lặng tối đa chừng này (không quá nửa khoảng lặng). */
+export const SNAP_INSET = 0.05;
+/** Khoảng lặng ít nhất 2 cửa sổ (20 ms) mới tính; không có thì nhận "chỗ trũng" thấp hơn trung vị ≥ 12 dB. */
+export const SNAP_MIN_QUIET = 2;
+export const SNAP_DIP_DB = 12;
+
+/** dB RMS của cửa sổ thứ k (lưới cố định SNAP_WINDOW từ mẫu 0); ngoài file = −Infinity. */
+function windowDb(src, k, W) {
+  const a = k * W;
+  if (a < 0 || a + W > src.length) return -Infinity;
+  let sum = 0;
+  for (let i = a; i < a + W; i++) sum += src[i] * src[i];
+  return 10 * Math.log10(sum / W + 1e-12);
+}
+
+/**
+ * Dời một điểm cắt `t` (giây của `src`) về khoảng lặng gần nhất trong ±`radius` (E3: không cắt giữa chữ, không lọt đuôi chữ kề).
+ * Đo RMS từng cửa sổ 10 ms; "lặng" = dưới `quietDb` (−38 dBFS, như detectSpeech), ít nhất 20 ms liền.
+ *  - `t` đã nằm trong cửa sổ lặng → giữ (`how: "giu"`).
+ *  - Có khoảng lặng trong bán kính → điểm mới ở mép gần của khoảng đó, lùi vào trong tối đa 0,05 s (không quá nửa khoảng)
+ *    (`how: "lang"`); hai khoảng cách đều thì theo `prefer` ("before" = lùi về trước, "after" = tiến về sau).
+ *  - Không có: cửa sổ thấp nhất mà thấp hơn trung vị vùng dò ≥ 12 dB (chỗ trũng giữa hai chữ nói liền) → giữa cửa sổ đó (`how: "trung"`);
+ *    không có chỗ trũng → giữ nguyên, `how: "khong_lang"` (người dựng nghe lại chỗ đó).
+ * `allow`: "both" (mặc định), "before" (chỉ được lùi: mép trước một khoảng `bo`), "after" (chỉ được tiến: mép sau một khoảng `bo`).
+ * Trả {t, moved, how}.
+ */
+export function snapToQuiet(src, t, { radius = SNAP_RADIUS, quietDb = QUIET_DB, prefer = "before", allow = "both" } = {}) {
+  const sr = SAMPLE_RATE;
+  const W = Math.round(SNAP_WINDOW * sr);
+  const ts = Math.round(t * sr);
+  const R = Math.round(radius * sr);
+  const k0 = Math.floor(ts / W);
+  const res = (x, how) => ({ t: Math.round((x / sr) * 1e6) / 1e6, moved: r3(x / sr - t), how });
+  if (windowDb(src, k0, W) < quietDb) return { t, moved: 0, how: "giu" };
+  const lo = Math.max(0, Math.floor((ts - R) / W));
+  const hi = Math.min(Math.floor(src.length / W) - 1, Math.floor((ts + R) / W));
+  const db = new Map();
+  for (let k = lo; k <= hi; k++) db.set(k, windowDb(src, k, W));
+  const okDir = (x) => (allow === "before" ? x <= ts : allow === "after" ? x >= ts : true);
+  const cands = [];
+  for (let k = lo; k <= hi;) {
+    if (!(db.get(k) < quietDb)) { k++; continue; }
+    let e = k;
+    while (e + 1 <= hi && db.get(e + 1) < quietDb) e++;
+    if (e - k + 1 >= SNAP_MIN_QUIET) {
+      const a = k * W, b = (e + 1) * W, inset = Math.min(Math.round(SNAP_INSET * sr), Math.floor((b - a) / 2));
+      const x = a > ts ? a + inset : b - inset; // khoảng sau t: vào từ mép đầu; khoảng trước t: lùi từ mép cuối
+      if (okDir(x) && Math.abs(x - ts) <= R + W) cands.push(x);
+    }
+    k = e + 1;
+  }
+  if (cands.length) {
+    const tie = (x) => (prefer === "after" ? (x >= ts ? 0 : 1) : (x <= ts ? 0 : 1));
+    const best = cands.reduce((b, x) => (Math.abs(x - ts) < Math.abs(b - ts) || (Math.abs(x - ts) === Math.abs(b - ts) && tie(x) < tie(b)) ? x : b));
+    return res(best, "lang");
+  }
+  const vals = [...db.values()].filter(Number.isFinite).sort((a, b) => a - b);
+  if (vals.length >= 5) {
+    const med = vals[Math.floor(vals.length / 2)];
+    let bk = null;
+    for (const [k, v] of db) if (Number.isFinite(v) && okDir(k * W + W / 2) && (bk === null || v < db.get(bk))) bk = k;
+    if (bk !== null && db.get(bk) <= med - SNAP_DIP_DB) return res(bk * W + W / 2, "trung");
+  }
+  return { t, moved: 0, how: "khong_lang" };
+}
+
 /**
  * Ghép các đoạn thành MỘT dòng mẫu 48 kHz, chính xác từng mẫu: mỗi đoạn {src: Float32Array, start, end} (giây của nguồn).
  * Chỗ nối giữa hai đoạn không liền nhau được chéo mờ `crossfade` giây, đặt đối xứng quanh điểm nối: đọc thêm nửa đoạn
@@ -148,8 +218,9 @@ export function encode(samples, out, { loudnorm }) {
  * Dựng MỘT file lời đã cắt từ voice.wav của thư mục inbox và danh sách đoạn giữ `keep` ([{start,end,inbox?,bo?}] giây của nguồn;
  * `inbox` riêng cho đoạn lấy từ thư mục khác: đường dẫn, hoặc tên thư mục cùng cấp với `inbox`). `bo` (toàn cục hoặc theo đoạn) =
  * các câu bỏ khỏi lời; đoạn còn lại ≤ 0,1 s bị bỏ; `clamp` kẹp đoạn vào ranh giới cảnh. Kết quả 48 kHz mono PCM16, chuẩn hoá
- * loudnorm (I = VOICE_LUFS = −16, TP=-2, LRA=11) trừ khi `loudnorm: false`; `joinPause` như mixPieces. Trả {out, duration, expectedDuration,
- * lufs? (đo trên file đã ghi, chỉ khi có loudnorm), pieces:[{in,out,at,pauseAfter?,inbox?}]}.
+ * loudnorm (I = VOICE_LUFS = −16, TP=-2, LRA=11) trừ khi `loudnorm: false`; `joinPause` như mixPieces. `snap` (mặc định bật, E3): mép đoạn
+ * dời về khoảng lặng gần nhất trong ±`snapRadius` (snapEdges). Trả {out, duration, expectedDuration,
+ * lufs? (đo trên file đã ghi, chỉ khi có loudnorm), pieces:[{in,out,at,pauseAfter?,snap?,inbox?}], snap?:{radius,moved,khong_lang}}.
  */
 const isRange = (r) => !!r && typeof r === "object" && Number.isFinite(r.start) && Number.isFinite(r.end) && r.start >= 0 && r.end > r.start;
 
@@ -168,7 +239,7 @@ export function measureLufs(file) {
   return m ? Number(m[1]) : null;
 }
 
-export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = true, crossfade, edgeFade, joinPause = 0, forbid = [] } = {}) {
+export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = true, crossfade, edgeFade, joinPause = 0, forbid = [], snap = true, snapRadius = SNAP_RADIUS } = {}) {
   if (!inbox) throw fail("Thiếu thư mục inbox");
   if (!out) throw fail("Thiếu --out");
   if (!Array.isArray(keep) || !keep.length) throw fail("keep phải là mảng [{start,end}] không rỗng");
@@ -202,15 +273,61 @@ export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = tr
     const key = resolve(voiceOf(k.inbox));
     for (const o of spans.get(key) ?? []) if (k.start < o.end - 1e-6 && o.start < k.end - 1e-6) throw fail(`keep[${i}] ${k.start}–${k.end} chồng lên đoạn ${o.start}–${o.end} cùng nguồn (sẽ lặp tiếng)`);
     spans.set(key, [...(spans.get(key) ?? []), { start: k.start, end: k.end }]);
-    for (const piece of buildKeep([{ ...rest, end: Math.min(k.end, dur) }], { bo: [...bo, ...own], clamp })) input.push({ ...piece, src });
+    const allBo = [...bo, ...own];
+    for (const piece of buildKeep([{ ...rest, end: Math.min(k.end, dur) }], { bo: allBo, clamp })) input.push({ ...piece, src, _bo: allBo, _key: key, _dur: dur });
   }
   if (!input.length) throw fail("Sau khi trừ các khoảng bo không còn đoạn nào để giữ");
+  const snapInfo = snap ? snapEdges(input, { radius: snapRadius }) : null;
+  for (const p of input) { delete p._bo; delete p._key; delete p._dur; }
   const { samples, pieces } = mixPieces(input, { joinPause, ...(crossfade !== undefined ? { crossfade } : {}), ...(edgeFade !== undefined ? { edgeFade } : {}) });
   mkdirSync(dirname(outAbs), { recursive: true });
   encode(samples, outAbs, { loudnorm });
   const expectedDuration = r3(samples.length / SAMPLE_RATE);
   const duration = r3((await probe(outAbs)).duration);
-  return { out, duration, expectedDuration, ...(loudnorm ? { lufs: measureLufs(outAbs) } : {}), pieces };
+  return { out, duration, expectedDuration, ...(loudnorm ? { lufs: measureLufs(outAbs) } : {}), pieces, ...(snapInfo ? { snap: snapInfo } : {}) };
+}
+
+/**
+ * E3: dời mép mọi đoạn (`input` của cutVoice, tại chỗ) về khoảng lặng gần nhất (snapToQuiet). Mép đầu/cuối file không dời. Mép do
+ * một khoảng `bo` tạo ra chỉ dời ra xa khoảng đó (cuối đoạn trước `bo` chỉ lùi, đầu đoạn sau `bo` chỉ tiến). Hai đoạn liền nhau cùng
+ * nguồn dời cùng một điểm. Đoạn còn ≤ 0,1 s, hay chồng lên đoạn khác cùng nguồn sau khi dời, thì giữ mép cũ. Ghi `snap: {in?, out?}`
+ * (giây đã dời) vào đoạn. Trả {radius, moved, khong_lang:[{inbox?, t}]}.
+ */
+function snapEdges(input, { radius }) {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const fromBo = (p, t, side) => p._bo.some((b) => near(side === "end" ? b.start : b.end, t));
+  const cache = new Map();
+  const one = (p, t, side) => {
+    if (t <= 1e-6 || t >= p._dur - 1e-6) return { t, moved: 0, how: "bien" };
+    const allow = fromBo(p, t, side) ? (side === "end" ? "before" : "after") : "both";
+    const k = `${p._key}|${t}|${allow}`;
+    if (!cache.has(k)) cache.set(k, snapToQuiet(p.src, t, { radius, allow, prefer: side === "end" ? "before" : "after" }));
+    return cache.get(k);
+  };
+  const orig = input.map((p) => ({ start: p.start, end: p.end }));
+  const khong_lang = [];
+  for (const p of input) {
+    const a = one(p, p.start, "start"), b = one(p, p.end, "end");
+    for (const [r, side] of [[a, "in"], [b, "out"]]) if (r.how === "khong_lang") khong_lang.push({ ...(p.inbox !== undefined ? { inbox: p.inbox } : {}), t: side === "in" ? p.start : p.end });
+    if (b.t - a.t > MIN_PIECE_SECONDS) { p.start = a.t; p.end = b.t; }
+  }
+  // đoạn liền nhau cùng nguồn phải dời cùng điểm; chồng nhau sau khi dời thì trả cả hai về mép cũ
+  const bySrc = new Map();
+  input.forEach((p, i) => bySrc.set(p._key, [...(bySrc.get(p._key) ?? []), i]));
+  for (const idx of bySrc.values()) {
+    const ord = [...idx].sort((x, y) => orig[x].start - orig[y].start);
+    for (let q = 0; q + 1 < ord.length; q++) {
+      const A = input[ord[q]], B = input[ord[q + 1]], oA = orig[ord[q]], oB = orig[ord[q + 1]];
+      const wasJoined = near(oA.end, oB.start);
+      if ((wasJoined && !near(A.end, B.start)) || A.end > B.start + 1e-6) { A.end = oA.end; B.start = oB.start; }
+    }
+  }
+  let moved = 0;
+  input.forEach((p, i) => {
+    const d = { ...(near(p.start, orig[i].start) ? {} : { in: r3(p.start - orig[i].start) }), ...(near(p.end, orig[i].end) ? {} : { out: r3(p.end - orig[i].end) }) };
+    if (Object.keys(d).length) { p.snap = d; moved += Object.keys(d).length; }
+  });
+  return { radius, moved, khong_lang };
 }
 
 /** Chuẩn bị nhạc nền: lặp nếu ngắn hơn `length`, cắt đúng `length` giây, KHÔNG đổi mức (khuôn đặt level_db). Ghi mp3. */
