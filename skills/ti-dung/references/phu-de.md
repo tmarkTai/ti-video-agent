@@ -19,7 +19,7 @@ Ghi vào `log`: `timing`, `onsetError.p90`, `alignment.unplaced`, `coverage`, c�
 node "$REPO/scripts/caption-sync-check.mjs" "$P"; echo "mã $?"
 ```
 
-Đo 5 điểm (đầu, 25%, 50%, 75%, cuối): giờ bắt đầu nhóm phụ đề so với lúc bắt đầu đoạn có tiếng trên `media/loi.wav`, ngưỡng 0,25 s. In `{ok, tolerance, coverage, measurable, maxAbsOffset, spots:[{index,start,text,offset,state}]}`. `state`: `khop`, `som` (`offset` âm, phụ đề hiện sớm), `tre` (dương, trễ), `khong_do_duoc` (giữa tiếng liền một mạch, không có chỗ bắt đầu nào để so), `khong_co_tieng`. `ok` chỉ khi không điểm đo được nào lệch quá ngưỡng **và** `coverage` ≥ 0,5. Mã 0 đạt, 3 không đạt (lệch, hoặc đo được quá ít điểm), 1 thiếu file.
+Chọn điểm đo ở **chỗ bắt đầu một đoạn tiếng** trên `media/loi.wav` (trước đó lặng ≥ 0,25 s), sau thẻ tiêu đề, rải đều tối đa 5 điểm; mỗi điểm so giờ bắt đầu nhóm phụ đề gần nhất với lúc tiếng thật sự bắt đầu (`onset`, bỏ qua hơi thở), ngưỡng 0,25 s. Lời nói liền một mạch không có chỗ bắt đầu nào để so: nhóm đó là `khong_do_duoc`, không bao giờ là `tre`. In `{ok, tolerance, titleEnd, coverage, measurable, maxAbsOffset, spots:[{index,start,onset,text,offset,state}]}`. `state`: `khop`, `som` (`offset` âm, phụ đề hiện sớm), `tre` (dương, trễ), `khong_do_duoc`, `khong_co_tieng`. `coverage` = số điểm đo được / min(5, số nhóm). `ok` chỉ khi không điểm đo được nào lệch quá ngưỡng **và** `coverage` ≥ 0,5. Mã 0 đạt, 3 không đạt (lệch, hoặc đo được quá ít điểm), 1 thiếu file.
 
 Mỗi điểm `som`/`tre`: dời mọi từ của câu chứa `text` đó trong `data/phu-de.json` thêm `−offset` giây, nạp lại phụ đề, đo lại tới khi không còn điểm lệch. Không bao giờ sửa `captions.html` bằng tay. `timing` là `dtw` mà vẫn lệch: vẫn sửa theo `offset`, ghi `log`.
 

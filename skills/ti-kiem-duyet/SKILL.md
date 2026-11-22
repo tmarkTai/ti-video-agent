@@ -97,14 +97,15 @@ JS
 
 ## Bước 4: Xem MỌI khung hình
 
-Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±1 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`):
+Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±1 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`). Mép cách nhau dưới 1 s gộp chung một nhóm tờ (không trích trùng khung). File dài hơn 40 s: thêm `--grid 4x3` (chỉ tờ `tong` thành 4×3 ô, tờ `mep` giữ nguyên):
 
 ```bash
 node -e 'const s=require("fs").readFileSync(process.argv[1]+"/index.html","utf8");for(const m of s.matchAll(/<div[^>]*compositions\/cover\.html[^>]*>/g)){const a=(k)=>(new RegExp(k+"=\x27([^\x27]*)\x27|"+k+"=\"([^\"]*)\"").exec(m[0])||[]).slice(1).find(Boolean);const st=+a("data-start"),d=+a("data-duration");console.log(a("id")+"\t"+st+"–"+(st+d)+"s\t"+a("data-variable-values"))}' "<P>"
 node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --ranges '[{"start":11.4,"end":14.1},{"start":23.5,"end":23.5}]'
+# file > 40 s: thêm --grid 4x3
 ```
 
-- JSON in ra (và `index.json`) có `sheets:[{file, kind, boundary?, tiles:[{n, t, frame}]}]`: `kind` `tong` là tờ cả video, `mep` là tờ quanh một mép. Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`, khung đầy đủ ở `tiles[n-1].frame`.
+- JSON in ra (và `index.json`) có `sheets:[{file, kind, boundary?, boundaries?, tiles:[{n, t, frame}]}]`: `kind` `tong` là tờ cả video, `mep` là tờ quanh một mép (`boundaries` khi nhóm gộp nhiều mép gần nhau). Gộp mép hay `--grid` chỉ làm ít tờ hơn; luật vẫn là xem MỌI tờ. Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`, khung đầy đủ ở `tiles[n-1].frame`.
 - **Mở bằng Read từng tờ, không bỏ tờ nào**, cả `tong` lẫn `mep`. Ghi lại số tờ đã xem; phải bằng số phần tử `sheets`.
 - Tờ chỉ dùng để tìm. Ở tờ, chữ nhỏ không đọc được **không có nghĩa** là trên điện thoại không đọc được. Ô nào có chữ, màn hình, giấy, xe, người, gương, kính, logo → mở khung đầy đủ (`frame`). Vẫn nhỏ thì phóng một vùng (x, y, rộng, cao theo khung 1080×1920):
   ```bash
@@ -132,11 +133,11 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 **Rủi ro Phân cảnh bỏ sót.** Mọi thứ ở bảng trên em thấy mà không có trong `risks` được xử lý y như vậy.
 
-**Phụ đề.** `node "REPO/scripts/caption-sync-check.mjs" "<P>"` đo 5 điểm (đầu, 25%, 50%, 75%, cuối) trên `media/loi.wav`, ngưỡng 0,25 s, in `coverage` (tỉ lệ điểm đo được). Điểm `som`/`tre` → lỗi kỹ thuật "phụ đề lệch lời ở giây `start`, `offset` …". **`coverage` < 0,5 = chưa kiểm được**, không phải đạt: tự kiểm 5 điểm bằng khung hình ở lúc bắt đầu nói. Lấy 5 đoạn rải đều trong `segments` của `<P>/_kiemduyet/transcript.json` (lời của chính file `<X>`), mỗi đoạn `t` = `start`:
+**Phụ đề.** `node "REPO/scripts/caption-sync-check.mjs" "<P>"` đo tối đa 5 điểm ở chỗ bắt đầu đoạn tiếng (trước đó lặng ≥ 0,25 s, sau thẻ tiêu đề) trên `media/loi.wav`, ngưỡng 0,25 s, in `coverage` (tỉ lệ điểm đo được); chỗ nói liền mạch là `khong_do_duoc`, không phải `tre`. Điểm `som`/`tre` → lỗi kỹ thuật "phụ đề lệch lời ở giây `start`, `offset` …". **`coverage` < 0,5 = chưa kiểm được**, không phải đạt: tự kiểm 5 điểm bằng khung hình ở lúc bắt đầu nói. Lấy 5 đoạn rải đều trong `segments` của `<P>/_kiemduyet/transcript.json` (lời của chính file `<X>`), mỗi đoạn `t` = `start`:
   ```bash
   ffmpeg -hide_banner -loglevel error -y -ss <t − 0.15> -i "<X>" -frames:v 1 "<P>/_kiemduyet/pd-<i>-a.png" && ffmpeg -hide_banner -loglevel error -y -ss <t + 0.3> -i "<X>" -frames:v 1 "<P>/_kiemduyet/pd-<i>-b.png"
   ```
-  Khung `b` phải hiện chữ đầu của đoạn đó; khung `a` chưa hiện chữ của câu đó. Điểm nào sai → lỗi kỹ thuật "phụ đề lệch lời ở giây t". Không nhìn ra được → cờ 8. Ghi `coverage` và cách đã kiểm vào `log`. Rồi ở chính 5 giây đó: chữ phụ đề trên khung, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa. Phụ đề phải chạy từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
+  Khung `b` phải hiện chữ đầu của đoạn đó; khung `a` chưa hiện chữ của câu đó. Điểm nào sai → lỗi kỹ thuật "phụ đề lệch lời ở giây t". Không nhìn ra được → cờ 8. Ghi `coverage` và cách đã kiểm vào `log`. Rồi ở chính 5 giây đó: chữ phụ đề trên khung, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa. Phụ đề phải chạy từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. Điều phối chuyển `canh_bao` của Dựng (câu lạ trong lời đã cắt, kèm giây): nghe đúng giây đó trên `<X>`; lời ngoài kịch bản lọt vào → lỗi kỹ thuật "lời thừa ở giây t", chữ ảo của máy chép thì ghi `log`. Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
 
 ## Bước 5b: Ảnh bìa
 

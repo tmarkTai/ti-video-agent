@@ -94,15 +94,18 @@ node -e 'for (const s of require(process.argv[1]).scenes) if (s.use!=="audio") c
 while read -r N; do cp -c "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4" 2>/dev/null || cp "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4"; done
 ```
 
-**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh, chuẩn hoá loudnorm). Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (mỗi từ theo **điểm giữa** của từ vào đúng đoạn, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
+**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh, chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
 
 ```bash
 node --input-type=module - "$P" "$WORK" "$REPO" <<'JS'
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const [P, WORK, REPO, giu] = process.argv.slice(2);
+const { wordsForRanges } = await import(`${REPO}/scripts/lib/loi.mjs`);
 const run = (...a) => JSON.parse(execFileSync("node", a, { encoding: "utf8" }));
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), keep = [];
+const daGhi = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).joinPause ?? 0 : null);
+const pause = daGhi(`${P}/data/loi-cat.json`) ?? (clip.goc ? daGhi(`${WORK}/${clip.goc}/data/loi-cat.json`) : null) ?? (clip.loai === "tam_su" ? 0.4 : 0.24);
 for (const [i, s] of clip.scenes.entries()) if (s.use !== "video")
   for (const k of run(`${REPO}/scripts/cut-plan.mjs`, `${WORK}/_inbox/${s.inbox}`, "--mode", clip.cutMode).keep) {
     const a = Math.max(k.start, s.start), b = Math.min(k.end, s.end);
@@ -110,30 +113,30 @@ for (const [i, s] of clip.scenes.entries()) if (s.use !== "video")
   }
 if (!keep.length) throw new Error("KHÔNG CÓ LỜI trong các cảnh audio/both");
 writeFileSync(`${P}/data/loi-giu.json`, JSON.stringify(keep));
-const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`);
-const ranges = cut.pieces.map((p) => ({ scene: p.scene, inbox: p.inbox, use: clip.scenes[p.scene].use, in: p.in, out: p.out, at: p.at }));
-const timing = new Set(), segments = [];
+const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`, "--join-pause", String(pause));
+const ranges = cut.pieces.map((p) => ({ scene: p.scene, inbox: p.inbox, use: clip.scenes[p.scene].use, in: p.in, out: p.out, at: p.at, ...(p.pauseAfter ? { pauseAfter: p.pauseAfter } : {}) }));
+const timing = new Set(), transcripts = {};
 for (const inbox of [...new Set(ranges.map((r) => r.inbox))]) {
-  const t = JSON.parse(readFileSync(`${WORK}/_inbox/${inbox}/transcript.json`, "utf8")); timing.add(t.timing ?? "token");
-  for (const g of t.segments) for (const r of ranges.filter((x) => x.inbox === inbox)) {
-    const len = r.out - r.in, m = (x) => +(r.at + Math.min(len, Math.max(0, x - r.in))).toFixed(3);
-    const words = (g.words || []).filter((w) => { const c = (w.start + w.end) / 2; return c >= r.in && c < r.out; }).map((w) => ({ ...w, start: m(w.start), end: m(w.end) }));
-    if (words.length) segments.push({ start: words[0].start, end: words.at(-1).end, text: words.map((w) => w.text).join(" "), words });
-  }
+  transcripts[inbox] = JSON.parse(readFileSync(`${WORK}/_inbox/${inbox}/transcript.json`, "utf8")); timing.add(transcripts[inbox].timing ?? "token");
 }
-segments.sort((a, b) => a.start - b.start);
+const { segments, dropped, unplaced, unplacedCount } = wordsForRanges(transcripts, ranges);
 const old = existsSync(`${P}/data/loi-cat.json`) ? JSON.parse(readFileSync(`${P}/data/loi-cat.json`, "utf8")) : null;
-writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, ranges }, null, 1));
+writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, joinPause: pause, ranges }, null, 1));
 writeFileSync(`${P}/data/phu-de.may.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 if (!existsSync(`${P}/data/phu-de.json`) || (giu !== "giu" && JSON.stringify(old?.ranges) !== JSON.stringify(ranges))) writeFileSync(`${P}/data/phu-de.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 else console.log("Giữ data/phu-de.json (có thể đã sửa tay)");
 const video = clip.scenes.filter((s) => s.use !== "audio").reduce((n, s) => n + s.end - s.start, 0);
-console.log(`Lời ${cut.duration.toFixed(2)} s, ${ranges.length} đoạn, timing ${[...timing].join("+")}, hình/lời ${(video / cut.duration).toFixed(2)}`);
+console.log(`Lời ${cut.duration.toFixed(2)} s, ${cut.lufs} LUFS, ${ranges.length} đoạn, nghỉ chỗ nối ${pause} s (chèn ${ranges.filter((r) => r.pauseAfter).length} chỗ), timing ${[...timing].join("+")}, hình/lời ${(video / cut.duration).toFixed(2)}`);
+if (dropped.length) console.log(`TỪ RƠI Ở MÉP ĐOẠN (dưới 50 % nằm trong đoạn giữ): ${dropped.map((d) => `"${d.text}" ${d.inbox} ${d.start}s (${Math.round(d.phan * 100)} %)`).join("; ")}`);
+const nUnp = Object.values(unplacedCount).reduce((a, b) => a + b, 0);
+if (nUnp) console.log(`TỪ CHƯA ĐẶT ĐƯỢC CHỖ (alignment.unplaced ${Object.entries(unplacedCount).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`).join(", ")}): ${unplaced.length ? unplaced.map((u) => `"${u.text}" ${u.inbox} ${u.start}s`).join("; ") : "bản chép cũ không đánh dấu từng từ, tìm theo dạng sóng"}`);
 JS
 ```
 
 - Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice`, thiếu `voice.wav` (chép lời hỏng, `clean-voice` chưa chạy) → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn.
 - Dòng in ra có `timing`; đọc thêm `onsetError`, `alignment` của từng `transcript.json`. Mức kiểm phụ đề ở mục 8 theo `references/phu-de.md` (bảng "Mức kiểm").
+- `TỪ RƠI Ở MÉP ĐOẠN`: từ chạm đoạn giữ nhưng chưa tới nửa độ dài nằm trong đó (thường là giờ từng chữ lệch, như "Nhưng", "Thì", "Mọi"). Nghe chỗ nối đó: có tiếng của từ trong `media/loi.wav` thì thêm từ vào đúng câu trong `data/phu-de.json` (giờ theo dạng sóng, `references/phu-de.md` mục 3); không có tiếng thì để rơi. `TỪ CHƯA ĐẶT ĐƯỢC CHỖ`: từ đó vẫn ở giờ máy chép, soát giờ của nó theo dạng sóng. Ghi cả hai vào `log`.
+- Đoạn `both` có `pauseAfter` (lặng chèn sau nó): hình của đoạn phải phủ cả chỗ nghỉ (mục 4, `video[]`).
 - Hình/lời dưới 1,3 → ghi `log`; dưới 1,0 mà `clip.json.hinh` không phủ phần thiếu → `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"hinh"`, `log` = "thiếu khoảng N giây hình" (Biên kịch thêm cảnh người que hoặc dòng nguyên liệu `Quay`); không hỏi chủ kênh trực tiếp.
 - Chủ kênh bảo bỏ một câu: thêm khoảng đó (giây của file gốc) vào `scenes[].bo` của `clip.json` (của `<mã>`; bỏ chỉ trên Facebook thì không, mục 2b), chạy lại lệnh; không sửa `start`/`end` của cảnh. Dự án đã dựng xong và không muốn dựng lại `cat.json`: mục 9.
 
@@ -153,7 +156,7 @@ Quyết của chủ kênh cho từng hit (hợp đồng mục "Từ nhạy cảm
 - `giu` → không làm gì.
 - `cat` → thêm `{start, end}` của hit (giây file gốc) vào `scenes[].bo` của cảnh cùng `inbox` chứa nó, như câu chủ kênh bảo bỏ (mục 3), rồi chạy lệnh lời.
 - `thu_lai` → **chỉ dựng khi mục có `thay_bang`** (inbox của lời thu lại, Biên kịch ghi khi thêm cảnh đó vào `scenes`); câu cũ khi đó vào `bo` như `cat`. Chưa có `thay_bang` → không bao giờ dựng: trả như mục chưa quyết (`can_bien_kich` = `"nhay_cam"`), `log` nêu `thu_lai_stt`.
-- `che` → **ngay sau mỗi lần** lệnh lời ở mục 3 ghi `media/loi.wav` và `data/loi-cat.json` (không chạy hai lần trên cùng một `loi.wav`): lệnh dưới đổi khoảng của hit sang giờ timeline bằng `ranges` (`in`, `out`, `at`), chạy `mask-voice.mjs --mode beep` ra `<P>/_tam/loi-che.wav` (không bao giờ ghi vào Drive, không ghi đè file vào), thay `media/loi.wav`, rồi che chữ các từ trong khoảng ở `data/phu-de.json` bằng `maskCaptionText` kiểu `stars` (luôn `***`, theo nghiên cứu kênh).
+- `che` → **ngay sau mỗi lần** lệnh lời ở mục 3 ghi `media/loi.wav` và `data/loi-cat.json` (lệnh tự bỏ qua khi `loi.wav` đã che, nhờ sha ở `data/loi-che.json`): lệnh dưới đổi khoảng của hit sang giờ timeline bằng `ranges` (`in`, `out`, `at`), chạy `mask-voice.mjs --mode beep` ra `<P>/_tam/loi-che.wav` (không bao giờ ghi vào Drive, không ghi đè file vào), thay `media/loi.wav`, rồi che chữ các từ trong khoảng ở `data/phu-de.json` bằng `maskCaptionText` kiểu `stars` (luôn `***`, theo nghiên cứu kênh).
 
 ```bash
 node --input-type=module - "$P" "$REPO" <<'JS'
@@ -161,14 +164,19 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from "node
 import { execFileSync } from "node:child_process";
 const [P, REPO] = process.argv.slice(2);
 const { maskCaptionText } = await import(`${REPO}/scripts/lib/sensitive.mjs`);
+const { cheStatus, writeCheRecord } = await import(`${REPO}/scripts/lib/loi.mjs`);
+const st = cheStatus(P);
+if (!st.can_che) { console.log("Không có hit che"); process.exit(0); }
+if (st.ok) { console.log("media/loi.wav đã che (sha khớp data/loi-che.json): không che lần hai"); process.exit(0); }
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), { ranges } = JSON.parse(readFileSync(`${P}/data/loi-cat.json`, "utf8"));
 const tl = [];
 for (const h of (clip.nhay_cam ?? []).filter((x) => x.quyet === "che" && x.inbox)) for (const r of ranges)
   if (r.inbox === h.inbox && h.end > r.in && h.start < r.out) tl.push({ h, start: +(r.at + Math.max(h.start, r.in) - r.in).toFixed(3), end: +(r.at + Math.min(h.end, r.out) - r.in).toFixed(3) });
-if (!tl.length) { console.log("Không có khoảng nào cần che trong lời đã cắt"); process.exit(0); }
+if (!tl.length) { writeCheRecord(P, []); console.log("Không có khoảng nào cần che trong lời đã cắt"); process.exit(0); }
 mkdirSync(`${P}/_tam`, { recursive: true });
 const mv = JSON.parse(execFileSync("node", [`${REPO}/scripts/mask-voice.mjs`, `${P}/media/loi.wav`, "--ranges", JSON.stringify(tl.map(({ start, end }) => ({ start, end }))), "--out", `${P}/_tam/loi-che.wav`, "--mode", "beep"], { encoding: "utf8" }));
 renameSync(`${P}/_tam/loi-che.wav`, `${P}/media/loi.wav`); rmSync(`${P}/_tam`, { recursive: true, force: true });
+writeCheRecord(P, tl.map(({ start, end }) => ({ start, end })));
 const pd = JSON.parse(readFileSync(`${P}/data/phu-de.json`, "utf8")); let thieu = 0;
 for (const { h, start, end } of tl) {
   for (const g of pd.segments) {
@@ -190,6 +198,27 @@ JS
 - `KHÔNG THẤY` → phụ đề ở đó khác lời (đã sửa tay, máy chép khác): tự sửa chữ đó trong `data/phu-de.json` theo cùng cách che, ghi `log`. Lỗi của `mask-voice` → dừng, `ok:false`, `log` nguyên văn.
 - Mọi cụm của `nhay_cam` (che, cắt, **cả `giu`**) không bao giờ xuất hiện ở bìa, thẻ tiêu đề, chữ lớn, thẻ số liệu hay chữ trên hình (hợp đồng: chữ trên hình bị chặn cứng): thấy trong `clip.json.bia.title`, `title` hay `hinh[].text` → không tự sửa chữ, `outputs.can_bien_kich` = `"bia"`, `log` nêu cụm. Thẻ số liệu (`cat.json.stat`, em viết) không dùng cụm đó.
 - Che tiếng chỉ dùng cho `quyet` = `che` của chủ kênh, **không bao giờ** cho tám cờ an toàn (cờ 1, 7 trong lời vẫn cắt bằng `bo`).
+- Lệnh che ghi `data/loi-che.json` = `{sha256 của media/loi.wav sau khi che, khoang}` (cả khi không có khoảng nào rơi vào lời đã cắt). Chạy lại khi `media/loi.wav` vẫn đúng sha đó thì nó không che lần hai. Mục 10 kiểm sha này trước khi xuất.
+
+## 3c. Soát lời đã cắt (mỗi lần dựng lại `media/loi.wav`)
+
+Chép lại **cả file** `media/loi.wav` (sau mục 3b) rồi so với `clip.json.script`. Luôn chuyển sang 16 kHz mono như Kiểm duyệt; không chép thẳng file 48 kHz, không chép từng đoạn ngắn (whisper hay sinh chữ ảo):
+
+```bash
+rm -rf "$P/_chep" && mkdir -p "$P/_chep" && ffmpeg -hide_banner -loglevel error -y -i "$P/media/loi.wav" -vn -ac 1 -ar 16000 "$P/_chep/audio.wav" && printf '{"hasAudio":true}\n' > "$P/_chep/meta.json" && node "$REPO/scripts/transcribe.mjs" "$P/_chep" > /dev/null
+node --input-type=module - "$P" "$REPO" <<'JS'
+import { readFileSync } from "node:fs";
+const [P, REPO] = process.argv.slice(2);
+const { compareToScript } = await import(`${REPO}/scripts/lib/loi.mjs`);
+const t = JSON.parse(readFileSync(`${P}/_chep/transcript.json`, "utf8")), clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8"));
+const r = compareToScript(t.segments, clip.script);
+console.log(JSON.stringify({ cau: t.segments.length, da_so: r.checked, la: r.la.map((x) => `${x.start.toFixed(1)}s "${x.text}" (khớp ${Math.round(x.khop * 100)} %)`) }));
+JS
+rm -rf "$P/_chep"
+```
+
+- `la` có câu (câu không có trong `script`: chữ ảo, hay lời ngoài kịch bản lọt vào chỗ nối) → nghe đúng giây đó trong `media/loi.wav`. Không dừng dựng: ghi `log` và thêm vào `outputs.canh_bao` (mảng, mỗi câu một dòng `"câu lạ trong lời đã cắt ở <giây> s: <chữ>"`), để Điều phối chuyển cho Kiểm duyệt. Nghe ra lời thật ngoài kịch bản thì đó là lỗi cắt: sửa `bo` hay mốc cảnh rồi dựng lại lời.
+- `cau` = 0 mà lời có tiếng → ghi `log` "chép lại lời hỏng", thêm vào `outputs.canh_bao`.
 
 ## 4. Viết `data/cat.json`
 
@@ -199,18 +228,18 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 |---|---|
 | `duration` | `voiceDuration` + 0,3 + thẻ kết ≥ 2 s |
 | `tap` | `clip.json.tap` nếu có; không có thì bỏ (không tự đánh số) |
-| `video[]` | Mỗi đoạn `use: "both"` trong `loi-cat.json` → `{"src":"media/<inbox>.mp4","in":in,"out":out,"at":at}`. Khoảng của đoạn `audio` → phủ bằng cảnh `use: "video"` (`in` từ `start` của cảnh, không quá `end`, không chạm khoảng rủi ro đã nới của `canh.json`), cắt ở chỗ ngắt câu hoặc khoảng ngừng; hoặc bằng cảnh người que (`scenes`, dưới). Không chồng nhau, không hở: mỗi giây có cảnh quay hoặc cảnh `scenes` nền `nen`. Giây 0 nên là cảnh đang chuyển động |
+| `video[]` | Mỗi đoạn `use: "both"` trong `loi-cat.json` → `{"src":"media/<inbox>.mp4","in":in,"out":out,"at":at}`; đoạn có `pauseAfter` thì `out` + `pauseAfter` (hình chạy tiếp trong lúc nghỉ, phần thêm không chạm khoảng rủi ro), không được thì phủ chỗ nghỉ bằng cảnh khác. Khoảng của đoạn `audio` → phủ bằng cảnh `use: "video"` (`in` từ `start` của cảnh, không quá `end`, không chạm khoảng rủi ro đã nới của `canh.json`), cắt ở chỗ ngắt câu hoặc khoảng ngừng; hoặc bằng cảnh người que (`scenes`, dưới). Không chồng nhau, không hở: mỗi giây có cảnh quay hoặc cảnh `scenes` nền `nen`. Giây 0 nên là cảnh đang chuyển động |
 | `scenes[]` | Chỉ khi `clip.json.hinh` có `kieu: "nguoi_que"`, hoặc clip không có cảnh quay: dựng theo `references/nguoi-que.md` |
 | `voice` | `{"src":"media/loi.wav"}` (phát từ 0 s) |
 | `music` | `{"src":"media/nhac.mp3","level_db":-19}` hoặc `null` |
 | `punchIn[]` | Mỗi chỗ nối giữa hai đoạn `both` liền nhau cùng một file (bước nhảy hình): `{start: chỗ nối, end: +1,5–2,5 s, scale: 1.15–1.25, x, y}`; không chồng nhau, không chồng khối che. Có cảnh `video` hợp thì chèn cutaway thay vì zoom |
 | `covers[]` | Mục 5 |
 | `stickman[]` | Người que nhỏ đè lên cảnh quay (bảng dưới); không trùng thời gian một cảnh `scenes` |
-| `title` | Từ `clip.json.title`: `text` = câu bỏ `[ ]`, `highlight` = cụm trong `[ ]`, `start` 0, `end` bỏ trống (2,8 s) hoặc đặt vào một khoảng ngừng giữa hai từ trong 2,5–3,0 s |
+| `title` | Từ `clip.json.title`: `text` = câu bỏ `[ ]`, `highlight` = cụm trong `[ ]`, `start` 0, `end` đặt vào một khoảng ngừng giữa hai từ trong 2,5–3,0 s. Lời liền mạch, không có khoảng ngừng nào trong 2,5–3,0 s: bỏ trống `end` (= 2,8 s); phụ đề bắt đầu đúng ở 2,8 s (`nap-phu-de` tự dời nhóm vắt qua) |
 | `cover` | Mục 6 |
 | `stat` | Chỉ khi `script` có một con số thật kèm nguồn rõ (`source` bắt buộc). Không bao giờ cho thu nhập, hoa hồng, lương |
 | `endcard` | `{"start": voiceDuration + 0.3}` (tự thêm người que vẫy tay) |
-| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng |
+| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng. Vị trí phụ đề theo mẫu đã duyệt: kiểu clip đã có `mau_duyet` thì lấy `captions` của clip mẫu đó, không theo vùng y của nghiên cứu kênh |
 
 | Đang nói | `pose` của `stickman[]` |
 |---|---|
@@ -222,7 +251,7 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 
 `stickman[]`: mỗi lần 1,5–4 s, đúng lúc câu đó được nói; tổng ≤ 1/3 phần cảnh quay; không hiện khi tiêu đề đang chạy; không đổi tư thế hai lần trong một câu.
 
-**Phụ đề sau thẻ tiêu đề** [giả thuyết để thử, theo nghiên cứu kênh]: phụ đề hiện từ lúc thẻ tiêu đề tắt tới thẻ kết, không bao giờ tắt giữa chừng. Trong `data/phu-de.json`, bỏ các từ kết thúc trước `title.end` (thẻ tiêu đề nói thay chúng); chọn `title.end` ở khoảng ngừng để không cắt đôi một từ.
+**Phụ đề sau thẻ tiêu đề** [giả thuyết để thử, theo nghiên cứu kênh]: phụ đề hiện từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. `nap-phu-de` đọc `title` trong `data/cat.json`: bỏ các từ kết thúc trước `title.end` (thẻ tiêu đề nói thay chúng), dời nhóm vắt qua tới đúng `title.end`, và nối liền hai nhóm cách nhau dưới 0,3 s; không sửa tay `phu-de.json` cho việc này. Chọn `title.end` ở khoảng ngừng để không cắt đôi một từ.
 
 ## 5. Che vùng nhạy cảm (`covers`)
 
@@ -257,10 +286,10 @@ Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` m�
 
 ```bash
 cd "$P" && node tools/nap-cat.mjs --repo "$REPO" --kiem && node tools/nap-cat.mjs --repo "$REPO"
-node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2"
+node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" --gap 0.35
 ```
 
-`--kiem` thoát mã 2 kèm lỗi tiếng Việt khi dữ liệu sai (chỗ hở, tên tư thế/đồ vật sai, hộp người que chạm dải phụ đề): sửa `cat.json` rồi chạy lại. Từ khoá: một cụm mang ý chính mỗi câu; từ khoá tìm kiếm của clip (dòng 1 caption, tiêu đề) luôn là một cụm. `nap-phu-de` in từ chép chưa chắc: so với `script`; sai chữ thì sửa trong `data/phu-de.json` và nạp lại; vẫn không chắc nghĩa thì ghi `log` (Kiểm duyệt xét cờ 7). Chữ phụ đề theo lời đã nói; không sửa ý.
+`--kiem` thoát mã 2 kèm lỗi tiếng Việt khi dữ liệu sai (chỗ hở, tên tư thế/đồ vật sai, hộp người que chạm dải phụ đề): sửa `cat.json` rồi chạy lại. Từ khoá: một cụm mang ý chính mỗi câu; từ khoá tìm kiếm của clip (dòng 1 caption, tiêu đề) luôn là một cụm. `nap-phu-de` in từ chép chưa chắc: so với `script`; sai chữ thì sửa trong `data/phu-de.json` và nạp lại; vẫn không chắc nghĩa thì ghi `log` (Kiểm duyệt xét cờ 7). Chữ phụ đề theo lời đã nói; không sửa ý. Nhóm bị tách ở chỗ lặng giả (giờ từng chữ lệch) thì nâng `--gap` (ví dụ 0,5). Nó không cắt giữa từ ghép trong danh sách có sẵn; từ ghép khác bị cắt đôi thì thêm vào `"cum": [...]` của `data/phu-de.json`. Nó in các nhóm một chữ còn lại: chia lại câu trong `phu-de.json` nếu đọc khó.
 
 ## 8. Kiểm và NHÌN
 
@@ -279,7 +308,7 @@ npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và c
 | Thẻ kết báo `line_unread` | Khung `snapshot --at` ở cuối clip thấy đủ chữ thì bỏ qua, ghi `log` |
 | Khối che đến muộn, đi sớm | Khung `snapshot --at` ở hai đầu mỗi khối: nội dung đã bị che kín |
 | Cảnh người que rối | `references/nguoi-que.md` (bảng "Kiểm") |
-| Tiếng vỡ hoặc nhạc át lời | `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12`: Integrated −17 đến −13 LUFS (lời đã chuẩn hoá về −16), True peak ≤ −1 dBFS. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
+| Tiếng vỡ hoặc nhạc át lời | Chuẩn độ to duy nhất: **lời `media/loi.wav` −16 LUFS** (`cut-voice` chuẩn hoá và in `lufs`; −17 đến −15 là đạt; hai clip đã duyệt đo −16,4). Bản xuất với nhạc `level_db` −19: `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12` ra Integrated khoảng −13,4 LUFS (−14,5 đến −12,5), True peak ≤ −1 dBFS. Lệch thì xem lại lời hoặc `level_db`, không tự chỉnh mức của khuôn. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
 | Giây đầu chết | Từ đầu tiên trong `phu-de.may.json` bắt đầu ≤ 0,3 s; khung 0,2 s có hình đang chạy và thẻ tiêu đề |
 | Độ dài lệch mục tiêu | `tam_su` 40–60 s, `hanh_trinh` 45–80 s [đo được trên kênh tương tự + giả thuyết]: lệch thì chỉ ghi `log`, không tự cắt ý |
 
@@ -293,12 +322,18 @@ Dùng khi bỏ hay chèn một khoảng mà muốn giữ `cat.json` và phụ đ
    VIDEO_AGENT_REPO="$REPO" node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L>; echo "mã $?"
    ```
    Nó dời `cat.json` (video, covers, stickman, punchIn, scenes, title, stat, endcard, duration) và `data/phu-de.json`, rồi kiểm bằng `nap-cat --kiem`. Mã 3 = kiểm hỏng, đã khôi phục nguyên trạng: đọc lỗi, sửa, làm lại. Chèn (`--by` dương) thì cấp hình phủ khoảng trống trước khi kiểm.
-3. `shift-times` **không** đụng lời: chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`) để `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json` mà giữ `phu-de.json` đã dời; `voiceDuration` mới phải bằng cũ − `L` (lệch ≤ 0,02 s). Có hit `che` thì chạy lại lệnh che của mục 3b ngay sau đó.
+3. `shift-times` **không** đụng lời: chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`) để `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json` mà giữ `phu-de.json` đã dời; `voiceDuration` mới phải bằng cũ − `L` (lệch ≤ 0,02 s; dự án giữ `joinPause` đã ghi nên nhịp không đổi). Có hit `che` thì chạy lại lệnh che của mục 3b ngay sau đó, rồi mục 3c. `shift-times` tự gộp mẩu hình < 0,1 s ở chỗ cắt vào cảnh kề (báo `merged` trong `report`); vẫn nhìn khung ở chỗ cắt ở mục 8.
 4. Chạy lại `nap-cat`, `nap-phu-de` (mục 7) và cả mục 8.
 
 ## 10. Xuất bản nháp, bản cuối, chép gói vào Drive
 
-Bản cuối phải xuất từ **đúng** dự án đã xuất bản nháp, không sửa gì ở giữa. Dấu dự án lấy từ `project-fingerprint.mjs` (hợp đồng, "Kiểm trên bản nháp"):
+Bản cuối phải xuất từ **đúng** dự án đã xuất bản nháp, không sửa gì ở giữa. Trước khi xuất, kiểm lời đã che (có hit `che`): `media/loi.wav` phải đúng sha đã ghi ở `data/loi-che.json`:
+
+```bash
+node --input-type=module -e "const { cheStatus } = await import('$REPO/scripts/lib/loi.mjs'); const s = cheStatus('$P'); console.log(JSON.stringify(s)); if (!s.ok) { console.error('LỜI CHƯA CHE'); process.exit(3); }"
+```
+
+Mã 3 (`media/loi.wav` đã dựng lại sau lần che, hay chưa che lần nào) → chạy lại lệnh che của mục 3b, mục 3c, nạp lại phụ đề (mục 7), kiểm lại (mục 8), rồi mới xuất. Dấu dự án lấy từ `project-fingerprint.mjs` (hợp đồng, "Kiểm trên bản nháp"):
 
 ```bash
 cd "$P" && FP="$(node "$REPO/scripts/project-fingerprint.mjs" "$P" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).fingerprint')"; echo "$FP"
@@ -346,14 +381,16 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 | "Bản cuối sửa thêm chút sau khi xuất nháp" | Phải cùng dự án với bản nháp đã kiểm. Sửa thì xuất lại cả hai |
 | "Từ nhạy cảm nhỏ thôi, em bíp luôn cho chắc" | Chỉ làm đúng `quyet` của chủ kênh. Hit chưa quyết thì không dựng |
 | "`shift-times` xong là đủ" | Lời chưa đổi. Dựng lại lời (`giu`), nạp lại phụ đề |
+| "Lời dựng lại rồi, che lúc trước vẫn còn" | `loi.wav` mới chưa che. Mục 10 kiểm sha ở `data/loi-che.json`; lệch thì che lại |
+| "Câu lạ trong lời chép lại chắc là máy nghe nhầm" | Nghe đúng giây đó. Ghi `log` và `outputs.canh_bao` dù là chữ ảo |
 
 ## 12. Trả cho Điều phối
 
 ```json
 {"role":"dung","code":"2612-01","ok":true,"next":"Đang dựng","flags":[],
- "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/2026-12-02_2612-01_ten-ngan/clip.mp4"},
+ "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/2026-12-02_2612-01_ten-ngan/clip.mp4","canh_bao":[]},
  "needs_owner":null,
  "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; che mặt người lạ 12,3–14,0 s; dấu dự án …"}
 ```
 
-Lỗi: `ok:false`, `next` = trạng thái hiện tại, `log` nói bước hỏng, lệnh đã chạy, dòng lỗi. Cần chủ kênh quyết (không che kín được mặt, xin chạy lại công cụ đè sửa đổi Studio) → `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` một câu.
+`outputs.canh_bao` (mảng, có thể rỗng): điều Kiểm duyệt cần nghe lại, hiện là câu lạ của mục 3c. Lỗi: `ok:false`, `next` = trạng thái hiện tại, `log` nói bước hỏng, lệnh đã chạy, dòng lỗi. Cần chủ kênh quyết (không che kín được mặt, xin chạy lại công cụ đè sửa đổi Studio) → `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` một câu.
