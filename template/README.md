@@ -2,13 +2,15 @@
 
 Khuôn dựng clip dọc **1080×1920, 30 khung/giây**, dài 15–90 giây, gồm:
 
-- tiêu đề mở clip (mặc định chữ vàng);
+- tiêu đề mở clip (cụm nhấn trên nền màu nhấn của kênh);
 - cảnh quay (A-roll), có zoom nhấn (punch-in);
 - phụ đề theo nhóm 2–4 từ, tô màu nhấn cho từ khoá;
 - thẻ số liệu;
-- nhân vật người que của kênh với 5 tư thế;
+- nhân vật người que của kênh với 12 tư thế, và cảnh người que trên nền màu kênh (19 đồ vật tự vẽ nét)
+  cho đoạn chỉ có giọng kể;
 - khối che vùng nhạy cảm;
-- thẻ kết "Theo dõi".
+- thẻ kết "Theo dõi";
+- ảnh bìa 1080×1920 (`tools/tao-bia.mjs`), có thể làm luôn khung hình đầu của clip.
 
 Mỗi clip thật: **chép cả thư mục này** sang thư mục mới, bỏ media vào `media/`, sửa **dữ liệu** trong
 `data/`, rồi chạy công cụ. Không phải viết lại giao diện.
@@ -17,7 +19,18 @@ Nội dung mẫu (kênh "Kênh Mẫu Hư Cấu", nhân vật "Bin") là hư cấ
 
 ## Chạy nhanh (máy mới)
 
-Cần Node ≥ 18 và ffmpeg.
+Cần Node ≥ 22 (như repo) và ffmpeg. `npx` tự tải HyperFrames CLI (ghim `hyperframes@0.9.77`).
+
+**Phần cần repo mẹ.** Dựng clip (`nap-cat`, `nap-phu-de`, lint, render) chạy được với riêng thư mục
+khuôn. Riêng **ảnh bìa** cần repo `video-agent-kit`:
+
+- bộ quét từ cấm `scripts/lib/flags.mjs` — `tao-bia` luôn cần; `nap-cat` cần khi `cat.json` có `cover`;
+- gói `playwright-core` (dependency của repo, có sau `npm ci` ở thư mục repo) — `tao-bia` dùng để chụp;
+- Chrome của HyperFrames: `npx --yes hyperframes@0.9.77 browser ensure` (tải một lần).
+
+Khuôn nằm ngay trong repo (`<repo>/template`) thì công cụ tự tìm. Dự án là **bản sao** ở chỗ khác
+(mỗi clip một thư mục) thì chỉ đường bằng `--repo <thư mục repo>` hoặc biến môi trường
+`VIDEO_AGENT_REPO=<thư mục repo>`. Không tìm được thì công cụ thoát mã 2 và in đúng câu hướng dẫn này.
 
 ```bash
 node tools/tao-media-mau.mjs && node tools/nap-cat.mjs && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx hyperframes lint
@@ -28,15 +41,15 @@ Bốn lệnh trên lần lượt:
 1. Tạo media giả.
 2. Dựng `index.html` từ `data/cat.json`.
 3. Nạp phụ đề mẫu.
-4. Kiểm lỗi (phải ra 0 lỗi).
+4. Kiểm lỗi (phải ra 0 lỗi, 0 cảnh báo).
 
 Sau đó:
 
 ```bash
-npx hyperframes preview                     # mở Studio để xem và sửa
+npx hyperframes preview                     # mở Studio để xem và sửa (mỗi hàng timeline có nhãn tiếng Việt)
 npx hyperframes check --snapshots           # kiểm kỹ + chụp vài khung hình
 npx hyperframes render --quality draft --output ban-nhap.mp4
-node --test tools/*.test.mjs                # tự kiểm các công cụ
+node --test tools/*.test.mjs                # tự kiểm các công cụ (cần repo mẹ cho phần ảnh bìa)
 ```
 
 ## Quy trình một clip thật
@@ -45,6 +58,8 @@ node --test tools/*.test.mjs                # tự kiểm các công cụ
    - cảnh quay `.mp4` (tiếng máy quay **không dùng**);
    - lời đọc **một file riêng** `media/loi.wav`;
    - nhạc nền tuỳ chọn `media/nhac.mp3`.
+   Mọi `src` phải nằm **trong** thư mục dự án (thường là `media/…`): đường tuyệt đối, `../` hay liên kết
+   trỏ ra ngoài đều bị từ chối, vì chép dự án sang máy khác sẽ vỡ.
 2. Sửa `data/kenh.json` một lần cho kênh (xem [Nhận diện kênh](#nhận-diện-kênh--datakenhjson)).
 3. Viết `data/cat.json` (xem [Danh sách cắt](#danh-sách-cắt--datacatjson)), rồi chạy `node tools/nap-cat.mjs`.
 4. Chép lời từ `media/loi.wav` ra JSON, rồi chạy `node tools/nap-phu-de.mjs data/phu-de.json`.
@@ -87,14 +102,16 @@ cùng nhau.
 
 ## Công cụ
 
-Tất cả nằm trong `tools/` và là JavaScript thuần chạy bằng Node (không cần cài gói).
-Dữ liệu sai thì công cụ **thoát mã 2** và in lỗi tiếng Việt, chưa ghi gì.
+Tất cả nằm trong `tools/` và là JavaScript thuần chạy bằng Node. Không cần cài gói, trừ `tao-bia`
+(cần `playwright-core` và bộ quét từ cấm của repo mẹ — xem [Chạy nhanh](#chạy-nhanh-máy-mới)).
+Dữ liệu sai, thiếu repo / phần mềm thì công cụ **thoát mã 2** và in lỗi tiếng Việt, chưa ghi gì.
+`npm run cat`, `npm run phu-de`, `npm run bia`, `npm test` là lối tắt của các lệnh dưới.
 
 ### `tools/tao-media-mau.mjs` — media giả cho máy mới
 
 ```bash
 node tools/tao-media-mau.mjs            # chỉ tạo file còn thiếu
-node tools/tao-media-mau.mjs --ghi-de   # tạo lại hết
+node tools/tao-media-mau.mjs --ghi-de   # tạo lại các file mau-* (không đụng media thật)
 ```
 
 Dùng ffmpeg tổng hợp các file sau:
@@ -103,10 +120,11 @@ Dùng ffmpeg tổng hợp các file sau:
 | --- | --- | --- |
 | `media/mau-1.mp4` | 12 s | nền chuyển màu, có khối chạy |
 | `media/mau-2.mp4` | 10 s | "tờ giấy" có dòng kẻ cuộn dần |
-| `media/loi.wav` | 21 s | tín hiệu giống giọng |
-| `media/nhac.mp3` | 21 s | hợp âm nhỏ |
+| `media/mau-loi.wav` | 21 s | tín hiệu giống giọng |
+| `media/mau-nhac.mp3` | 21 s | hợp âm nhỏ |
 
-Không có ffmpeg thì thoát mã 2.
+Tên file mẫu luôn bắt đầu bằng `mau-` nên không bao giờ trùng (và không ghi đè) media thật như
+`loi.wav`, `nhac.mp3`. Không có ffmpeg thì thoát mã 2.
 
 ### `tools/nap-cat.mjs` — dựng `index.html` từ danh sách cắt
 
@@ -115,15 +133,23 @@ node tools/nap-cat.mjs                          # đọc data/cat.json + data/ke
 node tools/nap-cat.mjs data/cat-tap-12.json     # file cắt khác
 node tools/nap-cat.mjs --kenh data/kenh-b.json  # file kênh khác
 node tools/nap-cat.mjs --kiem                   # chỉ kiểm dữ liệu, không ghi
+node tools/nap-cat.mjs --repo ~/duong/toi/repo  # bản sao ngoài repo, có cover (hoặc VIDEO_AGENT_REPO)
 ```
 
 Công cụ:
 
-- Ghi các khối `canh-quay`, `che`, `the`, `nguoi-que`, `phu-de`, `am-thanh` và `punch-in`.
+- Ghi các khối `mau` (màu kênh), `canh-quay`, `che`, `canh-nen`, `the`, `nguoi-que`, `phu-de`, `bia`,
+  `am-thanh` và `punch-in`.
 - Đặt `data-duration` của `#root` bằng `duration`.
+- Mỗi hàng timeline có nhãn tiếng Việt (`data-timeline-label`): "Cảnh quay 1 — tên file", "Che 2 — nhãn",
+  "Người que — chỉ tay", "Cảnh nền 3 — ngồi gục", "Tiêu đề", "Thẻ số liệu", "Màn kết", "Phụ đề", "Bìa",
+  "Giọng kể", "Nhạc nền".
 - Chạy hai lần cho cùng một kết quả.
+- Chữ người dùng (tiêu đề, nhãn, tên file) được mã hoá trong thuộc tính, nên không phá được dấu khối.
+  Trước khi ghi, công cụ so lại các dấu `CAT:BAT-DAU/KET-THUC`: lệch (thiếu, trùng) thì thoát mã 2, không ghi.
 - Thiếu file lời hoặc nhạc: chỉ cảnh báo và bỏ thẻ `<audio>` đó, dự án vẫn lint và render được.
-- Thiếu file cảnh quay: báo lỗi.
+- Thiếu file cảnh quay, hoặc `src` nằm ngoài thư mục dự án: báo lỗi.
+- Có `cover`: quét từ cấm trong `cover.title` bằng bộ quét của repo; không tìm được repo thì thoát mã 2.
 
 ### `tools/nap-phu-de.mjs` — nạp lời chép vào phụ đề
 
@@ -163,11 +189,13 @@ Cách công cụ làm việc:
 node tools/ve-nguoi-que.mjs
 ```
 
-Mọi hình (tư thế + đồ vật) nằm ở **một chỗ**: `tools/hinh-nguoi-que.mjs`. Lệnh này sinh
-`assets/stickman/<tư thế>.svg` + `dau.svg`, chèn hình vào `compositions/stickman.html`,
-`compositions/canh-nen.html`, `compositions/cover.html`, và vẽ ảnh tổng hợp
+**Công cụ của người làm khuôn**, không phải bước dựng clip. Mọi hình (tư thế + đồ vật) nằm ở
+**một chỗ**: `tools/hinh-nguoi-que.mjs`. Lệnh này sinh `assets/stickman/<tư thế>.svg` + `dau.svg`,
+**chép đè** phần hình giữa các dấu `NGUOI-QUE` / `DO-VAT` trong `compositions/stickman.html`,
+`compositions/canh-nen.html`, `compositions/cover.html`, `compositions/bia.html`, và vẽ ảnh tổng hợp
 `docs/nguoi-que-va-do-vat.svg`. Muốn đổi dáng nhân vật thì sửa số đo trong `hinh-nguoi-que.mjs`
-rồi chạy lại (chạy nhiều lần cho cùng kết quả).
+rồi chạy lại (chạy nhiều lần cho cùng kết quả). **Đừng chạy** nếu đã sửa tay phần hình trong các
+composition đó — phần sửa tay sẽ mất.
 
 ### Tự kiểm
 
@@ -186,8 +214,8 @@ trái là (0, 0).
   "tap": 1,
   "video":   [ { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 },
                { "src": "media/mau-2.mp4", "in": 1, "out": 10, "at": 11.5 } ],
-  "voice":   { "src": "media/loi.wav" },
-  "music":   { "src": "media/nhac.mp3", "level_db": -19 },
+  "voice":   { "src": "media/mau-loi.wav" },
+  "music":   { "src": "media/mau-nhac.mp3", "level_db": -19 },
   "punchIn": [ { "start": 6, "end": 8.4, "scale": 1.25, "x": 540, "y": 900 } ],
   "covers":  [ { "start": 11.5, "end": 17.5, "box": [0, 176, 1080, 1560], "kind": "hinh", "label": "Đề thi — đã che" } ],
   "stickman":[ { "start": 4.05, "end": 6, "pose": "dung_ke", "side": "left" } ],
@@ -209,27 +237,27 @@ trái là (0, 0).
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `video[]` | có, ≥ 1 (trừ khi đã có cảnh `scenes` nền `nen` phủ kín) | `src` phải có file. `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). **Luật phủ kín:** mỗi thời điểm phải có một đoạn cảnh quay **hoặc** một cảnh `scenes` nền `nen` — đoạn chỉ có tiếng thì dùng cảnh người que (xem [Clip chỉ có giọng kể](#clip-chỉ-có-giọng-kể)) |
-| `voice` | không | `{src}`, hoặc `null`. Phát từ 0 (hoặc `voice.start`) tới hết clip, âm lượng 1 |
-| `music` | không | `{src, level_db?}`, hoặc `null`. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào |
+| `video[]` | có, ≥ 1 (trừ khi đã có cảnh `scenes` nền `nen` phủ kín) | `src` phải có file, nằm trong thư mục dự án (đường tương đối, vd. `media/canh-1.mp4`). `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). **Luật phủ kín:** mỗi thời điểm phải có một đoạn cảnh quay **hoặc** một cảnh `scenes` nền `nen` — đoạn chỉ có tiếng thì dùng cảnh người que (xem [Clip chỉ có giọng kể](#clip-chỉ-có-giọng-kể)) |
+| `voice` | không | `{src, start?}`, hoặc `null`. `src` trong thư mục dự án. Phát từ 0 (hoặc `voice.start`) tới hết clip, âm lượng 1 |
+| `music` | không | `{src, level_db?}`, hoặc `null`. `src` trong thư mục dự án. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào |
 | `punchIn[]` | không | `scale` 1–2, tâm zoom `x` 0–1080, `y` 0–1920. Các lần zoom không chồng nhau. Vào/ra 0.15 s |
 
 **Che và người que**
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920; `null` = che **cả khung** (0, 0, 1080, 1920). Toạ độ tính trên khung cảnh quay chưa zoom; khối che nằm trong khung zoom nên khi punch-in nó phóng to cùng cảnh quay và vẫn che đúng vùng đó. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ, `""` để trống |
+| `covers[]` | không | `box` = `[x, y, rộng, cao]`, phải nằm trong 0..1080 × 0..1920; `null` = che **cả khung** (0, 0, 1080, 1920). Toạ độ tính trên khung cảnh quay chưa zoom; khối che nằm trong khung zoom nên khi punch-in nó phóng to cùng cảnh quay và vẫn che đúng vùng đó. `kind` là `hinh` (khối màu nền, viền màu nhấn) hoặc `dau` (đầu người que, dùng che mặt). `label` là chữ nhỏ (phải là chữ), `""` để trống |
 | `stickman[]` | không | `pose` là một trong 12 tư thế: `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay`, `ngoi`, `cui_dau`, `nhin_len`, `di_bo`, `om_dau`, `giang_tay`, `cam_dien_thoai`. `side` là `left`, `right` hoặc `center`. `height` 200–900, không bắt buộc (mặc định 300) |
 
 **Thẻ và phụ đề**
 
 | Trường | Bắt buộc | Luật |
 | --- | --- | --- |
-| `title` | không | `end` bỏ trống = `start` + **2.8 s** (nghiên cứu kênh: thẻ tiêu đề giữ 2.5–3 s, phụ đề chỉ hiện sau khi thẻ tắt). `text` không chứa `[` `]`. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
-| `stat` | không | `value` là số; `source` **bắt buộc**. Không bắt buộc: `unit`, `label`, `prefix` (chữ trước số), `decimals` (0–2) |
-| `endcard` | không | Hiện từ `start` tới hết clip. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`) |
+| `title` | không | `end` bỏ trống = `start` + **2.8 s** (nghiên cứu kênh: thẻ tiêu đề giữ 2.5–3 s, phụ đề chỉ hiện sau khi thẻ tắt). `text` không chứa `[` `]`, tối đa 120 ký tự. `highlight` là cụm trong `text` được đặt trên nền màu nhấn. Nhãn nhỏ phía trên tự ghép từ `kenh.json` |
+| `stat` | không | `value` là số; `source` **bắt buộc**. Không bắt buộc (đều là chữ): `unit`, `label`, `prefix` (chữ trước số); `decimals` (0–2) |
+| `endcard` | không | Hiện từ `start` tới hết clip; ngắn hơn 2 s thì cảnh báo. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`) |
 | `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)) |
-| `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa |
+| `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa (khi đó lời nên bắt đầu từ 0 s; `voice.start` khác 0 thì cảnh báo) |
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
 
@@ -255,6 +283,9 @@ Chiều cao người que mặc định: lớn nhất có thể (tối đa 900 px
 chiều cao khung nên ngồi thường đặt 1000–1150. `figure.side`: `left` (tâm x 330), `center`
 (540), `right` (750). **`nap-cat` báo lỗi** khi hộp người que hoặc hộp một đồ vật chạm dải phụ đề
 (hay vùng chữ lớn khi có `text.big`), và cảnh báo khi đầu lên quá y 150 hoặc đồ vật ra ngoài khung.
+Đồ vật lớp trước đè lên thân người que, hoặc hai đồ vật đè lên nhau (> 8 % hộp nhỏ hơn): cảnh báo;
+hai đồ vật cùng lớp che nhau quá nửa: lỗi. Đồ vật lớp sau (ghế, bàn…) nằm sau lưng người que và `mua`
+(phủ cả khung) không tính.
 
 ### Cú pháp
 
@@ -307,7 +338,8 @@ Tên sai (tư thế, đồ vật) → `nap-cat` thoát mã 2 và in danh sách t
 **Tư thế (12):** `dung_ke`, `chi_tay`, `vay`, `gai_dau`, `gio_tay`, `ngoi` (ngồi gục, khuỷu tay
 trên gối — đặt ghế ở cùng `x` với tâm người que, `y` = sàn), `cui_dau`, `nhin_len`, `di_bo` (đi
 bộ, chân tay đưa đều, lặp được), `om_dau`, `giang_tay`, `cam_dien_thoai`. Tư thế nào cũng thở nhẹ
-và chớp mắt (theo timeline, tua tới đâu cũng đúng).
+và chớp mắt suốt cảnh, kể cả cảnh dài tới 600 s (`nap-cat` truyền độ dài cảnh vào biến `dai`; theo
+timeline, tua tới đâu cũng đúng).
 
 **Đồ vật (19):** `ghe`, `ban`, `dien_thoai`, `hoa_don`, `vi_tien_rong`, `canh_cua`, `dong_ho`,
 `den_duong`, `trai_tim_nut`, `dau_hoi`, `bong_den`, `mui_ten_len`, `mui_ten_xuong`, `nha`,
@@ -353,18 +385,41 @@ truyện. Bìa vẽ bằng `compositions/bia.html` — cùng phông, cùng màu 
 
 ```bash
 # tâm sự: khung trong clip làm tối gần đen
-node tools/tao-bia.mjs --title "Ai mà nghe|một thằng|[U40 khóc?]" --kieu toi --tap 1 --pose cui_dau \
-     --src media/canh-1.mp4 --at 3.2 --banned ~/VideoAgent/config.json --out bia.jpg
+node tools/tao-bia.mjs --title "Ai mà nghe|một thằng|[Bin khóc?]" --kieu toi --tap 1 --pose cui_dau \
+     --src media/canh-1.mp4 --at 3.2 --banned <repo>/config.json --out bia.jpg
 # hành trình: khung trong clip làm tối vừa
 node tools/tao-bia.mjs --title "Thi xong:|mình [ẩu]|thiệt." --kieu canh --tap 12 --pose gai_dau --still khung.jpg --out bia.jpg
 # clip chỉ có người que (không có cảnh quay): nền phẳng + người que + 1 đồ vật
 node tools/tao-bia.mjs --title "Tài chính|thì [âm]" --kieu nen --pose ngoi --prop vi_tien_rong --out bia.jpg
 # lấy mọi thứ từ cat.json → cover (và ghi media/bia-nen.jpg nếu cover.asFirstFrame)
 node tools/tao-bia.mjs --cat data/cat.json --out bia.jpg --json
+# dự án là bản sao ngoài repo
+node tools/tao-bia.mjs --repo ~/duong/toi/repo --cat data/cat.json --out bia.jpg   # hoặc VIDEO_AGENT_REPO
 ```
 
-`--json` in `{out, variant, lines, fontSize, figureHeight, feetY, checks, brightness, contrast, label, boxes}`.
-Mã thoát 2 = bị từ chối (in lý do); không có file ra.
+| Tuỳ chọn | Ý nghĩa |
+| --- | --- |
+| `--title` | tiêu đề (luật bên dưới) |
+| `--kieu` | `toi` (mặc định), `canh`, `nen` |
+| `--still <ảnh>` / `--src <video> --at <giây>` | khung hình lấy từ clip (bắt buộc với `toi`/`canh`) |
+| `--tap N` | số tập → nhãn chuỗi; không có thì không có nhãn |
+| `--pose`, `--prop` | tư thế (mặc định `cui_dau`); đồ vật cạnh người que (chỉ `nen`) |
+| `--kenh` | file kênh (mặc định `data/kenh.json`); sai màu / sai kiểu → mã 2 |
+| `--banned` | file cấu hình có `bannedTerms`, hoặc mảng JSON viết thẳng |
+| `--cat` | đọc `cover` trong `cat.json`; `cover.still` phải nằm trong thư mục dự án |
+| `--nen-out <file>` | ghi thêm ảnh nền đã làm tối (cái clip dùng làm khung đầu). Với `--cat` + `asFirstFrame` thì tự ghi `media/bia-nen.jpg` |
+| `--out <file.jpg>` | file bìa ra (bắt buộc) |
+| `--repo <thư mục>` | repo video-agent-kit (bộ quét từ cấm + `playwright-core`); hoặc biến `VIDEO_AGENT_REPO` |
+| `--json` | in kết quả dạng JSON |
+
+Biến môi trường: `VIDEO_AGENT_REPO` (như `--repo`), `VIDEO_AGENT_CHROME` (file chạy Chrome khác,
+thay cho Chrome của HyperFrames).
+
+`--json` in `{out, variant, lines, fontSize, figureHeight, feetY, checks, brightness, contrast, label, boxes}`
+(+ `nenOut` khi có ghi ảnh nền).
+Mã thoát 2 = bị từ chối hoặc thiếu repo / `playwright-core` / Chrome (in lý do và lệnh sửa). Bìa được
+chụp ra file tạm; `--out` và ảnh nền chỉ bị thay khi **mọi** kiểm tra đạt — lỗi thì bìa cũ còn nguyên.
+File tạm luôn được dọn.
 
 **Ba kiểu**
 
@@ -398,8 +453,8 @@ từ chối. Độ sáng thật sự đã dùng ghi ở `brightness`. (Với ch�
 gần bằng nhau, không để cụm nhấn bị ngắt). Câu nào quá rộng ở 110 px thì bị từ chối — thêm `"|"` khác.
 
 **Không bao giờ lên bìa:** phụ đề đang chạy, mặt người, tên công ty / sản phẩm, số tiền thu nhập, chữ
-"tuyển". Tiêu đề được quét bằng bộ quét từ cấm của repo (`scripts/lib/flags.mjs`, tìm ngược lên từ
-khuôn, hoặc `TI_REPO=<repo>`), với danh sách `--banned` (file cấu hình có `bannedTerms`, hoặc mảng JSON)
+"tuyển". Tiêu đề được quét bằng bộ quét từ cấm của repo (`scripts/lib/flags.mjs`; tìm theo `--repo`,
+rồi `VIDEO_AGENT_REPO`, rồi đi ngược lên từ chỗ đặt khuôn), với danh sách `--banned` (file cấu hình có `bannedTerms`, hoặc mảng JSON)
 + `tu_cam` trong `kenh.json` (nếu có) + "tuyển". Không tìm thấy bộ quét thì công cụ từ chối làm bìa.
 
 **`cat.json → cover`**
@@ -415,13 +470,14 @@ khuôn, hoặc `TI_REPO=<repo>`), với danh sách `--banned` (file cấu hình 
 | `kieu` | `toi` (mặc định), `canh`, `nen` (cảnh báo nếu clip có cảnh quay) |
 | `pose`, `prop` | tên tư thế / đồ vật (sai → lỗi kèm danh sách). `prop` chỉ dùng cho `nen` |
 | `still` | `"media/khung.jpg"` hoặc `{ "src": "media/x.mp4", "at": 3 }` — bắt buộc với `toi`/`canh` |
-| `asFirstFrame` | `true` = khung hình 0 của clip là ảnh bìa (một khung, nằm trên mọi lớp). Theo nghiên cứu kênh: khung 0 là bìa, **lời bắt đầu ngay từ 0 s**, thẻ tiêu đề giữ 2.5–3 s (mặc định 2.8 s). Với `toi`/`canh` cần chạy `tao-bia --cat` trước để có `media/bia-nen.jpg`; thiếu file thì `nap-cat` báo lỗi |
+| `asFirstFrame` | `true` = khung hình 0 của clip là ảnh bìa (khối dài 1/30 s ≈ 0.033 s: đúng một khung ở 30 fps, hai khung nếu render 60 fps; trên timeline Studio khối này rất hẹp, ở đầu track 6 "Bìa"). Theo nghiên cứu kênh: khung 0 là bìa, **lời bắt đầu ngay từ 0 s**, thẻ tiêu đề giữ 2.5–3 s (mặc định 2.8 s). Với `toi`/`canh` cần chạy `tao-bia --cat` trước để có `media/bia-nen.jpg`; thiếu file thì `nap-cat` báo lỗi |
 
-Số tập lấy từ `cat.json → tap`. `nap-cat` kiểm `cover` (và quét từ cấm nếu tìm được bộ quét).
+Số tập lấy từ `cat.json → tap`. `nap-cat` kiểm `cover` và quét từ cấm (bắt buộc: không tìm được repo thì
+thoát mã 2 — thêm `--repo` hoặc đặt `VIDEO_AGENT_REPO`).
 
 **Cách chụp.** `tao-bia` mở `compositions/bia.html` trong Chrome không đầu của HyperFrames
-(`npx hyperframes browser path`, tự tải nếu chưa có) qua `playwright-core` — dependency của repo, có sau
-`npm ci` ở thư mục gốc repo. Không dùng `hyperframes snapshot` vì cần đọc lại số đo trong trang (cỡ chữ,
+(`npx hyperframes browser path`; chưa có thì báo chạy `npx --yes hyperframes@0.9.77 browser ensure`, công cụ
+không tự tải) qua `playwright-core` — dependency của repo, có sau `npm ci` ở thư mục gốc repo. Không dùng `hyperframes snapshot` vì cần đọc lại số đo trong trang (cỡ chữ,
 hộp chữ, hộp người que) để kiểm và báo cáo.
 
 ## Nhận diện kênh — `data/kenh.json`
@@ -439,6 +495,8 @@ hộp chữ, hộp người que) để kiểm và báo cáo.
 | `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
 | `tu_cam` (không bắt buộc) | mảng từ không được lên ảnh bìa (tên công ty, sản phẩm…), cộng với `--banned` của `tao-bia` |
+
+Các trường chữ phải là chữ (`"…"`), `tu_cam` phải là mảng chữ; sai kiểu thì `nap-cat` / `tao-bia` thoát mã 2.
 
 ### Màu kênh (không bắt buộc)
 
@@ -542,6 +600,8 @@ ngoài** hình chữ nhật.
 
 Mở bằng `npx hyperframes preview`, rồi:
 
+- **Tìm khối:** mỗi hàng timeline có tên tiếng Việt ("Cảnh quay 1 — tên file", "Che 1 — nhãn",
+  "Người que — chỉ tay", "Cảnh nền 2 — ngồi gục", "Tiêu đề", "Phụ đề", "Giọng kể", "Nhạc nền"…).
 - **Đổi chữ, con số, tư thế:** bấm vào khối trên timeline. Bảng **biến** hiện bên phải, sửa trực
   tiếp (danh sách chọn cho tư thế, kiểu che…).
 - **Đổi thời gian:** kéo hai đầu khối trên timeline để kéo dài hoặc rút ngắn. Kéo cả khối để dời.
@@ -573,6 +633,9 @@ tràn ra.
   "Standard License" của GreenSock (https://gsap.com/standard-license): miễn phí, kể cả dùng
   thương mại. Muốn nâng phiên bản thì thay file này và ghi lại số phiên bản ở đây.
 - **HyperFrames CLI** được ghim `hyperframes@0.9.77` trong `package.json`.
+- **Chỉ cho ảnh bìa** (không đi kèm khuôn, lấy từ repo `video-agent-kit`): `playwright-core` (cài bằng
+  `npm ci` ở thư mục repo), bộ quét từ cấm `scripts/lib/flags.mjs`, và Chrome của HyperFrames
+  (`npx --yes hyperframes@0.9.77 browser ensure`). Xem [Chạy nhanh](#chạy-nhanh-máy-mới).
 
 ## Giới hạn đã biết
 
@@ -601,6 +664,4 @@ tràn ra.
   HyperFrames đáp ứng được.
 - **Thẻ kết** luôn kéo tới hết clip. Chỉ có một tiêu đề, một thẻ số liệu, một thẻ kết mỗi clip.
 - **Media mẫu là tín hiệu tổng hợp** (không phải giọng thật), chỉ để kiểm khuôn chạy được.
-- **Lệnh kiểm chữ cấm** dùng `grep` với `\b`. Ở môi trường không UTF-8 (`LC_ALL=C`, hoặc ugrep),
-  `\b` coi chữ có dấu như "tiếng", "tiêu" là ranh giới từ nên báo nhầm. Chạy với
-  `LC_ALL=en_US.UTF-8 /usr/bin/grep …`.
+- **Ảnh bìa khung đầu dài 1/30 s.** Render 60 fps thì bìa hiện 2 khung.

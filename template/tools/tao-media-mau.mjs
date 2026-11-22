@@ -3,12 +3,13 @@
 // không cần cảnh quay thật:
 //   media/mau-1.mp4  12 s, 1080×1920, 30 fps — nền chuyển màu trời/đường, có khối chạy
 //   media/mau-2.mp4  10 s, 1080×1920, 30 fps — "tờ giấy" có dòng kẻ cuộn dần (giả màn hình bài thi)
-//   media/loi.wav    21 s — tín hiệu giống giọng nói (âm trầm có nhịp lên xuống)
-//   media/nhac.mp3   21 s — hợp âm nhỏ làm nhạc nền
+//   media/mau-loi.wav  21 s — tín hiệu giống giọng nói (âm trầm có nhịp lên xuống)
+//   media/mau-nhac.mp3 21 s — hợp âm nhỏ làm nhạc nền
+// Mọi file mẫu đều bắt đầu bằng "mau-" nên không bao giờ trùng tên media thật (loi.wav, nhac.mp3…).
 //
 //   node tools/tao-media-mau.mjs            (bỏ qua file đã có)
-//   node tools/tao-media-mau.mjs --ghi-de   (tạo lại hết)
-import { existsSync, mkdirSync } from "node:fs";
+//   node tools/tao-media-mau.mjs --ghi-de   (tạo lại các file mau-*; không đụng file khác)
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +42,7 @@ export const JOBS = [
     ],
   },
   {
-    file: "loi.wav",
+    file: "mau-loi.wav",
     args: [
       "-f", "lavfi", "-i",
       "aevalsrc='0.25*sin(2*PI*(150+20*sin(2*PI*0.7*t))*t)*(0.55+0.45*sin(2*PI*3.1*t))*(0.5+0.5*sin(2*PI*0.37*t))':s=44100:d=21",
@@ -49,7 +50,7 @@ export const JOBS = [
     ],
   },
   {
-    file: "nhac.mp3",
+    file: "mau-nhac.mp3",
     args: [
       "-f", "lavfi", "-i",
       "aevalsrc='0.08*(sin(2*PI*220*t)+sin(2*PI*277.18*t)+sin(2*PI*329.63*t))*(0.7+0.3*sin(2*PI*0.25*t))':s=44100:d=21",
@@ -57,6 +58,9 @@ export const JOBS = [
     ],
   },
 ];
+
+/** Chỉ file mẫu (tên bắt đầu bằng "mau-") mới được tạo lại / ghi đè. */
+export const canOverwrite = (name) => /^mau-[^/\\]+$/.test(String(name));
 
 function main(argv) {
   const force = argv.includes("--ghi-de");
@@ -68,6 +72,7 @@ function main(argv) {
   mkdirSync(MEDIA, { recursive: true });
   for (const job of JOBS) {
     const out = join(MEDIA, job.file);
+    if (!canOverwrite(job.file)) throw new Error(`tên file mẫu phải bắt đầu bằng "mau-": ${job.file}`);
     if (existsSync(out) && !force) {
       console.log("đã có, bỏ qua:", "media/" + job.file);
       continue;
@@ -82,6 +87,7 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// so đường thật (thư mục tạm của macOS là liên kết /var → /private/var)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -213,6 +213,7 @@ export function poses(p) {
 }
 
 export const POSE_NAMES = Object.keys(poses(painter("hex")));
+export const POSE_TEN = Object.fromEntries(Object.entries(poses(painter("hex"))).map(([k, v]) => [k, v.ten]));
 export const POSE_TOP = Object.fromEntries(Object.entries(poses(painter("hex"))).map(([k, v]) => [k, v.top]));
 
 /** Một người que hoàn chỉnh (nhóm sm-fig). */

@@ -5,8 +5,8 @@
     { "src": "media/mau-1.mp4", "in": 0, "out": 11.5, "at": 0 },
     { "src": "media/mau-2.mp4", "in": 1, "out": 10, "at": 11.5 }
   ],
-  "voice": { "src": "media/loi.wav" },
-  "music": { "src": "media/nhac.mp3" },
+  "voice": { "src": "media/mau-loi.wav" },
+  "music": { "src": "media/mau-nhac.mp3" },
   "punchIn": [{ "start": 6.0, "end": 8.4, "scale": 1.25, "x": 540, "y": 900 }],
   "covers": [
     { "start": 11.5, "end": 17.5, "box": [0, 176, 1080, 1560], "kind": "hinh", "label": "Đề thi — đã che" },

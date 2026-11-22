@@ -6,6 +6,7 @@
     "media-mau": "node tools/tao-media-mau.mjs",
     "cat": "node tools/nap-cat.mjs",
     "phu-de": "node tools/nap-phu-de.mjs",
+    "bia": "node tools/tao-bia.mjs",
     "nguoi-que": "node tools/ve-nguoi-que.mjs",
     "test": "node --test tools/*.test.mjs",
     "lint": "npx --yes hyperframes@0.9.77 lint",

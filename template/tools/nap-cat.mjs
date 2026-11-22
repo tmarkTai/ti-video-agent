@@ -5,14 +5,16 @@
 //   node tools/nap-cat.mjs duong/dan/cat.json     (file cắt khác)
 //   node tools/nap-cat.mjs --kenh data/kenh.json  (file kênh khác)
 //   node tools/nap-cat.mjs --kiem                 (chỉ kiểm dữ liệu, không ghi)
+//   node tools/nap-cat.mjs --repo <thư mục repo>  (dự án là bản sao ngoài repo, có cover: cần bộ quét từ cấm;
+//                                                   hoặc đặt biến môi trường VIDEO_AGENT_REPO)
 //
 // Ghi đè các khối giữa <!-- CAT:BAT-DAU x --> … <!-- CAT:KET-THUC x --> trong index.html
-// và data-duration của #root. Chạy hai lần cho cùng kết quả. Dữ liệu sai → thoát mã 2.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+// và data-duration của #root. Chạy hai lần cho cùng kết quả. Dữ liệu sai → thoát mã 2, không ghi gì.
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { breakTitle, loadScanner, validateCover } from "./bia-chu.mjs";
-import { POSE_NAMES, POSE_TOP, PROPS, PROP_NAMES } from "./hinh-nguoi-que.mjs";
+import { REPO_HELP, breakTitle, loadScanner, validateCover } from "./bia-chu.mjs";
+import { POSE_NAMES, POSE_TEN, POSE_TOP, PROPS, PROP_NAMES } from "./hinh-nguoi-que.mjs";
 
 export const W = 1080;
 export const H = 1920;
@@ -22,7 +24,7 @@ export const COVER_KINDS = ["hinh", "dau"];
 export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, voice: 10, music: 11 };
 // thẻ tiêu đề mở clip: mặc định 2.8 s (nghiên cứu kênh: 2.5–3 s) khi title.end bỏ trống
 export const TITLE_DEFAULT_SECONDS = 2.8;
-// ảnh bìa làm khung đầu: đúng một khung (30 fps)
+// ảnh bìa làm khung đầu: đúng một khung ở 30 fps (render 60 fps thì thành 2 khung)
 export const COVER_FRAME_SECONDS = 1 / 30;
 export const COVER_BG = "media/bia-nen.jpg";
 export const titleEnd = (t) => (t && isNum(t.end) ? t.end : t && isNum(t.start) ? t.start + TITLE_DEFAULT_SECONDS : t && t.end);
@@ -63,6 +65,8 @@ export function sceneLayout(cut, sc) {
   const u = height / 600;
   const cx = SIDE_X[(f && f.side) || "center"] || 540;
   const figBox = f ? { x0: cx - 200 * u, x1: cx + 200 * u, y0: floor - (560 - top) * u, y1: floor + 6 * u } : null;
+  // thân người que (đầu, mình, chân; không tính tay dang) — để xét đồ vật che người
+  const coreBox = f ? { x0: cx - 80 * u, x1: cx + 80 * u, y0: floor - (560 - top) * u, y1: floor } : null;
   const propBoxes = ((sc && sc.props) || []).map((p) => {
     const def = PROPS[p && p.name];
     if (!def || !isNum(p.x) || !isNum(p.y)) return null;
@@ -72,7 +76,7 @@ export function sceneLayout(cut, sc) {
     const x1 = p.flip ? p.x - b0 * k : p.x + b2 * k;
     return { x0, x1, y0: p.y + b1 * k, y1: p.y + b3 * k };
   });
-  return { band, floor, height: Math.round(height), u, cx, figBox, propBoxes, low };
+  return { band, floor, height: Math.round(height), u, cx, figBox, coreBox, propBoxes, low };
 }
 const hit = (a, b) => a && b && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const EPS = 1e-3;
@@ -94,12 +98,67 @@ export function contrast(a, b) {
 
 const num = (n) => String(Math.round(Number(n) * 1000) / 1000);
 const isNum = (n) => typeof n === "number" && Number.isFinite(n);
-const attrJson = (o) => JSON.stringify(o).replace(/&/g, "&amp;").replace(/'/g, "&#39;");
-const escAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// JSON trong thuộc tính bọc nháy đơn: < > viết thành \u003c \u003e (JSON vẫn hợp lệ) nên chữ người dùng
+// không bao giờ tạo ra được một dấu khối <!-- CAT:… --> hay thẻ HTML; & và ' thành thực thể.
+export const attrJson = (o) =>
+  JSON.stringify(o).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "&amp;").replace(/'/g, "&#39;");
+// thuộc tính bọc nháy kép
+export const escAttr = (s) =>
+  String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "&#10;").replace(/\r/g, "&#13;");
+
+/**
+ * src có nằm NGOÀI thư mục dự án không: đường tuyệt đối, URL, "~", "../" ra ngoài, hay liên kết
+ * (symlink) trỏ ra ngoài. root = thư mục dự án (bỏ trống thì chỉ kiểm theo chữ).
+ */
+export function srcOutside(p, root = null) {
+  if (typeof p !== "string" || !p) return false;
+  if (isAbsolute(p) || /^[a-z][a-z0-9+.-]*:/i.test(p) || p.startsWith("~") || p.startsWith("\\")) return true;
+  const out = (base, abs) => {
+    const r = relative(base, abs);
+    return r === ".." || r.startsWith(".." + sep) || isAbsolute(r);
+  };
+  const base = root ? resolve(root) : resolve("/__du-an__");
+  const abs = resolve(base, p);
+  if (out(base, abs)) return true;
+  if (root && existsSync(abs)) {
+    try {
+      if (out(realpathSync(base), realpathSync(abs))) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+const OUTSIDE_MSG = (where, p) => `${where}: src "${p}" nằm ngoài thư mục dự án (đường tuyệt đối, "../" hoặc liên kết trỏ ra ngoài) — chép file vào media/ rồi ghi "media/<tên file>".`;
+// chữ trong kenh.json (nếu có) phải là chữ
+export const KENH_TEXT_KEYS = ["ten_kenh", "loi_keu_goi", "dong_phu_endcard", "ten_nhan_vat", "nhan_tap"];
+export const TITLE_MAX_CHARS = 120;
+// tỉ lệ che nhau (phần giao / hộp nhỏ hơn): trên mức nhỏ → cảnh báo; quá nửa (cùng lớp) → lỗi
+export const OVERLAP_WARN = 0.08;
+export const OVERLAP_FAIL = 0.5;
+// đồ vật phủ cả khung (mưa) không tính chồng lấn
+const OVERLAY_PROPS = new Set(["mua"]);
+const BACK_PROPS = new Set(["ghe", "ban", "canh_cua", "den_duong", "nha", "cau_thang", "mua"]);
+const propLayer = (p) => (p.layer === "back" || (p.layer !== "front" && BACK_PROPS.has(p.name)) ? "back" : "front");
+// khoảng thời gian (giây trong cảnh) đồ vật có trên khung: từ lúc hiện tới lúc mờ hẳn (ghost vẫn còn)
+const propSpan = (p, i, len) => {
+  const enter = p.enter || "draw";
+  const s = enter === "none" ? 0 : isNum(p.at) ? p.at : 0.3 + 0.2 * i;
+  const e = p.leave && isNum(p.leave.at) && (p.leave.kind || "fade") === "fade" ? p.leave.at + 0.6 : len;
+  return [s, e];
+};
+const overlapRatio = (a, b) => {
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  if (w <= 0 || h <= 0) return 0;
+  const area = (r) => Math.max(1, (r.x1 - r.x0) * (r.y1 - r.y0));
+  return (w * h) / Math.min(area(a), area(b));
+};
 
 /** Kiểm dữ liệu. Trả về { errors, warnings } (thông báo tiếng Việt). */
 export function validateCut(cut, kenh = {}, opt = {}) {
   const exists = opt.exists || (() => true);
+  const root = opt.root || null;
   const errors = [];
   const warnings = [];
   const err = (m) => errors.push(m);
@@ -168,7 +227,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       }
     }
     // bố cục: người que và đồ vật không được đè lên dải phụ đề / vùng chữ lớn
-    if (errors.some((m) => m.startsWith(w))) return;
+    if (errors.some((m) => m.startsWith(w + ":") || m.startsWith(w + " "))) return;
     const L = sceneLayout(cut, sc);
     if (hit(L.figBox, L.band)) err(`${w}: người que (y ${Math.round(L.figBox.y0)}–${Math.round(L.figBox.y1)}) đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}). Giảm figure.height hoặc bỏ figure.floor.`);
     if (sc.text && sc.text.big && hit(L.figBox, BIG_TEXT_ZONE)) err(`${w}: người que (đỉnh y ${Math.round(L.figBox.y0)}) đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}). Giảm figure.height.`);
@@ -178,6 +237,24 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (hit(b, L.band)) err(`${w} props #${j + 1} (${props[j].name}): đè lên dải phụ đề (y ${L.band.y0}–${L.band.y1}); hộp đồ vật y ${Math.round(b.y0)}–${Math.round(b.y1)}.`);
       if (sc.text && sc.text.big && hit(b, BIG_TEXT_ZONE)) err(`${w} props #${j + 1} (${props[j].name}): đè lên vùng chữ lớn (y ${BIG_TEXT_ZONE.y0}–${BIG_TEXT_ZONE.y1}).`);
       if (b.x1 < 0 || b.x0 > W || b.y1 < 0 || b.y0 > H) warnings.push(`${w} props #${j + 1} (${props[j].name}): nằm ngoài khung hình.`);
+      if (OVERLAY_PROPS.has(props[j].name)) return;
+      // đồ vật phía trước che người que (đồ vật phía sau như ghế, bàn nằm sau lưng là chủ ý)
+      if (L.coreBox && propLayer(props[j]) === "front") {
+        const r = overlapRatio(b, L.coreBox);
+        if (r > OVERLAP_WARN) warnings.push(`${w} props #${j + 1} (${props[j].name}): đè lên người que (~${Math.round(r * 100)}% đồ vật) — dời x/y hoặc đặt layer "back".`);
+      }
+      for (let k = 0; k < j; k++) {
+        const o = L.propBoxes[k];
+        if (!o || OVERLAY_PROPS.has(props[k].name)) continue;
+        // không cùng lúc trên khung (một cái đã mờ hẳn trước khi cái kia hiện) → không tính
+        const [s1, e1] = propSpan(props[j], j, len);
+        const [s2, e2] = propSpan(props[k], k, len);
+        if (Math.min(e1, e2) <= Math.max(s1, s2)) continue;
+        const r = overlapRatio(b, o);
+        if (r > OVERLAP_FAIL && propLayer(props[j]) === propLayer(props[k]))
+          err(`${w} props #${k + 1} (${props[k].name}) và #${j + 1} (${props[j].name}): che nhau ~${Math.round(r * 100)}% — dời một trong hai.`);
+        else if (r > OVERLAP_WARN) warnings.push(`${w} props #${k + 1} (${props[k].name}) và #${j + 1} (${props[j].name}): đè lên nhau ~${Math.round(r * 100)}%.`);
+      }
     });
   });
   noOverlap("scenes", scenes.filter((x) => x && isNum(x.start) && isNum(x.end)), (x) => x.start, (x) => x.end);
@@ -194,7 +271,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     video.forEach((v, i) => {
       const w = `video #${i + 1}`;
       if (!v || typeof v.src !== "string" || !v.src) return err(`${w}: thiếu src.`);
-      if (!exists(v.src)) err(`${w}: không thấy file ${v.src}.`);
+      if (srcOutside(v.src, root)) err(OUTSIDE_MSG(w, v.src));
+      else if (!exists(v.src)) err(`${w}: không thấy file ${v.src}.`);
       if (!isNum(v.in) || !isNum(v.out) || !isNum(v.at)) return err(`${w}: in, out, at phải là số giây.`);
       if (v.in < 0 || v.out <= v.in) err(`${w}: cần 0 ≤ in < out (đang là ${v.in}–${v.out}).`);
       if (v.at < 0) err(`${w}: at phải ≥ 0.`);
@@ -218,14 +296,16 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (typeof cut.voice !== "object" || typeof cut.voice.src !== "string") err("voice: phải là {\"src\": \"media/loi.wav\"} hoặc null.");
     else {
       if (cut.voice.start != null && (!isNum(cut.voice.start) || cut.voice.start < 0 || cut.voice.start >= dur)) err("voice.start phải là số trong khoảng 0..duration.");
-      if (!exists(cut.voice.src)) warnings.push(`voice: chưa có file ${cut.voice.src} — bỏ qua track lời.`);
+      if (srcOutside(cut.voice.src, root)) err(OUTSIDE_MSG("voice", cut.voice.src));
+      else if (!exists(cut.voice.src)) warnings.push(`voice: chưa có file ${cut.voice.src} — bỏ qua track lời.`);
     }
   } else warnings.push("voice: không có file lời — clip sẽ không có tiếng nói.");
   if (cut.music != null) {
     if (typeof cut.music !== "object" || typeof cut.music.src !== "string") err("music: phải là {\"src\": \"media/nhac.mp3\"} hoặc null.");
     else {
       if (cut.music.level_db != null && (!isNum(cut.music.level_db) || cut.music.level_db < -30 || cut.music.level_db > -12)) err("music.level_db phải trong khoảng -30..-12 (dB).");
-      if (!exists(cut.music.src)) warnings.push(`music: chưa có file ${cut.music.src} — bỏ qua nhạc nền.`);
+      if (srcOutside(cut.music.src, root)) err(OUTSIDE_MSG("music", cut.music.src));
+      else if (!exists(cut.music.src)) warnings.push(`music: chưa có file ${cut.music.src} — bỏ qua nhạc nền.`);
     }
   }
 
@@ -251,6 +331,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (bw <= 0 || bh <= 0) err(`${w}: rộng và cao phải > 0.`);
     if (x < 0 || y < 0 || x + bw > W + EPS || y + bh > H + EPS) err(`${w}: box phải nằm trong khung 0..${W} × 0..${H}.`);
     if (!COVER_KINDS.includes(c.kind || "hinh")) err(`${w}: kind phải là "hinh" hoặc "dau".`);
+    if (c.label != null && typeof c.label !== "string") err(`${w}: label phải là chữ (hoặc "" để trống).`);
   });
 
   // người que
@@ -269,6 +350,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (range("title", t.start, titleEnd(t))) {
       if (typeof t.text !== "string" || !t.text.trim()) err("title.text không được trống.");
       else if (/[\[\]]/.test(t.text)) err("title.text không được chứa dấu [ ] (dùng title.highlight để nhấn).");
+      else if (t.text.length > TITLE_MAX_CHARS) err(`title.text dài ${t.text.length} ký tự — tối đa ${TITLE_MAX_CHARS} (thẻ mở chỉ nên là một câu).`);
+      else if (t.highlight != null && typeof t.highlight !== "string") err("title.highlight phải là chữ.");
       else if (t.highlight && !t.text.includes(t.highlight)) warnings.push(`title.highlight "${t.highlight}" không có trong câu tiêu đề — bỏ qua phần nhấn.`);
     }
   }
@@ -278,6 +361,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (!isNum(s.value)) err("stat.value phải là số.");
       if (typeof s.source !== "string" || !s.source.trim()) err("stat.source bắt buộc: không có nguồn thì không làm thẻ số liệu.");
       if (s.decimals != null && ![0, 1, 2].includes(s.decimals)) err("stat.decimals phải là 0, 1 hoặc 2.");
+      for (const k of ["unit", "label", "prefix"]) if (s[k] != null && typeof s[k] !== "string") err(`stat.${k} phải là chữ.`);
     }
   }
   if (cut.endcard != null) {
@@ -302,7 +386,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       const kieu = c.kieu || "toi";
       if (c.still != null && (kieu === "toi" || kieu === "canh")) {
         const src = typeof c.still === "string" ? c.still : c.still && c.still.src;
-        if (typeof src === "string" && src && !exists(src)) err(`cover.still: không thấy file ${src}.`);
+        if (typeof src === "string" && src && srcOutside(src, root)) err(OUTSIDE_MSG("cover.still", src));
+        else if (typeof src === "string" && src && !exists(src)) err(`cover.still: không thấy file ${src}.`);
       }
       if (kieu === "nen" && Array.isArray(cut.video) && cut.video.length) warnings.push("cover: kiểu nen chỉ dành cho clip không có cảnh quay — clip này có cảnh quay, nên dùng toi hoặc canh.");
       if (c.asFirstFrame != null && typeof c.asFirstFrame !== "boolean") err("cover.asFirstFrame phải là true hoặc false.");
@@ -314,6 +399,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   }
   if (kenh && typeof kenh !== "object") err("kenh.json phải là một object JSON.");
   else if (kenh) {
+    for (const k of KENH_TEXT_KEYS) if (kenh[k] != null && typeof kenh[k] !== "string") err(`kenh.json: ${k} phải là chữ, đang là ${JSON.stringify(kenh[k])}.`);
+    if (kenh.tu_cam != null && (!Array.isArray(kenh.tu_cam) || !kenh.tu_cam.every((x) => typeof x === "string"))) err("kenh.json: tu_cam phải là mảng chữ, vd. [\"tên công ty\", \"tên sản phẩm\"].");
     let colorsOk = true;
     for (const k of Object.keys(COLOR_KEYS)) {
       if (kenh[k] == null) continue;
@@ -345,11 +432,12 @@ function pickColors(kenh) {
   return out;
 }
 
-function host({ id, cls, src, start, end, track, kind, vars }) {
+function host({ id, cls, src, start, end, track, kind, vars, label }) {
   const lines = [
     `<div`,
     `  id="${id}"`,
     `  class="clip ${cls}"`,
+    `  data-timeline-label="${escAttr(label)}"`,
     `  data-composition-id="${id}"`,
     `  data-composition-src="${src}"`,
   ];
@@ -367,6 +455,8 @@ function host({ id, cls, src, start, end, track, kind, vars }) {
 }
 
 const indent = (lines, n) => lines.map((l) => " ".repeat(n) + l).join("\n");
+
+const poseTen = (p) => String(POSE_TEN[p] || p || "").toLowerCase();
 
 export function episodeLabel(kenh, tap) {
   const parts = [];
@@ -395,6 +485,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         [
           `<video`,
           `  id="canh-${i + 1}"`,
+          `  data-timeline-label="${escAttr(`Cảnh quay ${i + 1} — ${basename(v.src)}`)}"`,
           `  src="${escAttr(v.src)}"`,
           `  data-start="${num(v.at)}"`,
           `  data-duration="${num(v.out - v.in)}"`,
@@ -415,6 +506,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         host({
           id: `che-${i + 1}`,
           cls: "lop-che",
+          label: `Che ${i + 1}` + (c.label ? ` — ${c.label}` : ""),
           src: "compositions/cover.html",
           start: c.start,
           end: c.end,
@@ -443,6 +535,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         host({
           id: `canh-nen-${i + 1}`,
           cls: "lop-canh",
+          label: `Cảnh nền ${i + 1}` + (f ? ` — ${poseTen(f.pose)}` : ""),
           src: "compositions/canh-nen.html",
           start: sc.start,
           end: sc.end,
@@ -459,6 +552,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
             chu_lon: (sc.text && sc.text.big) || "",
             chu_nhan: (sc.text && sc.text.highlight) || "",
             chuyen: sc.transition || "cut",
+            dai: Number(num(sc.end - sc.start)),
           },
         }),
         6,
@@ -475,6 +569,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
       host({
         id: "title",
         cls: "lop-the",
+        label: "Tiêu đề",
         src: "compositions/title.html",
         start: t.start,
         end: titleEnd(t),
@@ -490,6 +585,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
       host({
         id: "stat-card",
         cls: "lop-the",
+        label: "Thẻ số liệu",
         src: "compositions/stat-card.html",
         start: s.start,
         end: s.end,
@@ -511,6 +607,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
       host({
         id: "endcard",
         cls: "lop-the",
+        label: "Màn kết",
         src: "compositions/endcard.html",
         start: cut.endcard.start,
         end: D,
@@ -536,6 +633,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
       host({
         id: "bia",
         cls: "lop-bia",
+        label: "Bìa",
         src: "compositions/bia.html",
         start: 0,
         end: COVER_FRAME_SECONDS,
@@ -557,7 +655,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
   const figs = (cut.stickman || []).map((s) => ({ ...s }));
   if (cut.endcard && cut.endcard.stickman !== false) {
     const s0 = Math.min(D - 0.5, cut.endcard.start + 0.3);
-    figs.push({ start: s0, end: D, pose: "vay", side: "right", height: 320 });
+    figs.push({ start: s0, end: D, pose: "vay", side: "right", height: 320, endcard: true });
   }
   out["nguoi-que"] = figs
     .map((s, i) => {
@@ -567,6 +665,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         host({
           id: `nq-${i + 1}`,
           cls: "lop-nguoi-que",
+          label: `Người que — ${poseTen(s.pose)}` + (s.endcard ? " (màn kết)" : ""),
           src: "compositions/stickman.html",
           start: s.start,
           end: s.end,
@@ -586,6 +685,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
     host({
       id: "captions",
       cls: "lop-phu-de",
+      label: "Phụ đề",
       src: "compositions/captions.html",
       start: 0,
       end: D,
@@ -604,6 +704,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         [
           `<audio`,
           `  id="loi"`,
+          `  data-timeline-label="Giọng kể"`,
           `  src="${escAttr(cut.voice.src)}"`,
           `  data-start="${num(vs)}"`,
           `  data-duration="${num(D - vs)}"`,
@@ -639,6 +740,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         [
           `<audio`,
           `  id="nhac"`,
+          `  data-timeline-label="Nhạc nền"`,
           `  src="${escAttr(cut.music.src)}"`,
           `  data-start="0"`,
           `  data-duration="${num(D)}"`,
@@ -664,8 +766,30 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
   return { blocks: out, duration: D };
 }
 
+/** Lỗi do file index.html (thiếu dấu, dấu lệch…) — dòng lệnh thoát mã 2, không ghi gì. */
+export class CatError extends Error {}
+
+/** Danh sách dấu khối theo thứ tự trong file: ["BAT-DAU mau", "KET-THUC mau", …]. */
+export function markerList(html) {
+  const re = /<!-- CAT:(BAT-DAU|KET-THUC) ([a-z0-9-]+) -->|^[ \t]*\/\/ CAT:(BAT-DAU|KET-THUC) ([a-z0-9-]+)[ \t]*$/gm;
+  return [...html.matchAll(re)].map((m) => `${m[1] || m[3]} ${m[2] || m[4]}`);
+}
+function checkMarkers(list) {
+  const seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    if (seen.has(list[i])) throw new CatError(`index.html có dấu khối "${list[i]}" hai lần — dấu khối bị lệch, chưa ghi gì (chép lại index.html từ khuôn mới).`);
+    seen.add(list[i]);
+  }
+  for (const m of list) {
+    const [kind, name] = m.split(" ");
+    if (!seen.has(`${kind === "BAT-DAU" ? "KET-THUC" : "BAT-DAU"} ${name}`)) throw new CatError(`index.html thiếu dấu khối đóng/mở cho "${name}" — dấu khối bị lệch, chưa ghi gì.`);
+  }
+}
+
 /** Ghi các khối vào HTML (hàm thay thế an toàn; chạy lại cho cùng kết quả). */
 export function applyBlocks(html, built) {
+  const before = markerList(html);
+  checkMarkers(before);
   let s = html;
   for (const [name, body] of Object.entries(built.blocks)) {
     const isJs = name === "punch-in";
@@ -674,13 +798,17 @@ export function applyBlocks(html, built) {
       : new RegExp(`(<!-- CAT:BAT-DAU ${name} -->)[\\s\\S]*?(\\n[ \\t]*<!-- CAT:KET-THUC ${name} -->)`);
     if (!re.test(s)) {
       if (!body) continue; // index.html cũ chưa có dấu của khối mới, mà khối đó trống → bỏ qua
-      throw new Error(`Không thấy dấu CAT:BAT-DAU/KET-THUC "${name}" trong index.html (chép lại index.html từ khuôn mới).`);
+      throw new CatError(`Không thấy dấu khối CAT:BAT-DAU/KET-THUC "${name}" trong index.html (chép lại index.html từ khuôn mới).`);
     }
     s = s.replace(re, (_m, a, b) => (isJs ? a + body + b : a + (body ? "\n" + body : "") + b));
   }
   const rootRe = /(<div\s+id="root"[\s\S]*?data-duration=")[^"]*(")/;
-  if (!rootRe.test(s)) throw new Error("Không thấy #root có data-duration trong index.html");
+  if (!rootRe.test(s)) throw new CatError("Không thấy #root có data-duration trong index.html.");
   s = s.replace(rootRe, (_m, a, b) => a + num(built.duration) + b);
+  // rào chắn cấu trúc: kết quả phải có đúng các dấu khối như trước, cùng thứ tự
+  const afterList = markerList(s);
+  if (afterList.join("\n") !== before.join("\n"))
+    throw new CatError("dấu khối CAT trong index.html bị lệch sau khi ghép (có chữ giống dấu khối?) — chưa ghi gì.");
   return s;
 }
 
@@ -688,22 +816,22 @@ export function applyBlocks(html, built) {
 async function main(argv) {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("Cách dùng: node tools/nap-cat.mjs [data/cat.json] [--kenh data/kenh.json] [--kiem]");
+    console.log("Cách dùng: node tools/nap-cat.mjs [data/cat.json] [--kenh data/kenh.json] [--repo <thư mục repo>] [--kiem]");
     return 0;
   }
   const flag = (name, def) => {
     const i = argv.indexOf(name);
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def;
   };
-  const kenhIdx = argv.indexOf("--kenh");
-  const positional = argv.filter((a, i) => !a.startsWith("--") && (kenhIdx < 0 || i !== kenhIdx + 1));
+  const valued = new Set(["--kenh", "--repo"].map((f) => argv.indexOf(f)).filter((i) => i >= 0).map((i) => i + 1));
+  const positional = argv.filter((a, i) => !a.startsWith("--") && !valued.has(i));
   const cutPath = resolve(ROOT, positional[0] || "data/cat.json");
   const kenhPath = resolve(ROOT, flag("--kenh", "data/kenh.json"));
   const read = (p, label) => {
     try {
       return JSON.parse(readFileSync(p, "utf8"));
     } catch (e) {
-      throw new Error(`không đọc được ${label} (${p}): ${e.message}`);
+      throw new Error(existsSync(p) ? `${label} (${p}) không phải JSON hợp lệ: ${e.message}` : `không có ${label} ${p}.`);
     }
   };
   let cut;
@@ -711,16 +839,24 @@ async function main(argv) {
   try {
     cut = read(cutPath, "file cắt");
     if (existsSync(kenhPath)) kenh = read(kenhPath, "file kênh");
+    else if (argv.includes("--kenh")) throw new Error(`không có file kênh ${kenhPath} (--kenh).`);
     else console.warn(`Cảnh báo: không có ${kenhPath} — chữ kênh để trống.`);
   } catch (e) {
     console.error("Lỗi: " + e.message);
     return 2;
   }
-  const exists = (p) => existsSync(resolve(ROOT, p));
-  // từ cấm trên bìa: dùng bộ quét của repo nếu tìm thấy (tao-bia thì bắt buộc)
-  const scanner = cut && cut.cover ? await loadScanner(ROOT) : null;
-  if (cut && cut.cover && !scanner) console.warn("Cảnh báo: không tìm thấy scripts/lib/flags.mjs của repo — chưa quét từ cấm trong cover.title (tao-bia sẽ quét).");
-  const { errors, warnings } = validateCut(cut, kenh, { exists, scanText: scanner && scanner.scanText });
+  const exists = (p) => !srcOutside(p, ROOT) && existsSync(resolve(ROOT, p));
+  // từ cấm trên bìa: bắt buộc quét bằng bộ quét của repo (như tao-bia)
+  let scanText = null;
+  if (cut && cut.cover) {
+    const sc = await loadScanner({ repo: flag("--repo", null) });
+    if (!sc.scanText) {
+      console.error("Lỗi: có cover nhưng chưa quét được từ cấm trên bìa — " + sc.error);
+      return 2;
+    }
+    scanText = sc.scanText;
+  }
+  const { errors, warnings } = validateCut(cut, kenh, { exists, scanText, root: ROOT });
   warnings.forEach((w) => console.warn("Cảnh báo: " + w));
   if (errors.length) {
     console.error("Dữ liệu cắt chưa đúng, chưa ghi gì:");
@@ -732,7 +868,18 @@ async function main(argv) {
     return 0;
   }
   const idx = join(ROOT, "index.html");
-  const html = applyBlocks(readFileSync(idx, "utf8"), buildBlocks(cut, kenh, { exists }));
+  if (!existsSync(idx)) {
+    console.error(`Lỗi: không có ${idx} — chép index.html từ khuôn.`);
+    return 2;
+  }
+  let html;
+  try {
+    html = applyBlocks(readFileSync(idx, "utf8"), buildBlocks(cut, kenh, { exists }));
+  } catch (e) {
+    if (!(e instanceof CatError)) throw e;
+    console.error("Lỗi: " + e.message);
+    return 2;
+  }
   writeFileSync(idx, html);
   console.log(
     `Đã dựng index.html: ${(cut.video || []).length} đoạn cảnh quay, ${(cut.scenes || []).length} cảnh người que, ${(cut.covers || []).length} khối che, ` +
@@ -741,6 +888,7 @@ async function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// so đường thật (thư mục tạm của macOS là liên kết /var → /private/var)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

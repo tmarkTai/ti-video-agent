@@ -13,7 +13,7 @@
 // Kết quả: viết lại khối giữa <!-- PHU-DE:BAT-DAU --> và <!-- PHU-DE:KET-THUC -->
 // trong compositions/captions.html. Mỗi nhóm là một dòng <p class="cg">, từ khoá là <b>.
 // Lời chép rỗng → khối phụ đề rỗng (không bao giờ để sót phụ đề mẫu), thoát 0 kèm cảnh báo.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -190,7 +190,7 @@ function main(argv) {
     return 0;
   }
   console.log(`Đã nạp ${words.length} từ thành ${groups.length} nhóm phụ đề vào compositions/captions.html`);
-  console.log(`Từ khoá tô vàng: ${words.filter((w) => w.key).length} từ`);
+  console.log(`Từ khoá tô màu nhấn: ${words.filter((w) => w.key).length} từ`);
   const doubt = words.filter((w) => typeof w.p === "number" && w.p < DEFAULTS.doubt);
   if (doubt.length) {
     console.log("Nên nghe lại các từ máy chép chưa chắc:");
@@ -201,6 +201,7 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// so đường thật (thư mục tạm của macOS là liên kết /var → /private/var)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

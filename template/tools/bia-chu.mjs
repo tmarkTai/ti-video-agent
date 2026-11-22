@@ -4,9 +4,8 @@
 //   - "|" = ép xuống dòng; không có "|" thì công cụ tự ngắt
 // Không phụ thuộc trình duyệt; thuần hàm để tự kiểm được.
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { POSE_NAMES, PROP_NAMES } from "./hinh-nguoi-que.mjs";
 
 export const KIEU = ["toi", "canh", "nen"];
@@ -73,7 +72,7 @@ const lineText = (ws) => {
 };
 const chars = (ws) => ws.reduce((n, w) => n + [...w.t].length, 0) + Math.max(0, ws.length - 1);
 
-/** Chia từ thành dòng. Trả về { lines: ["Ai mà nghe", "[U40 khóc?]"], words, highlight, errors }. */
+/** Chia từ thành dòng. Trả về { lines: ["Ai mà nghe", "[Bin khóc?]"], words, highlight, errors }. */
 export function breakTitle(raw) {
   const { words, errors } = tokenize(raw);
   const n = words.length;
@@ -124,25 +123,48 @@ export function breakTitle(raw) {
   return { lines: groups.map(lineText), words, highlight, errors };
 }
 
-/** Tìm bộ quét từ cấm của repo (scripts/lib/flags.mjs). Trả về hàm scanText hoặc null. */
-export async function loadScanner(fromDir) {
-  const cands = [];
-  if (process.env.TI_REPO) cands.push(join(process.env.TI_REPO, "scripts/lib/flags.mjs"));
-  let d = resolve(fromDir);
+// ---------- tìm gói video-agent-kit (repo mẹ) ----------
+// Khuôn cần hai thứ của repo mẹ: bộ quét từ cấm scripts/lib/flags.mjs và node_modules/playwright-core.
+// Thứ tự tìm: --repo <thư mục> → biến môi trường VIDEO_AGENT_REPO → đi ngược lên từ chỗ đặt khuôn
+// (khuôn nằm trong repo: <repo>/template/tools). Dự án là BẢN SAO ở thư mục khác thì phải chỉ đường.
+export const REPO_ENV = "VIDEO_AGENT_REPO";
+const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
+const isRepo = (d) => !!d && existsSync(join(d, "scripts/lib/flags.mjs"));
+export const REPO_HELP =
+  "Khuôn cần repo video-agent-kit (có scripts/lib/flags.mjs và node_modules/playwright-core). " +
+  "Dự án này là bản sao nằm ngoài repo, nên phải chỉ đường: thêm --repo <thư mục repo> vào lệnh, " +
+  `hoặc đặt biến môi trường ${REPO_ENV}=<thư mục repo> (vd. export ${REPO_ENV}="$HOME/<đường tới>/repo"), ` +
+  "rồi chạy `npm ci` trong thư mục repo đó.";
+
+/** Tìm thư mục gốc repo. Trả về { root } hoặc { root: null, error } (thông báo tiếng Việt). */
+export function findRepo({ repo } = {}) {
+  if (repo != null && repo !== "") {
+    const r = resolve(String(repo));
+    return isRepo(r) ? { root: r, via: "--repo" } : { root: null, error: `--repo ${r} không phải repo video-agent-kit (không có scripts/lib/flags.mjs).` };
+  }
+  const env = process.env[REPO_ENV];
+  if (env) {
+    const r = resolve(env);
+    return isRepo(r) ? { root: r, via: REPO_ENV } : { root: null, error: `${REPO_ENV}=${r} không phải repo video-agent-kit (không có scripts/lib/flags.mjs).` };
+  }
+  let d = TOOLS_DIR;
   for (let i = 0; i < 6; i++) {
-    cands.push(join(d, "scripts/lib/flags.mjs"));
+    if (isRepo(d)) return { root: d, via: "thư mục cha" };
     const up = dirname(d);
     if (up === d) break;
     d = up;
   }
-  cands.push(join(homedir(), "VideoAgent/repo/scripts/lib/flags.mjs"));
-  for (const p of cands) {
-    if (existsSync(p)) {
-      const m = await import(pathToFileURL(p).href);
-      if (typeof m.scanText === "function") return { scanText: m.scanText, path: p };
-    }
-  }
-  return null;
+  return { root: null, error: "không tìm thấy repo video-agent-kit. " + REPO_HELP };
+}
+
+/** Nạp bộ quét từ cấm của repo. Trả về { scanText, path, root } hoặc { scanText: null, error }. */
+export async function loadScanner(opt = {}) {
+  const found = findRepo(typeof opt === "object" && opt ? opt : {});
+  if (!found.root) return { scanText: null, error: found.error };
+  const p = join(found.root, "scripts/lib/flags.mjs");
+  const m = await import(pathToFileURL(p).href);
+  if (typeof m.scanText !== "function") return { scanText: null, error: `${p} không có hàm scanText.` };
+  return { scanText: m.scanText, path: p, root: found.root };
 }
 
 /** Quét tiêu đề (bỏ dấu [ ] |). Trả về danh sách cụm bị cấm. */

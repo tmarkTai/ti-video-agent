@@ -1,24 +1,25 @@
 // Tự kiểm ảnh bìa: node --test tools/*.test.mjs
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { breakTitle, loadScanner, scanTitle } from "./bia-chu.mjs";
 import { applyBlocks, buildBlocks, validateCut } from "./nap-cat.mjs";
-import { darken, darkenForContrast, renderCover, validateCover, zoneLuminance } from "./tao-bia.mjs";
+import { darken, darkenForContrast, publish, renderCover, validateCover, zoneLuminance } from "./tao-bia.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TMP = mkdtempSync(join(tmpdir(), "tao-bia-test-"));
-const KENH = { ten_nhan_vat: "Ti", nhan_tap: "Ngày {n}", mau_chu: "#FFFFFF", mau_nen: "#15171C", mau_nhan: "#E87722" };
+after(() => rmSync(TMP, { recursive: true, force: true }));
+const KENH = { ten_nhan_vat: "Bin", nhan_tap: "Ngày {n}", mau_chu: "#FFFFFF", mau_nen: "#15171C", mau_nhan: "#E87722" };
 const W = 1080, H = 1920;
 const solid = (v) => Buffer.alloc(W * H * 3, v);
 const jpegSize = (p) => execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,codec_name", "-of", "csv=p=0", p], { encoding: "utf8" }).trim();
 
 test("ngắt dòng: tự ngắt tối đa 3 chữ/dòng, ưu tiên sau dấu câu, không cắt cụm nhấn", () => {
-  assert.deepEqual(breakTitle("Ai mà nghe một thằng [U40 khóc?]").lines, ["Ai mà nghe", "một thằng", "[U40 khóc?]"]);
+  assert.deepEqual(breakTitle("Ai mà nghe một thằng [Bin khóc?]").lines, ["Ai mà nghe", "một thằng", "[Bin khóc?]"]);
   assert.deepEqual(breakTitle("Thi xong: mình [ẩu] thiệt.").lines, ["Thi xong:", "mình [ẩu] thiệt."]);
   assert.deepEqual(breakTitle("Có tiền đâu mà [sợ mất]").lines, ["Có tiền đâu", "mà [sợ mất]"]);
   // 7 chữ → 3 dòng, không dòng nào quá 3 chữ
@@ -31,7 +32,7 @@ test("ngắt dòng: tự ngắt tối đa 3 chữ/dòng, ưu tiên sau dấu câ
 });
 
 test('ngắt dòng ép bằng "|" được giữ nguyên; dòng > 3 chữ hoặc > 3 dòng bị từ chối', () => {
-  assert.deepEqual(breakTitle("Ai mà nghe|một thằng|[U40 khóc?]").lines, ["Ai mà nghe", "một thằng", "[U40 khóc?]"]);
+  assert.deepEqual(breakTitle("Ai mà nghe|một thằng|[Bin khóc?]").lines, ["Ai mà nghe", "một thằng", "[Bin khóc?]"]);
   assert.deepEqual(breakTitle("Thi xong:|mình [ẩu]|thiệt.").lines, ["Thi xong:", "mình [ẩu]", "thiệt."]);
   assert.match(breakTitle("một hai ba bốn|[năm]").errors.join(), /dòng 1 .* 4 chữ/);
   assert.match(breakTitle("a|b|c|[d]").errors.join(), /4 dòng/);
@@ -52,10 +53,10 @@ test("phải có đúng MỘT cụm nhấn", () => {
 });
 
 test("từ cấm trên bìa bị từ chối (tên công ty, thu nhập, \"tuyển\")", async () => {
-  const sc = await loadScanner(ROOT);
-  assert.ok(sc, "cần scripts/lib/flags.mjs của repo");
-  assert.deepEqual(scanTitle(sc.scanText, "Ai mà nghe|[U40 khóc?]", ["FWD"]), []);
-  assert.ok(scanTitle(sc.scanText, "Vào [FWD] rồi", ["FWD"]).length);
+  const sc = await loadScanner();
+  assert.ok(sc.scanText, sc.error);
+  assert.deepEqual(scanTitle(sc.scanText, "Ai mà nghe|[Bin khóc?]", ["ACME"]), []);
+  assert.ok(scanTitle(sc.scanText, "Vào [ACME] rồi", ["ACME"]).length);
   assert.ok(scanTitle(sc.scanText, "Đang [tuyển] người", []).length); // luôn cấm
   assert.ok(scanTitle(sc.scanText, "Tháng đầu [30 triệu]", []).length);
   const v = validateCover({ title: "Đang [tuyển] người", kieu: "nen" }, { scanText: sc.scanText });
@@ -100,7 +101,7 @@ test("ba kiểu bìa đều ra JPEG 1080×1920; người que không đè chữ",
     const anh = join(TMP, `nen-${kieu}.jpg`);
     writeJpeg(bg.rgb, anh);
     const out = join(TMP, `bia-${kieu}.jpg`);
-    const info = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[U40 khóc?]", nhan: "Ti · Ngày 1", kieu, anh: "file://" + anh, tu_the: "cui_dau" }, KENH, out);
+    const info = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[Bin khóc?]", nhan: "Bin · Ngày 1", kieu, anh: "file://" + anh, tu_the: "cui_dau" }, KENH, out);
     assert.equal(jpegSize(out), "mjpeg,1080,1920");
     assert.ok(Object.values(info.checks).every(Boolean), JSON.stringify(info.checks));
     assert.ok(info.fontSize >= 110 && info.fontSize <= 150);
@@ -112,14 +113,14 @@ test("ba kiểu bìa đều ra JPEG 1080×1920; người que không đè chữ",
   assert.ok(info.checks.nguoi_khong_de_chu && info.checks.chu_trong_vung);
   assert.equal(info.labelBox, null);
   // tiêu đề 3 dòng dài: người que phải hạ chân / thu nhỏ để không chạm chữ
-  const tall = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[U40 khóc?]", nhan: "Ti · Ngày 1", kieu: "nen", tu_the: "gio_tay", chan_y: 1300 }, KENH, join(TMP, "b3.jpg"));
+  const tall = await renderCover({ tieu_de: "Ai mà nghe|một thằng|[Bin khóc?]", nhan: "Bin · Ngày 1", kieu: "nen", tu_the: "gio_tay", chan_y: 1300 }, KENH, join(TMP, "b3.jpg"));
   assert.ok(tall.figureShrunk || tall.feetY > 1300, JSON.stringify(tall));
   assert.ok(tall.checks.nguoi_khong_de_chu, JSON.stringify(tall));
 });
 
 test("dòng lệnh: từ cấm → mã 2, không tạo file", () => {
   const out = join(TMP, "cam.jpg");
-  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--title", "Vào [FWD] rồi", "--kieu", "nen", "--banned", '["FWD"]', "--out", out], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--title", "Vào [ACME] rồi", "--kieu", "nen", "--banned", '["ACME"]', "--out", out], { encoding: "utf8" });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /không được lên bìa/);
   assert.throws(() => readFileSync(out));
@@ -143,7 +144,7 @@ test("cat.json cover: kiểm dữ liệu, khung 0 là ảnh bìa, thẻ tiêu đ
   assert.match(bia, /data-start="0"/);
   assert.match(bia, /data-duration="0.033"/);
   assert.match(bia, /"anh":"media\/bia-nen.jpg"/);
-  assert.match(bia, /"nhan":"Ti · Ngày 3"/);
+  assert.match(bia, /"nhan":"Bin · Ngày 3"/);
   assert.match(html, /id="title"[\s\S]*?data-duration="2.8"/);
   // thiếu ảnh nền đã làm tối → báo chạy tao-bia trước
   const miss = validateCut(cut(), KENH, { exists: (p) => p !== "media/bia-nen.jpg" }).errors;
@@ -156,4 +157,53 @@ test("cat.json cover: kiểm dữ liệu, khung 0 là ảnh bìa, thẻ tiêu đ
   const none = cut();
   delete none.cover;
   assert.match(applyBlocks(SKELETON, buildBlocks(none, KENH)), /<!-- CAT:BAT-DAU bia -->\n\s*<!-- CAT:KET-THUC bia -->/);
+});
+
+// ---------------- an toàn file ----------------
+test("bìa chỉ thay file --out khi mọi kiểm tra đạt; lỗi thì giữ nguyên bìa cũ", () => {
+  const dir = join(TMP, "pub");
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, "bia.jpg");
+  const nen = join(dir, "bia-nen.jpg");
+  writeFileSync(out, "BIA-CU");
+  const cover = join(dir, "moi.jpg");
+  const bg = join(dir, "nen-moi.jpg");
+  writeFileSync(cover, "BIA-MOI");
+  writeFileSync(bg, "NEN-MOI");
+  assert.throws(() => publish({ cover, out, checks: { vua_chu: false, tuong_phan: true }, bg, nenOut: nen }), /vừa vùng chữ/);
+  assert.equal(readFileSync(out, "utf8"), "BIA-CU");
+  assert.equal(existsSync(nen), false);
+  publish({ cover, out, checks: { vua_chu: true, tuong_phan: true }, bg, nenOut: nen });
+  assert.equal(readFileSync(out, "utf8"), "BIA-MOI");
+  assert.equal(readFileSync(nen, "utf8"), "NEN-MOI");
+  assert.deepEqual(readdirSync(dir).sort(), ["bia-nen.jpg", "bia.jpg", "moi.jpg", "nen-moi.jpg"]);
+});
+
+test("dòng lệnh: thiếu Chrome → mã 2, không rò thư mục tạm, không ghi ảnh nền, bìa cũ còn nguyên", () => {
+  const tmp = join(TMP, "tmpdir");
+  mkdirSync(tmp, { recursive: true });
+  const still = join(TMP, "khung-cli.jpg");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202020:s=1080x1920", "-frames:v", "1", still]);
+  const out = join(TMP, "cu.jpg");
+  writeFileSync(out, "BIA-CU");
+  const nen = join(TMP, "nen-cli.jpg");
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--title", "Ai mà [nghe]", "--kieu", "toi", "--still", still, "--nen-out", nen, "--out", out], {
+    encoding: "utf8",
+    env: { ...process.env, TMPDIR: tmp, VIDEO_AGENT_CHROME: join(TMP, "khong-co-chrome") },
+  });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /Chrome/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /);
+  assert.deepEqual(readdirSync(tmp), []);
+  assert.equal(existsSync(nen), false);
+  assert.equal(readFileSync(out, "utf8"), "BIA-CU");
+});
+
+test("dòng lệnh: màu kênh sai dạng → mã 2 trước khi dựng trang", () => {
+  const kenh = join(TMP, "kenh-xau.json");
+  writeFileSync(kenh, JSON.stringify({ mau_nhan: "red;}</style><script>x()</script>" }));
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--kenh", kenh, "--title", "Ai mà [nghe]", "--kieu", "nen", "--out", join(TMP, "x.jpg")], { encoding: "utf8" });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /mau_nhan.*#RRGGBB/);
+  assert.equal(existsSync(join(TMP, "x.jpg")), false);
 });

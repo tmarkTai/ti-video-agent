@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tạo ảnh bìa 1080×1920 (JPG chất lượng 90) cho một clip — cùng bố cục, cùng phông, cùng màu kênh với clip.
 //
-//   node tools/tao-bia.mjs --title "Ai mà nghe|một thằng|[U40 khóc?]" --kieu toi --tap 1 \
+//   node tools/tao-bia.mjs --title "Ai mà nghe|một thằng|[Bin khóc?]" --kieu toi --tap 1 \
 //        --src media/canh-1.mp4 --at 3.2 --pose cui_dau --out bia.jpg
 //   node tools/tao-bia.mjs --title "Thi xong:|mình [ẩu]|thiệt." --kieu canh --still khung.jpg --tap 12 --pose gai_dau --out bia.jpg
 //   node tools/tao-bia.mjs --title "Tài chính|thì [âm]" --kieu nen --pose ngoi --prop vi_tien_rong --out bia.jpg
@@ -14,27 +14,31 @@
 //               (chữ chưa đủ tương phản 4.5:1 thì tự làm tối thêm từng 2% tới sàn 10% / 20%, rồi mới từ chối)
 //               nen  = nền phẳng màu kênh — CHỈ cho clip không có cảnh quay (người que + 1 đồ vật)
 //   --still <ảnh> | --src <video> --at <giây>    khung hình lấy từ clip (bắt buộc với toi/canh)
-//   --tap N     số tập → nhãn "Ti · Ngày N" (không có --tap thì không có nhãn)
+//   --tap N     số tập → nhãn "<ten_nhan_vat> · <nhan_tap>" từ kenh.json, vd. "Bin · Ngày N" (không có --tap thì không có nhãn)
 //   --pose      tư thế người que (mặc định cui_dau);  --prop  đồ vật cạnh người que (chỉ kiểu nen)
 //   --kenh      data/kenh.json (màu, tên nhân vật, nhãn tập, tu_cam)
-//   --banned    file cấu hình JSON có "bannedTerms" (vd. ~/VideoAgent/config.json) hoặc mảng JSON viết thẳng
+//   --banned    file cấu hình JSON có "bannedTerms" (vd. config.json của repo) hoặc mảng JSON viết thẳng
 //   --cat       đọc cover trong cat.json; nếu cover.asFirstFrame thì ghi luôn ảnh nền đã làm tối vào media/bia-nen.jpg
 //   --nen-out   ghi ảnh nền đã làm tối ra file này (để clip dùng làm khung đầu)
-//   --out       file JPG ra (bắt buộc)      --json   in kết quả dạng JSON
+//   --out       file JPG ra (bắt buộc; chỉ bị thay khi bìa mới đạt mọi kiểm tra)      --json   in kết quả dạng JSON
+//   --repo      thư mục repo video-agent-kit (bộ quét từ cấm + playwright-core); hoặc biến môi trường
+//               VIDEO_AGENT_REPO. Không cần khi khuôn nằm ngay trong repo.
 //
-// Mã thoát: 0 = xong; 2 = dữ liệu sai / bị từ chối (từ cấm, chữ đè người, ảnh quá sáng…); 1 = lỗi máy.
+// Mã thoát: 0 = xong; 2 = dữ liệu sai / bị từ chối / thiếu phần mềm (từ cấm, chữ đè người, ảnh quá sáng,
+// không tìm thấy repo, thiếu playwright-core hay Chrome…); 1 = lỗi máy.
 //
 // Cách chụp: mở compositions/bia.html (cùng file clip dùng làm khung đầu) trong Chrome không đầu của
-// HyperFrames (`npx hyperframes browser path`) qua playwright-core (dependency của repo, có sau `npm ci`).
+// HyperFrames (`npx hyperframes browser path`; đặt VIDEO_AGENT_CHROME=<file chạy Chrome> để dùng Chrome khác)
+// qua playwright-core (dependency của repo, có sau `npm ci`).
 // Không dùng `hyperframes snapshot` vì cần đọc lại số đo trong trang (cỡ chữ, hộp chữ, hộp người que) để kiểm.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { KIEU, loadScanner, validateCover } from "./bia-chu.mjs";
-import { COLOR_KEYS, DEFAULT_COLORS, contrast, episodeLabel } from "./nap-cat.mjs";
+import { KIEU, findRepo, loadScanner, validateCover } from "./bia-chu.mjs";
+import { COLOR_KEYS, DEFAULT_COLORS, KENH_TEXT_KEYS, contrast, episodeLabel, srcOutside } from "./nap-cat.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const W = 1080;
@@ -47,7 +51,9 @@ export const DARKEN_STEP = 0.02;
 export const MIN_CONTRAST = 4.5;
 export const TEXT_ZONE = { x0: 96, y0: 330, x1: 900, y1: 1250 }; // nhãn + tiêu đề
 
-class UserError extends Error {}
+export class UserError extends Error {}
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+export const CHROME_ENV = "VIDEO_AGENT_CHROME";
 
 // ---------- đọc tham số ----------
 export function parseArgs(argv) {
@@ -138,40 +144,43 @@ export function writeJpeg(rgb, out, q = 2) {
 }
 
 // ---------- trình duyệt ----------
-function findPlaywright() {
-  const roots = [ROOT];
-  if (process.env.TI_REPO) roots.push(process.env.TI_REPO);
-  let d = ROOT;
-  for (let i = 0; i < 6; i++) {
-    const up = dirname(d);
-    if (up === d) break;
-    roots.push((d = up));
-  }
-  roots.push(join(homedir(), "VideoAgent/repo"));
-  for (const r of roots) {
+function findPlaywright(repoRoot) {
+  for (const r of [repoRoot, ROOT].filter(Boolean)) {
     try {
       return createRequire(join(r, "package.json"))("playwright-core");
     } catch {}
   }
-  throw new Error("không tìm thấy playwright-core — chạy `npm ci` ở thư mục gốc repo (hoặc đặt TI_REPO=<repo>).");
+  throw new UserError(
+    `không tìm thấy playwright-core (cần để chụp bìa) — chạy \`npm ci\` trong ${repoRoot || "thư mục repo"}` +
+      " (hoặc `npm i playwright-core` trong thư mục dự án).",
+  );
 }
 function chromePath() {
-  if (process.env.TI_CHROME && existsSync(process.env.TI_CHROME)) return process.env.TI_CHROME;
-  const run = (sub) => spawnSync("npx", ["--yes", "hyperframes@0.9.77", "browser", sub], { cwd: ROOT, encoding: "utf8" });
-  let r = run("path");
-  let p = (r.stdout || "").trim().split("\n").pop();
-  if (r.status !== 0 || !p || !existsSync(p)) {
-    run("ensure");
-    r = run("path");
-    p = (r.stdout || "").trim().split("\n").pop();
+  const fixed = process.env[CHROME_ENV];
+  if (fixed) {
+    if (!existsSync(fixed)) throw new UserError(`${CHROME_ENV}=${fixed}: không có file Chrome ở đó.`);
+    return fixed;
   }
-  if (!p || !existsSync(p)) throw new Error("không có Chrome để chụp — chạy `npx hyperframes browser ensure`.");
-  return p;
+  const r = spawnSync("npx", ["--yes", "hyperframes@0.9.77", "browser", "path"], { cwd: ROOT, encoding: "utf8" });
+  const p = (r.stdout || "").trim().split("\n").pop();
+  if (r.status === 0 && p && existsSync(p)) return p;
+  throw new UserError("chưa có Chrome để chụp bìa — chạy `npx --yes hyperframes@0.9.77 browser ensure` (tải Chrome một lần) rồi chạy lại.");
+}
+
+/** Kiểm kenh.json phần tao-bia dùng (màu #RRGGBB, chữ, tu_cam). Trả về danh sách lỗi. */
+export function kenhErrors(kenh) {
+  const errs = [];
+  if (!kenh || typeof kenh !== "object" || Array.isArray(kenh)) return ["kenh.json phải là một object JSON."];
+  for (const k of Object.keys(COLOR_KEYS)) if (kenh[k] != null && (typeof kenh[k] !== "string" || !HEX_RE.test(kenh[k]))) errs.push(`kenh.json: ${k} phải là mã màu dạng #RRGGBB, đang là ${JSON.stringify(kenh[k])}.`);
+  for (const k of KENH_TEXT_KEYS) if (kenh[k] != null && typeof kenh[k] !== "string") errs.push(`kenh.json: ${k} phải là chữ.`);
+  if (kenh.tu_cam != null && (!Array.isArray(kenh.tu_cam) || !kenh.tu_cam.every((x) => typeof x === "string"))) errs.push("kenh.json: tu_cam phải là mảng chữ.");
+  return errs;
 }
 
 function colorStyle(kenh) {
+  // chỉ mã #RRGGBB mới vào <style> (kenhErrors đã chặn từ trước; lọc lại cho chắc)
   const rows = Object.keys(COLOR_KEYS)
-    .filter((k) => kenh && kenh[k])
+    .filter((k) => kenh && typeof kenh[k] === "string" && HEX_RE.test(kenh[k]))
     .map((k) => `${COLOR_KEYS[k]}: ${kenh[k]};`);
   return rows.length ? `:root { ${rows.join(" ")} }` : "";
 }
@@ -196,14 +205,17 @@ ${inner}
 </body></html>`;
 }
 
-/** Chụp bìa. Trả về số đo trong trang (window.__bia). */
-export async function renderCover(vars, kenh, out) {
-  const { chromium } = findPlaywright();
-  const dir = mkdtempSync(join(tmpdir(), "tao-bia-"));
-  const page0 = join(dir, "bia.html");
-  writeFileSync(page0, pageHtml(vars, kenh));
-  const browser = await chromium.launch({ executablePath: chromePath(), args: ["--allow-file-access-from-files", "--font-render-hinting=none"] });
+/** Chụp bìa ra file out. Trả về số đo trong trang (window.__bia). Mọi file tạm đều được dọn. */
+export async function renderCover(vars, kenh, out, { repoRoot = null } = {}) {
+  const { chromium } = findPlaywright(repoRoot || findRepo().root);
+  const exe = chromePath();
+  let dir = null;
+  let browser = null;
   try {
+    dir = mkdtempSync(join(tmpdir(), "tao-bia-"));
+    const page0 = join(dir, "bia.html");
+    writeFileSync(page0, pageHtml(vars, kenh));
+    browser = await chromium.launch({ executablePath: exe, args: ["--allow-file-access-from-files", "--font-render-hinting=none"] });
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     await page.goto(pathToFileURL(page0).href);
     await page.waitForFunction(() => window.__bia && window.__bia.ready, null, { timeout: 30000 });
@@ -211,9 +223,44 @@ export async function renderCover(vars, kenh, out) {
     await page.screenshot({ path: out, type: "jpeg", quality: 90, clip: { x: 0, y: 0, width: W, height: H } });
     return info;
   } finally {
-    await browser.close();
-    rmSync(dir, { recursive: true, force: true });
+    if (browser) await browser.close().catch(() => {});
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
+}
+
+const WHY = {
+  vua_chu: "tiêu đề không vừa vùng chữ ngay cả ở cỡ 110 px — rút ngắn hoặc ngắt dòng khác",
+  chu_trong_vung: "chữ ra ngoài vùng an toàn x 96–900, y 330–1250",
+  nhan_dung_cho: "nhãn chuỗi dài quá vùng x 96–900",
+  nguoi_khong_de_chu: "người que (hoặc đồ vật) vẫn chạm khối chữ dù đã thu nhỏ tới 430 px — bớt một dòng tiêu đề",
+  nguoi_trong_khung: "người que hoặc đồ vật ra ngoài khung",
+  tuong_phan: "chữ không đủ tương phản với nền",
+};
+
+// chép src → dst qua một file tạm cùng thư mục rồi đổi tên (không bao giờ để dst dở dang)
+function place(src, dst) {
+  const part = `${dst}.dang-ghi-${process.pid}`;
+  try {
+    copyFileSync(src, part);
+    renameSync(part, dst);
+  } finally {
+    rmSync(part, { force: true });
+  }
+}
+
+/**
+ * Đưa bìa đã chụp (file tạm) ra --out, và ảnh nền đã làm tối ra nenOut — CHỈ khi mọi kiểm tra đạt.
+ * Không đạt: ném UserError, --out và nenOut cũ giữ nguyên.
+ */
+export function publish({ cover, out, checks, bg = null, nenOut = null, result = null }) {
+  const bad = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+  if (bad.length) {
+    const e = new UserError("Bìa không đạt (chưa ghi đè file nào):\n" + bad.map((k) => "  - " + (WHY[k] || k)).join("\n"));
+    e.result = result;
+    throw e;
+  }
+  place(cover, out);
+  if (nenOut && bg) place(bg, nenOut);
 }
 
 // ---------- chạy ----------
@@ -229,7 +276,14 @@ function bannedList(arg, kenh) {
   if (kenh && Array.isArray(kenh.tu_cam)) list.push(...kenh.tu_cam);
   if (arg) {
     const s = arg.trim();
-    const j = s.startsWith("[") || s.startsWith("{") ? JSON.parse(s) : readJson(resolve(s.replace(/^~/, homedir())), "--banned");
+    let j;
+    if (s.startsWith("[") || s.startsWith("{")) {
+      try {
+        j = JSON.parse(s);
+      } catch (e) {
+        throw new UserError(`--banned không phải JSON hợp lệ: ${e.message}`);
+      }
+    } else j = readJson(resolve(s.replace(/^~/, homedir())), "--banned");
     list.push(...(Array.isArray(j) ? j : j.bannedTerms || j.tu_cam || []));
   }
   return list;
@@ -242,7 +296,10 @@ export async function main(argv) {
     return 0;
   }
   const kenhPath = resolve(ROOT, a.kenh || "data/kenh.json");
+  if (a.kenh && !existsSync(kenhPath)) throw new UserError(`không có file kênh ${kenhPath} (--kenh).`);
   const kenh = existsSync(kenhPath) ? readJson(kenhPath, "kenh.json") : {};
+  const ke = kenhErrors(kenh);
+  if (ke.length) throw new UserError("kenh.json chưa đúng:\n" + ke.map((m) => "  - " + m).join("\n"));
   let c = { title: a.title, kieu: a.kieu, tap: a.tap != null ? (/^\d+$/.test(a.tap) ? Number(a.tap) : a.tap) : undefined, pose: a.pose, prop: a.prop };
   if (a.still) c.still = a.still;
   else if (a.src) c.still = { src: a.src, at: Number(a.at) };
@@ -262,8 +319,12 @@ export async function main(argv) {
   }
   c.kieu = c.kieu || "toi";
   if (!a.out) throw new UserError("thiếu --out <file.jpg>.");
-  const scanner = await loadScanner(ROOT);
-  if (!scanner) throw new UserError("không tìm thấy bộ quét từ cấm (scripts/lib/flags.mjs của repo) — đặt TI_REPO=<repo>. Không quét được thì không làm bìa.");
+  if (a.cat && c.still != null) {
+    const st = typeof c.still === "string" ? c.still : c.still && c.still.src;
+    if (typeof st === "string" && srcOutside(st, ROOT)) throw new UserError(`cover.still: "${st}" nằm ngoài thư mục dự án — chép file vào media/ rồi ghi "media/<tên file>".`);
+  }
+  const scanner = await loadScanner({ repo: a.repo });
+  if (!scanner.scanText) throw new UserError("chưa quét được từ cấm — không quét được thì không làm bìa. " + scanner.error);
   const banned = bannedList(a.banned, kenh);
   const v = validateCover(c, { scanText: scanner.scanText, banned });
   v.warnings.forEach((w) => console.warn("Cảnh báo: " + w));
@@ -277,15 +338,15 @@ export async function main(argv) {
   const textHex = colors.mau_chu;
   let bg = null;
   let anh = "";
-  const tmp = mkdtempSync(join(tmpdir(), "tao-bia-nen-"));
+  let tmp = null;
   try {
+    tmp = mkdtempSync(join(tmpdir(), "tao-bia-nen-"));
+    const nenOut = c.kieu === "nen" ? null : a["nen-out"] || (cut && cut.cover && cut.cover.asFirstFrame ? join(ROOT, "media/bia-nen.jpg") : null);
     if (c.kieu !== "nen") {
       const src = readFrame(c.still, a.cat ? ROOT : process.cwd(), DARKEN[c.kieu].blur);
       bg = darkenForContrast(src, c.kieu, textHex);
       anh = join(tmp, "nen.jpg");
       writeJpeg(bg.rgb, anh);
-      const nenOut = a["nen-out"] || (cut && cut.cover && cut.cover.asFirstFrame ? join(ROOT, "media/bia-nen.jpg") : null);
-      if (nenOut) writeJpeg(bg.rgb, resolve(nenOut));
     }
     const vars = {
       tieu_de: v.lines.join("|"),
@@ -296,7 +357,8 @@ export async function main(argv) {
       do_vat: c.kieu === "nen" ? c.prop || "" : "",
     };
     const out = resolve(a.out);
-    const info = await renderCover(vars, kenh, out);
+    const shot = join(tmp, "bia.jpg");
+    const info = await renderCover(vars, kenh, shot, { repoRoot: scanner.root });
     const checks = {
       ...info.checks,
       tuong_phan: bg ? bg.contrast >= MIN_CONTRAST : contrast(textHex, colors.mau_nen) >= MIN_CONTRAST,
@@ -315,21 +377,8 @@ export async function main(argv) {
       label: vars.nhan,
       boxes: { title: info.titleBox, figure: info.figureBox, label: info.labelBox, props: info.propBoxes },
     };
-    const bad = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
-    if (bad.length) {
-      rmSync(out, { force: true });
-      const why = {
-        vua_chu: "tiêu đề không vừa vùng chữ ngay cả ở cỡ 110 px — rút ngắn hoặc ngắt dòng khác",
-        chu_trong_vung: "chữ ra ngoài vùng an toàn x 96–900, y 420–1250",
-        nhan_dung_cho: "nhãn chuỗi dài quá vùng x 96–900",
-        nguoi_khong_de_chu: "người que (hoặc đồ vật) vẫn chạm khối chữ dù đã thu nhỏ tới 430 px — bớt một dòng tiêu đề",
-        nguoi_trong_khung: "người que hoặc đồ vật ra ngoài khung",
-        tuong_phan: "chữ không đủ tương phản với nền",
-      };
-      const e = new UserError("Bìa không đạt:\n" + bad.map((k) => "  - " + (why[k] || k)).join("\n"));
-      e.result = res;
-      throw e;
-    }
+    publish({ cover: shot, out, checks, bg: anh || null, nenOut: nenOut ? resolve(nenOut) : null, result: res });
+    if (nenOut) res.nenOut = resolve(nenOut);
     if (a.json) console.log(JSON.stringify(res, null, 2));
     else
       console.log(
@@ -338,11 +387,12 @@ export async function main(argv) {
       );
     return 0;
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    if (tmp) rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// so đường thật (thư mục tạm của macOS là liên kết /var → /private/var)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).then(
     (code) => (process.exitCode = code),
     (e) => {
