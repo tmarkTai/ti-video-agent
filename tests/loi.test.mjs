@@ -142,3 +142,16 @@ test("E7 cheStatus: bớt hết hit che sau lần che (loi.wav vẫn là bản �
   writeCheRecord(Q, []);
   assert.equal(cheStatus(Q).ok, true);
 });
+
+test("Fix I1 cheStatus: hit che nằm ngoài lời đã cắt (bản ghi khoang: []) rồi bị đổi sang giu / mất → ok, không kẹt hit_doi", () => {
+  const P = mkdtempSync(join(tmpdir(), "va-loi-")); roots.push(P);
+  mkdirSync(join(P, "media")); mkdirSync(join(P, "data"));
+  writeFileSync(join(P, "media", "loi.wav"), "loi chua che, khong bip");
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [{ pattern: "x", inbox: "A", start: 50, end: 51, quyet: "che" }] }));
+  writeCheRecord(P, []);   // lệnh che: không khoảng nào rơi vào lời đã cắt
+  assert.equal(cheStatus(P).ok, true, "đang che mà không có khoảng nào: bản ghi khớp");
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [{ pattern: "x", inbox: "A", start: 50, end: 51, quyet: "giu" }] }));
+  assert.deepEqual([cheStatus(P).ok, cheStatus(P).ly_do], [true, undefined], "đổi sang giu");
+  writeFileSync(join(P, "clip.json"), JSON.stringify({ nhay_cam: [] }));
+  assert.equal(cheStatus(P).ok, true, "hit mất khi quét lại");
+});

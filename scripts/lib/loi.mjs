@@ -107,7 +107,8 @@ export function cheStatus(P) {
   const ghi = rec?.sha256 ?? null;
   if (can_che === 0) {
     // E7: bớt hết hit che sau lần che mà loi.wav vẫn là bản đã che (cùng sha) → tiếng bíp cũ còn đó: phải dựng lại lời
-    const conBip = rec && ghi === sha256 && ((rec.hits ?? []).length > 0 || (rec.khoang ?? []).length > 0);
+    // Fix I1: chỉ khi thật sự có khoảng đã che (khoang không rỗng). Bản ghi cũ không có `khoang` thì theo `hits`.
+    const conBip = rec && ghi === sha256 && (Array.isArray(rec.khoang) ? rec.khoang.length > 0 : (rec.hits ?? []).length > 0);
     return conBip ? { can_che, ok: false, sha256, ghi, ly_do: "hit_doi" } : { can_che, ok: true, sha256, ghi };
   }
   const ly_do = !rec ? "chua_ghi" : ghi !== sha256 ? "sha_doi" : JSON.stringify(rec.hits ?? null) !== JSON.stringify(hits) ? "hit_doi" : null;
