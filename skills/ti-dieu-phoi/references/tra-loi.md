@@ -1,0 +1,63 @@
+# Đọc và làm theo câu trả lời của chủ kênh
+
+Nghĩa của từng câu trả lời ở hợp đồng (bảng `Anh quyết` theo `Chờ vì`, tab `Nguyên liệu`, dòng hỏi). File này nói **em làm gì**, theo đúng bảng đó.
+
+## 1. Câu trả lời mới là gì (tab `Tiến độ`)
+
+Với mỗi dòng `Chờ anh`/`Lỗi`, tìm dòng `Nhật ký` `dung_cho` mới nhất của mã (ghi lúc dừng: giá trị hai ô `Anh quyết` và `Ghi chú của anh` lúc đó). Có câu trả lời mới khi ô `Anh quyết` bây giờ **khác trống** và **ít nhất một** trong hai ô khác giá trị đã ghi. Thêm:
+
+- `Chờ vì` = `ke_hoach`, dòng luồng 2: ô `Duyệt` của mã ở `Kế hoạch tháng` khác giá trị lúc dừng cũng là câu trả lời.
+- Lời chủ kênh gõ trong phiên này có giá trị như ô `Anh quyết`.
+
+Mỗi câu trả lời, theo thứ tự:
+
+1. Nối `Nhật ký`: `Việc` = `anh_quyet`, `Kết quả` = Duyệt/Sửa/Bỏ, `Ghi chú` = `<Chờ vì> | <ghi chú của chủ kênh>`; chỉ với `kiem_duyet` + `Duyệt`: thêm ` | accepted=` + JSON một dòng `{"sha256":"<review.json.sha256>","flags":[<số cờ của review.json.flags, số nguyên, tăng dần>]}`.
+2. Làm đúng ô của bảng (dưới). Mọi lần đổi `Trạng thái` qua `canTransition(từ, sang, Trạng thái trước)`.
+3. Xoá ô `Anh quyết` (để trống). Không đụng `Ghi chú của anh`. Xoá `Chờ vì`, `Câu hỏi` khi dòng đi tiếp; dòng dừng lại thì làm mục "Dừng một dòng" của SKILL.md (ghi `dung_cho` mới).
+
+## 2. Em làm gì cho từng ô
+
+| Ô của bảng | Em làm |
+|---|---|
+| `kiem_duyet` Duyệt | `Trạng thái trước` phải là `Đang dựng`; `review.json.sha256` = `sha256` của `renders/nhap.json` và `review.final.pass` = `true` (không thì hỏi lại) → xoá `Cờ` → `Sẵn sàng`. Clip là mẫu đầu tiên: nối thêm một dòng `Việc` = `mau_duyet`, `Ghi chú` = khoá, cho mỗi kiểu mới của clip |
+| `kiem_duyet` Sửa | → `Đang dựng`; ghi chú về lời, tiêu đề, caption → giao `ti-bien-kich` `viet_kich_ban` trước. Rồi luật nguyên liệu (Luật cứng 10) trước khi giao `ti-dung` |
+| `ke_hoach` Duyệt (trước = `Chờ duyệt kế hoạch`) | Gỡ cờ 6 → `Đã duyệt`. Cùng lượt: có `clip.json` và thư mục đã gán → `Có clip thô`, rồi như mọi dòng `Có clip thô` |
+| `ke_hoach` Duyệt (trước = `Đã duyệt`/`Có clip thô`, sau `bo_nguyen_lieu`) | → `Trạng thái trước`; nối `Nhật ký` `nguyen_lieu` `<mã>#<STT> bỏ, kế hoạch đã sửa`; ghi `Nhận xét` của dòng nguyên liệu = "Đã bỏ: kế hoạch đã sửa" |
+| `ke_hoach` Sửa | Giữ `Chờ anh`; giao `ti-bien-kich` `sua_ke_hoach` (hoặc `bo_nguyen_lieu` lần nữa) kèm ghi chú; khối trả về → dừng lại với `Câu hỏi` mới |
+| `hoi` Duyệt, `can_dang_nhap` Duyệt, `loi` Duyệt | → `Trạng thái trước`, giao vai của trạng thái đó kèm ghi chú |
+| Bỏ trước bước đăng (`kiem_duyet`, `ke_hoach`, `hoi` với trước từ `Chờ duyệt kế hoạch` tới `Đang dựng`) | → `Ý tưởng`, `Lý do` = lý do chủ kênh ghi |
+| Bỏ ở bước đăng (`hoi`, `can_dang_nhap` với trước từ `Sẵn sàng`): "dừng ở đây" | → `Lỗi`, `Lý do` = "chủ kênh dừng clip này", `Chờ vì` = `loi`. Không đăng thêm gì |
+| `dang_tiktok_khong_ro` Duyệt | Giao `ti-dang-bai` `ghi_lich` (chỉ ghi lịch, không tải) → `Đã hẹn giờ TikTok` |
+| `dang_tiktok_khong_ro` Sửa | → `Sẵn sàng`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true`. Một lần cho mỗi mã và nền tảng (đếm trong `Nhật ký`); lần thứ hai thì hỏi lại |
+| `dang_tiktok_khong_ro` Bỏ | `ghi_lich` TikTok `skipped` → `Đã hẹn giờ TikTok` (Facebook đi tiếp) |
+| `dang_facebook_khong_ro` Duyệt / Bỏ | `ghi_lich` Facebook (ghi lịch, hoặc `skipped`). `thu_cong` (trước `Sẵn sàng`): chỉ đổi `Chờ vì` sang `tu_dang_tiktok`; `trinh_duyet`: → `Đã hẹn giờ Facebook` |
+| `dang_facebook_khong_ro` Sửa | → `Trạng thái trước`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true` (một lần, như trên) |
+| `tu_dang_tiktok` Duyệt | Kiểm gói (mục 3); khớp → `ti-dang-bai` `ghi_lich` TikTok kèm câu trả lời và ghi chú (giờ, link); ghi `Hẹn TikTok`, `Link TikTok` → `Đã hẹn giờ Facebook` |
+| `tu_dang_tiktok` Sửa | Giữ `Chờ anh`, dừng lại (cùng `Câu hỏi`); nhắc mỗi ngày (bước 6 của SKILL.md) |
+| `tu_dang_tiktok` Bỏ | `ghi_lich` TikTok `skipped`, `Hẹn TikTok` = `bỏ`. Facebook đã hẹn → `Đã hẹn giờ Facebook`; Facebook cũng đã bỏ → "dừng ở đây" |
+
+## 3. Kiểm gói đăng trước khi ghi lịch TikTok (`thu_cong`)
+
+```bash
+P="<workDir>/<mã>"; OUT="<thư mục của File cuối>"
+for f in clip.mp4 cover.jpg caption.txt; do printf '%s %s\n' "$f" "$(shasum -a 256 "$OUT/$f" | cut -d' ' -f1)"; done
+node -e 'const f=require(process.argv[1]).final||{};console.log("clip.mp4",f.sha256,"\ncover.jpg",f.cover_sha256,"\ncaption.txt",f.caption_sha256)' "$P/review.json"
+```
+
+Ba cặp phải giống hệt. Khác, hay thiếu mã nào → không giao `ghi_lich`; dừng lại với `Chờ vì` = `hoi`, `Câu hỏi` = "File <tên> trong gói đăng đã đổi sau khi kiểm. Anh đã đăng file nào lên TikTok? Duyệt = đã đăng đúng file đã kiểm (em ghi lịch), Bỏ = dừng ở đây".
+
+## 4. Tab `Nguyên liệu`
+
+Giá trị so sánh của một dòng là dòng `Nhật ký` `nguyen_lieu` `<mã>#<STT> mở | <Anh quyết> | <Ghi chú của anh>` mới nhất. Câu trả lời mới khi `Anh quyết` khác trống và một trong hai ô khác giá trị đó. Làm theo bảng của hợp đồng:
+
+- `Sẽ làm lại` → nối `Nhật ký`, giữ dòng, nhắc theo `Hạn`.
+- `Dùng luôn` → `Trạng thái` = `Dùng luôn`, `Cập nhật lúc`, `Nhật ký` `<mã>#<STT> dùng luôn: <Nhận xét>`.
+- `Bỏ` → giao `ti-bien-kich` `bo_nguyen_lieu` kèm dòng đó. Khối trả về `next` = `Chờ anh`, `Chờ vì` = `ke_hoach`: dừng dòng `Tiến độ` (trước = trạng thái hiện tại). Không đổi `Trạng thái` nào khác.
+
+Rồi xoá ô `Anh quyết` của dòng nguyên liệu. Dòng nhận một file mới (Phân cảnh trả `file` mới): xoá giá trị còn sót trong ô đó, nối dòng `mở` mới nếu dòng mở lại.
+
+## 5. Dòng hỏi (`Mã` = `hoi`)
+
+- Phân cảnh trả `code: null` kèm `outputs.hoi` = `{"loai","can_gi","yeu_cau","file"}` → nối một dòng hỏi (`STT` nối tiếp), `Trạng thái` = `Thiếu`, nối `Nhật ký` `nguyen_lieu` `hoi#<STT> mở | | `, và báo.
+- Có câu trả lời (luật mục 4), **hoặc** `meta.json.story` của thư mục đó đã có giá trị (chủ kênh chuyển file gốc vào một thư mục câu chuyện): giao `ti-phan-canh` thư mục đó kèm câu trả lời. Khối trả về `ok` → `Trạng thái` = `Đã có`, `Nhận xét` = cách đã xử lý; xoá ô `Anh quyết`. `Bỏ` → không giao ai; `Trạng thái` = `Đã có`, `Nhận xét` = "Bỏ qua file này".
+- Thư mục có dòng hỏi còn mở, hoặc dòng hỏi đã đóng bằng `Bỏ`, không bao giờ nằm trong danh sách giao Phân cảnh (dù `isNew: true`).

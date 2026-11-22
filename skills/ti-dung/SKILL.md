@@ -26,6 +26,7 @@ REPO="$(cd "$(readlink ~/.claude/skills/ti-dung)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MEDIA='+JSON.stringify(c.driveMedia)+'; DOCS='+JSON.stringify(c.docsDir))")"
 MA="2612-01"; P="$WORK/$MA"; HF="npx --yes hyperframes@0.9.77"
 TPL="$DOCS/template"; [ -d "$TPL" ] || TPL="$REPO/template"
+export VIDEO_AGENT_REPO="$REPO"   # công cụ của khuôn tìm bộ quét từ cấm; mọi lời gọi tao-bia/nap-cat vẫn ghi --repo "$REPO"
 ```
 
 Biến shell không giữ giữa các lần gọi Bash: dán lại khối này ở đầu mỗi lệnh.
@@ -41,8 +42,8 @@ $HF history --since mine --who dung
 
 `nap-cat` ghi đè mọi khối giữa các dấu `CAT:BAT-DAU … / CAT:KET-THUC …` trong `index.html`; `nap-phu-de` ghi đè phụ đề; mục 2–3 dựng lại `media/`, `data/`. Vậy nên:
 
-- **Lịch sử có lượt của chủ kênh** (chủ kênh đã mở và sửa trong Studio): không chép lại `kenh.json`, không dựng lại media, phụ đề hay `cat.json`, không chạy lại công cụ, **trừ khi ghi chú `Sửa` của chủ kênh nói rõ cần làm điều đó**. Chỉ đổi đúng điều ghi chú yêu cầu, sửa tay theo `creator-editing-recipes.md`. Cần chạy lại công cụ mà ghi chú không cho: `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` hỏi một câu.
-- **Chủ kênh xuất từ Studio**: trong `renders/` có `.mp4` khác `nhap.mp4`/`cuoi.mp4` mới hơn `nhap.mp4` → file đó là bản nháp mới: chép đè thành `renders/nhap.mp4`, rồi đi thẳng mục 10.
+- **Lịch sử có lượt của chủ kênh** (chủ kênh đã mở và sửa trong Studio): không chép lại `kenh.json`, không dựng lại media, phụ đề hay `cat.json`, không chạy lại công cụ, **trừ khi ghi chú `Sửa` của chủ kênh nói rõ cần làm điều đó**. Chỉ đổi đúng điều ghi chú yêu cầu, sửa tay theo `creator-editing-recipes.md`. Cần chạy lại công cụ mà ghi chú không cho: `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` hỏi một câu nói rõ cái giá: "Cần chạy lại <công cụ> để <lý do>; việc này xoá sửa đổi Studio của anh ở <phần>. Duyệt = chạy lại (mất sửa đổi đó), Bỏ = bỏ clip; muốn giữ sửa đổi thì ghi Sửa kèm ghi chú em sửa tay". Chỉ câu trả lời `Duyệt` cho đúng câu hỏi đó mới cho phép chạy lại.
+- **Chủ kênh xuất từ Studio**: trong `renders/` có `.mp4` khác `nhap.mp4`/`cuoi.mp4` mới hơn `nhap.mp4` → file đó vừa là bản nháp vừa là bản cuối: làm mục 10b (không xuất lại, không tính dấu dự án). Kiểm duyệt sẽ kiểm đầy đủ cả hai lần (hợp đồng, "Bản chủ kênh xuất từ Studio").
 - Chủ kênh chưa sửa gì: sửa `data/` rồi chạy lại công cụ như mục 7.
 
 **Luôn kết thúc lượt** bằng `$HF history end`, kể cả khi lỗi. Lượt của em làm hỏng thì `$HF history undo --who dung`.
@@ -105,8 +106,8 @@ JS
 ```
 
 - Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice`, thiếu `voice.wav` (chép lời hỏng, `clean-voice` chưa chạy) → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn.
-- `timing` có `token` → mốc từ là của bộ chép lời, hay sớm: **bắt buộc** sửa theo `caption-sync-check` ở mục 8 trước khi xuất. `dtw` → dùng nguyên mốc từ, chỉ kiểm.
-- Hình/lời dưới 1,3 → ghi `log`; dưới 1,0 mà clip không có kế hoạch người que (`clip.json.hinh`) → `needs_owner` "cần quay thêm khoảng N giây hình, hoặc cho phép dùng cảnh người que" (`Chờ vì` = `hoi`).
+- Dòng in ra có `timing`; đọc thêm `onsetError`, `alignment` của từng `transcript.json`. Mức kiểm phụ đề ở mục 8 theo `references/phu-de.md` (bảng "Mức kiểm").
+- Hình/lời dưới 1,3 → ghi `log`; dưới 1,0 mà `clip.json.hinh` không phủ phần thiếu → `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"hinh"`, `log` = "thiếu khoảng N giây hình" (Biên kịch thêm cảnh người que hoặc dòng nguyên liệu `Quay`); không hỏi chủ kênh trực tiếp.
 - Chủ kênh bảo bỏ một câu: thêm khoảng đó (giây của file gốc) vào `scenes[].bo` của `clip.json`, chạy lại lệnh; không sửa `start`/`end` của cảnh. Dự án đã dựng xong và không muốn dựng lại `cat.json`: mục 9.
 
 **Nhạc:** `<docsDir>/nhac/<cutMode>.mp3`, lặp và cắt đúng độ dài clip `D` (= `duration` ở mục 4) bằng `cut-voice`:
@@ -171,10 +172,10 @@ Chỉ rủi ro **nhìn thấy** mới thành khối che: cờ 2, 3, 4 (`box: nul
 | `asFirstFrame` | luôn `true` |
 
 ```bash
-cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --cat data/cat.json --out renders/bia.jpg --banned "$HOME/VideoAgent/config.json" --json
+cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --repo "$REPO" --cat data/cat.json --out renders/bia.jpg --banned "$HOME/VideoAgent/config.json" --json
 ```
 
-Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do:
+Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do (lý do "không tìm thấy repo" = thiếu `--repo`: sửa lệnh, không phải lỗi dữ liệu):
 
 - Lý do về ảnh (quá sáng, người que chạm chữ): chọn khung `still` khác hoặc tư thế khác, chạy lại.
 - Lý do về chữ (quá 7 chữ, quá 3 chữ một dòng, thiếu hay thừa cụm nhấn, từ cấm, chữ "tuyển"): không tự sửa chữ. `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"bia"`, `log` = lý do nguyên văn (Điều phối giao Biên kịch sửa `clip.json.bia`).
@@ -182,7 +183,7 @@ Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` m�
 ## 7. Nạp vào dự án
 
 ```bash
-cd "$P" && node tools/nap-cat.mjs --kiem && node tools/nap-cat.mjs
+cd "$P" && node tools/nap-cat.mjs --repo "$REPO" --kiem && node tools/nap-cat.mjs --repo "$REPO"
 node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2"
 ```
 
@@ -194,23 +195,18 @@ node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2"
 cd "$P" && $HF check --snapshots
 D=".hyperframes/artifacts/snapshots/$(ls -t .hyperframes/artifacts/snapshots | head -1)"; ls "$D"
 $HF snapshot --at 0,0.2,<title.end + 0.2>,<đầu và cuối mỗi khối che>,<mỗi punch-in>,<giữa mỗi cảnh người que>,<mỗi chỗ nối lời>
-node "$REPO/scripts/caption-sync-check.mjs" "$P"; echo "mã $?"
 ```
 
 `check` phải 0 lỗi. Rồi **mở bằng Read mọi ảnh** trong `$D` và các khung `snapshot --at`. Qua `check` mà chưa nhìn ảnh là chưa xong. Khung 0 phải là ảnh bìa.
 
-**Phụ đề khớp tiếng.** `caption-sync-check` đo 5 điểm (đầu, 25%, 50%, 75%, cuối) trên `media/loi.wav`, ngưỡng 0,25 s, in `{ok, maxAbsOffset, spots:[{index,start,text,offset,state}]}`; mã 0 đạt, 3 lệch. Mỗi điểm lệch: `offset` âm = phụ đề **sớm**, dương = **trễ**. Dời mọi từ của câu chứa `text` đó trong `data/phu-de.json` thêm `−offset` giây, nạp lại phụ đề, đo lại tới khi mã 0. Không bao giờ sửa `captions.html` bằng tay. Nghe thêm đầu câu ở các điểm đó: chữ đầu câu phải có mặt.
+**Phụ đề khớp tiếng:** làm đúng `references/phu-de.md` (mức kiểm theo `timing`/`onsetError`/`alignment`, `caption-sync-check`, kiểm tay 5 điểm theo dạng sóng khi `coverage` < 0,5 hoặc có điểm `khong_do_duoc`, các lỗi phụ đề khác). Phụ đề chưa đạt thì chưa xuất.
 
 | Lỗi | Cách kiểm |
 |---|---|
-| Phụ đề đè thẻ, tiêu đề, chữ khối che, chữ lớn của cảnh người que | `check` báo `content_overlap`: dời thời gian hoặc đổi `day_phu_de` |
-| Nhóm phụ đề chồng nhau | Soát `data-s`/`data-e` liên tiếp trong `captions.html`; chồng thì gộp hai câu ngắn trong `phu-de.json` |
-| Từ ghép bị tách ("gia \| đình") | Chia lại câu trong `phu-de.json` cho từ ghép nằm chung một nhóm |
-| Chữ tràn khung vài px | `check` báo tràn: thêm `--ky-tu 18` khi nạp phụ đề |
 | Thẻ kết báo `line_unread` | Khung `snapshot --at` ở cuối clip thấy đủ chữ thì bỏ qua, ghi `log` |
 | Khối che đến muộn, đi sớm | Khung `snapshot --at` ở hai đầu mỗi khối: nội dung đã bị che kín |
 | Cảnh người que rối | `references/nguoi-que.md` (bảng "Kiểm") |
-| Tiếng vỡ hoặc nhạc át lời | `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12`: Integrated −15 đến −13 LUFS, True peak ≤ −1 dBFS. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
+| Tiếng vỡ hoặc nhạc át lời | `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12`: Integrated −17 đến −13 LUFS (lời đã chuẩn hoá về −16), True peak ≤ −1 dBFS. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
 | Giây đầu chết | Từ đầu tiên trong `phu-de.may.json` bắt đầu ≤ 0,3 s; khung 0,2 s có hình đang chạy và thẻ tiêu đề |
 | Độ dài lệch mục tiêu | `tam_su` 40–60 s, `hanh_trinh` 45–80 s [đo được trên kênh tương tự + giả thuyết]: lệch thì chỉ ghi `log`, không tự cắt ý |
 
@@ -220,8 +216,8 @@ Dùng khi bỏ hay chèn một khoảng mà muốn giữ `cat.json` và phụ đ
 
 1. Thêm câu đó vào `scenes[].bo` của `clip.json`.
 2. ```bash
-   node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L> --dry-run
-   node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L>; echo "mã $?"
+   VIDEO_AGENT_REPO="$REPO" node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L> --dry-run
+   VIDEO_AGENT_REPO="$REPO" node "$REPO/scripts/shift-times.mjs" "$P" --from <T> --by -<L>; echo "mã $?"
    ```
    Nó dời `cat.json` (video, covers, stickman, punchIn, scenes, title, stat, endcard, duration) và `data/phu-de.json`, rồi kiểm bằng `nap-cat --kiem`. Mã 3 = kiểm hỏng, đã khôi phục nguyên trạng: đọc lỗi, sửa, làm lại. Chèn (`--by` dương) thì cấp hình phủ khoảng trống trước khi kiểm.
 3. `shift-times` **không** đụng lời: chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`) để `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json` mà giữ `phu-de.json` đã dời; `voiceDuration` mới phải bằng cũ − `L` (lệch ≤ 0,02 s).
@@ -233,7 +229,7 @@ Bản cuối phải xuất từ **đúng** dự án đã xuất bản nháp, kh�
 
 ```bash
 cd "$P" && FP="$(node "$REPO/scripts/project-fingerprint.mjs" "$P" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).fingerprint')"; echo "$FP"
-$HF render --quality draft --output renders/nhap.mp4   # bỏ dòng này khi nháp là bản chủ kênh xuất từ Studio (mục 1)
+$HF render --quality draft --output renders/nhap.mp4
 node "$REPO/scripts/verify-output.mjs" renders/nhap.mp4
 $HF render --quality delivery --output renders/cuoi.mp4
 node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
@@ -244,6 +240,15 @@ cp renders/cuoi.mp4 "$OUT/clip.mp4"; cp renders/bia.jpg "$OUT/cover.jpg"
 ffmpeg -hide_banner -loglevel error -y -i renders/cuoi.mp4 -vf scale=720:1280 -c:v libx264 -crf 28 -preset veryfast -c:a aac -b:a 96k "$OUT/xem-nhanh.mp4"
 node -e 'const c=require(process.argv[1]); process.stdout.write(c.caption+"\n\n"+c.hashtags.join(" ")+"\n")' "$P/clip.json" > "$OUT/caption.txt"
 ```
+
+**10b. Bản chủ kênh xuất từ Studio** (mục 1). `S` = file đó:
+
+```bash
+cd "$P" && cp "<S>" renders/nhap.mp4 && cp "<S>" renders/cuoi.mp4 && node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
+for k in nhap cuoi; do node -e 'const [f,o]=process.argv.slice(1),fs=require("fs"),{execFileSync:x}=require("child_process");const h=require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");const d=+x("ffprobe",["-v","error","-show_entries","format=duration","-of","csv=p=0",f],{encoding:"utf8"});fs.writeFileSync(o,JSON.stringify({file:f,sha256:h,duration:d,inputs:null,source:"studio",renderedAt:new Date().toISOString()},null,1))' "$P/renders/$k.mp4" "$P/renders/$k.json"; done
+```
+
+Rồi chép gói như trên (từ dòng `OUT=`). Bìa: dùng `renders/bia.jpg` đã có; khung 0 của file Studio không phải bìa thì ghi `log` (Kiểm duyệt sẽ bắt). `log` ghi "bản Studio: <tên file S>".
 
 `<tên-ngắn>`: 2–5 chữ của `title`, bỏ dấu, chữ thường, nối bằng `-`. Thư mục `Xuất ra` của mã này đã có thì **ghi đè** các file, không tạo bản `_v2`. `xem-nhanh.mp4` (dưới 30 MB) để chủ kênh xem trên điện thoại; chỉ `clip.mp4` được đăng. Không ghi `dang-tiktok.txt` (việc của Đăng bài).
 
@@ -259,7 +264,8 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 | "Chủ kênh sửa trong Studio rồi, nạp lại công cụ cho sạch" | Đè mất sửa đổi của họ. Chỉ khi ghi chú `Sửa` cho phép |
 | "Cờ 7 trong lời, che cả khung cho chắc" | Rủi ro trong lời sửa bằng cắt chữ (`bo`), không che hình |
 | "Ghép lời bằng ffmpeg concat cho nhanh" | Chỉ `cut-voice.mjs`: nối chéo mờ, trừ `bo` đúng, không hụt tiếng ở mép |
-| "Phụ đề lệch chút, người xem không để ý" | `caption-sync-check` phải mã 0 |
+| "Phụ đề lệch chút, người xem không để ý" | `caption-sync-check` mã 0, hoặc kiểm tay đủ 5 điểm khi máy đo không đủ |
+| "Bản Studio của chủ kênh, ghi dấu dự án cho nó" | Không ai chứng nhận nó từ dự án: `inputs: null`, `source: studio`, kiểm đầy đủ |
 | "timing là dtw mà lệch, chắc máy đo sai" | Vẫn sửa theo `offset`; ghi `log` |
 | "Tiêu đề bìa dài 9 chữ, em rút cho" | Chữ là việc của Biên kịch. Trả `can_bien_kich` |
 | "Lấy khung có mặt người cho bìa sinh động" | Không bao giờ mặt người, biển số, chữ đọc được trên bìa |
@@ -276,4 +282,4 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
  "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; che mặt người lạ 12,3–14,0 s; dấu dự án …"}
 ```
 
-Lỗi: `ok:false`, `next` = trạng thái hiện tại, `log` nói bước hỏng, lệnh đã chạy, dòng lỗi. Cần chủ kênh quyết (không che kín được mặt, thiếu hình, xin chạy lại công cụ đè sửa đổi Studio) → `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` một câu.
+Lỗi: `ok:false`, `next` = trạng thái hiện tại, `log` nói bước hỏng, lệnh đã chạy, dòng lỗi. Cần chủ kênh quyết (không che kín được mặt, xin chạy lại công cụ đè sửa đổi Studio) → `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` một câu.

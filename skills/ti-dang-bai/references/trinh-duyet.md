@@ -12,7 +12,7 @@ Một lần gọi thật cho mỗi clip, **không bao giờ thử lại trong c�
 node "$REPO/scripts/tiktok-upload.mjs" --file "$F" --caption-file "$CAP" --schedule "2026-12-02T20:00:00+07:00" --account "<kenh_tiktok>" --result-file "$P/tiktok-ket-qua.json"
 ```
 
-In một dòng JSON (dạng ở hợp đồng); ảnh ở `<workDir>/_tiktok_shots/`, ảnh lỗi và HTML ở `<workDir>/_tiktok_debug/`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Không bao giờ xoá `tiktok-ket-qua.json`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải).
+In một dòng JSON (dạng ở hợp đồng); ảnh ở `<workDir>/_tiktok_shots/`, ảnh lỗi và HTML ở `<workDir>/_tiktok_debug/`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Không bao giờ xoá `tiktok-ket-qua.json`. Script giữ khoá `tiktok-ket-qua.json.lock` suốt lần chạy: lần chạy thứ hai cùng lúc thoát 1 ngay (không phải lỗi của clip; để lần sau). `--force-rerun` tự sao lưu bản ghi cũ ra `tiktok-ket-qua.json.<sha8>.bak` và in đường dẫn: ghi đường dẫn đó vào `log`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải).
 
 | Mã | Nghĩa | `next` | `outputs["Chờ vì"]` / việc |
 |---|---|---|---|
@@ -22,7 +22,7 @@ In một dòng JSON (dạng ở hợp đồng); ảnh ở `<workDir>/_tiktok_sho
 | 3 | Sai tài khoản | `Chờ anh` | `can_dang_nhap`: tài khoản đang đăng nhập khác `kenh_tiktok`; đăng nhập lại đúng tài khoản rồi ghi Duyệt |
 | 4 | Không nhận ra giao diện (chưa bấm xác nhận, chưa đăng gì) | `Lỗi` | Cần chỉnh `scripts/lib/tiktok-page.mjs` theo trang thật (người bảo trì repo), kèm `debugDir` |
 | 5 | Giờ hẹn sai hoặc ngoài khoảng (kiểm trước khi mở trình duyệt), hoặc `scheduleMismatch` | `Sẵn sàng` hoặc `Chờ anh` | Tính lại giờ. Giờ còn xa: `ok:false`, `next` = `Sẵn sàng`. Giờ đã qua, quá gần, hay bài đã hẹn ở giờ khác: `Chờ anh`, `hoi`: "ghi ngày giờ mới `YYYY-MM-DD HH:MM` vào Ghi chú của anh rồi Duyệt" |
-| 6 | **Đã bấm xác nhận nhưng không chắc kết quả** (`maybeScheduled: true`), hoặc bản ghi đang `clicking`/`maybe_scheduled` | `Chờ anh`, `flags: [8]` | `dang_tiktok_khong_ro`. **Không bao giờ chạy lại.** `needs_owner`: "Mở TikTok Studio, mục hẹn giờ: có bài này lúc <giờ> không? Duyệt = có, Sửa = không có (đăng lại một lần), Bỏ = dừng clip", kèm `screenshot` |
+| 6 | **Đã bấm xác nhận nhưng không chắc kết quả** (`maybeScheduled: true`), hoặc bản ghi đang `clicking`/`maybe_scheduled` | `Chờ anh`, `flags: [8]` | `dang_tiktok_khong_ro`. **Không bao giờ chạy lại.** `needs_owner`: "Mở TikTok Studio, mục hẹn giờ: có bài này lúc <giờ> không? Duyệt = có, Sửa = không có (đăng lại một lần), Bỏ = không đăng TikTok clip này (Facebook vẫn đi)", kèm `screenshot` |
 
 `clip.json.voice === "ai"` hoặc `thuong_mai`: script không bật nhãn AI hay công khai thương mại; ghi vào `needs_owner` "bật nhãn AI / công khai nội dung thương mại cho bài trong TikTok Studio".
 

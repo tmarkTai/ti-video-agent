@@ -29,7 +29,7 @@ node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib
   ```bash
   ffmpeg -hide_banner -nostats -i "<workDir>/_inbox/<tên>/audio.wav" -af volumedetect -f null - 2>&1 | grep mean_volume
   ```
-  `mean_volume` trên −45 dB, hoặc trong hình thấy người đang nói → **chép lời hỏng**: trả một phần tử `code: null`, `ok:false`, `next: null`, `needs_owner` "Chép lời hỏng: <tên> (có tiếng mà không ra chữ); clip này chưa dùng được, cần xem lại `transcribe`", không ghi `canh.json` cho thư mục đó. Không bao giờ ghi "không lời".
+  `mean_volume` trên −45 dB, hoặc trong hình thấy người đang nói → **chép lời hỏng**: trả một phần tử `code: null`, `ok:false`, `next: null`, `outputs.hoi` = `{"loai": "Thu âm", "can_gi": "Chép lời hỏng: <tên> có tiếng mà không ra chữ", "yeu_cau": "Dùng luôn = dùng như clip không lời (chỉ hình); Bỏ = bỏ qua file này", "file": "<tên>"}`, không ghi `canh.json` cho thư mục đó. Không bao giờ ghi "không lời".
 - `transcript.raw.json` nếu có là bản cũ để so; không dựa vào nó. Không chép lời lại một đoạn cắt ngắn (đoạn ngắn hay sinh chữ ảo).
 - **Tên riêng và thuật ngữ hay sai.** Từ trong `config.vocabulary` còn có thể "lây" sang từ đọc gần giống. Đọc `lowConfidence` và mọi câu có tên, số, phủ định.
 - **Bộ lọc ảo giác** bỏ các câu kiểu "đăng ký kênh", "cảm ơn các bạn đã theo dõi". Câu thật mà giống vậy cũng mất. Chữ xuất hiện ở đoạn không có tiếng thì nghi.
@@ -45,7 +45,7 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
 ```
 
 1. JSON in ra có `sheets:[{file, kind, tiles:[{n, t, frame}]}]` (đường dẫn tính trong `--out`). Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`. **Mở bằng Read mọi tờ.** Ô nào có chữ, màn hình, giấy, xe, người, gương, kính → mở khung đầy đủ (`frame`).
-2. **Tìm mép.** Ghi khoảng thô của từng rủi ro, rồi chạy lại với `--ranges` (mọi khoảng thô): script thêm tờ `mep` 10 khung/giây trong ±0,5 s quanh mỗi mép. Xem từng khung của các tờ `mep`, lấy khung đầu/cuối còn thấy:
+2. **Tìm mép.** Ghi khoảng thô của từng rủi ro, rồi chạy lại với `--ranges` (mọi khoảng thô): script thêm tờ `mep` 10 khung/giây trong ±1 s quanh mỗi mép. Xem từng khung của các tờ `mep`, lấy khung đầu/cuối còn thấy:
    ```bash
    node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$D/mep" --ranges '[{"start":11.5,"end":18.5}]'
    ```
@@ -111,7 +111,7 @@ Tỉ lệ chữ tin cậy thấp = số mục `lowConfidence` ÷ số chữ củ
 
 - Cùng câu chuyện khi: `meta.createdAt` gần nhau (cùng buổi, cùng ngày) **và** hình hoặc lời nối nhau. Khác ngày vẫn gom được nếu lời kể rõ ràng nối tiếp.
 - Một file chỉ thuộc một câu chuyện. Clip chỉ có âm thanh xếp theo nội dung lời.
-- **Không chắc file thuộc câu chuyện nào → để nguyên ở ngoài cùng `Video thô`** và hỏi: một phần tử `code: null`, `needs_owner` = tên file, hai câu chuyện có thể, vì sao phân vân (Điều phối ghi `Nhật ký` và báo).
+- **Không chắc file thuộc câu chuyện nào → để nguyên ở ngoài cùng `Video thô`** và hỏi: một phần tử `code: null`, `outputs.hoi` = `{"loai", "can_gi": "<tên file> thuộc câu chuyện nào?", "yeu_cau": "<câu chuyện A> hay <câu chuyện B>: ghi tên vào Ghi chú của anh rồi chọn Dùng luôn, hoặc tự chuyển file vào thư mục câu chuyện; Bỏ = bỏ qua file", "file"}` (Điều phối tạo dòng hỏi ở tab `Nguyên liệu` và báo; thư mục đó không được giao lại cho em tới khi có câu trả lời). Lời giao việc có câu trả lời (ghi chú, hoặc `meta.story` đã có vì chủ kênh tự chuyển file): làm theo đó.
 - Tên thư mục: `NN Tên ngắn (DD-MM)` hoặc `NN Tên ngắn (DD đến DD-MM)` theo ngày quay. `NN` = số hai chữ số lớn nhất đang có cộng 1. Tên 3–6 chữ, nói nội dung; không tên người; quét từ cấm trên tên.
 - Thêm file vào câu chuyện đã có: `NN` của file nối tiếp file cuối trong thư mục đó. Câu chuyện mới: đánh `01`, `02`… theo `createdAt`.
 
@@ -142,7 +142,7 @@ Lệnh này đổi tên thư mục inbox thành `NN_<tên gốc>`, ghi `meta.jso
 
 Xét các dòng `Đã duyệt`, `Có clip thô` và `Chờ duyệt kế hoạch` có trong lời giao việc (mọi tháng: clip quay sớm vẫn được gán đúng dòng), cùng các dòng tab `Nguyên liệu` đang mở của chúng.
 
-**Ghép với dòng nguyên liệu mở** (`Thiếu`, `Nên làm lại`) đúng luật ghép của hợp đồng (cùng câu chuyện/chủ đề, đúng `Loại`, ngày `meta.createdAt` ≥ ngày `Cập nhật lúc` của dòng). Đúng một dòng → xét chuẩn với `Yêu cầu` của dòng đó, trả trong `outputs.nguyen_lieu`: `{code, stt, trang_thai: "Đã có" | "Nên làm lại", file: "<thư mục>", nhan_xet: "<kết luận>: <một câu lý do>"}`. Hai dòng trở lên, hoặc file cũ hơn dòng → phần tử `code: null`, `needs_owner` hỏi file này cho dòng nào; không gán. Dòng `Nên làm lại` thì `needs_owner` nhắc lại nguyên `Yêu cầu` của dòng và nói lần này hụt ở đâu.
+**Ghép với dòng nguyên liệu mở** (`Thiếu`, `Nên làm lại`) đúng luật ghép của hợp đồng (cùng câu chuyện/chủ đề, đúng `Loại`, ngày `meta.createdAt` ≥ ngày `Cập nhật lúc` của dòng). Đúng một dòng → xét chuẩn với `Yêu cầu` của dòng đó, trả trong `outputs.nguyen_lieu`: `{code, stt, trang_thai: "Đã có" | "Nên làm lại", file: "<thư mục>", nhan_xet: "<kết luận>: <một câu lý do>"}`. Hai dòng trở lên, hoặc file cũ hơn dòng → phần tử `code: null`, `outputs.hoi` hỏi file này cho dòng nào (`yeu_cau` liệt kê các `<mã>#<STT>`, chủ kênh ghi một cái vào Ghi chú rồi chọn Dùng luôn); không gán. Dòng `Nên làm lại` thì `needs_owner` nhắc lại nguyên `Yêu cầu` của dòng và nói lần này hụt ở đâu.
 
 **File làm lại.** Dòng đã có `File` cũ nhận file mới: gán thư mục mới bằng `assign-footage.mjs --code` như dưới, thay thư mục cũ bằng thư mục mới trong `clip.json.scenes`, rồi ghi `superseded_by` vào `canh.json` của thư mục cũ (không xoá gì, giữ `assigned` cũ):
 ```bash
@@ -154,7 +154,7 @@ node --input-type=module -e 'const fs=await import("node:fs");const [f,inbox,cod
 - `code`, `story`, `flow: 1`, `cutMode` ← `Chế độ cắt`, `voice` ← `Cách thu giọng`, `title` ← `Tiêu đề vàng`, `caption` ← `Caption`, `hashtags` ← `Hashtag` tách theo dấu cách. Không ghi `loai`, `thuong_mai`, `bia`, `hinh`: Biên kịch điền ở `viet_kich_ban`.
 - `script`: `doc_kich_ban` và lời đã thu khớp `Kịch bản` → các dòng của `Kịch bản`. Mọi trường hợp khác (`co_san`, `noi_tu_nhien`, hay lời thu lệch kịch bản) → `[]`; Điều phối sẽ giao Biên kịch `viet_kich_ban`.
 - `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó.
-- Đã có `clip.json` → không ghi đè; chỉ thêm cảnh mới vào `scenes` (hoặc thay cảnh của file làm lại, trên), nói rõ trong `log`.
+- Đã có `clip.json` → không ghi đè trường đã có (ví dụ `hinh` Biên kịch ghi sau `bo_nguyen_lieu`); điền trường còn thiếu, thêm cảnh mới vào `scenes` (hoặc thay cảnh của file làm lại, trên), nói rõ trong `log`.
 - Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (ghi `canh.json.assigned` = `{code, at}` nguyên tử, giữ các trường khác):
   ```bash
   node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --code <mã>; echo "mã $?"

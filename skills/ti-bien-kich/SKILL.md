@@ -58,7 +58,7 @@ Nhãn cạnh mỗi luật là nguồn của nghiên cứu kênh: **[đo được
 - `Tiêu đề vàng` tối đa khoảng 10 chữ (thẻ chỉ hiện ~2,8 s); `[ ]` quanh đúng một cụm cần nhấn, không lồng.
 - **Độ dài** theo `loai`: `tam_su` 40–60 s, `hanh_trinh` 45–80 s. Ngắn mà xem hết vẫn hơn kéo dài. [đo được + giả thuyết]
 - **Kết:** `hanh_trinh` kết bằng một lời hứa cụ thể cho tập sau, bằng lời chủ kênh (không "theo dõi để xem tiếp"); `tam_su` kết bằng một câu hỏi người xem trả lời được trong một dòng. [hướng dẫn chính thức: bình luận là tín hiệu nền tảng nêu tên; cách kết là giả thuyết]
-- **Nhịp tuần:** mỗi tuần khoảng 2 `tam_su` và 3 `hanh_trinh`; không để 2 clip buồn liền nhau. [hướng dẫn chính thức: nền tảng hạn chế gợi ý lặp lại nội dung buồn] Không đưa lời khuyên tâm lý, không khuyên mua sản phẩm.
+- **Nhịp tuần:** mỗi tuần khoảng 2 `tam_su` và 3 `hanh_trinh`; không để 2 clip buồn liền nhau [giả thuyết: suy từ việc nền tảng nói hạn chế gợi ý lặp lại nội dung buồn, chưa đo]. Không đưa lời khuyên tâm lý, không khuyên mua sản phẩm.
 - Trong một tháng xoay kiểu mở (cảnh dở, thú nhận, câu hỏi, con số, trích lời); không quá 2 clip liền nhau cùng kiểu; không lặp câu mở của tháng trước.
 - **`thuong_mai`:** clip mời người xem tham gia, mua, hay làm việc với công việc của chủ kênh → `clip.json.thuong_mai: true` (Đăng bài nhắc bật công khai nội dung thương mại; nhạc phải có giấy phép thương mại). Lời mời chỉ dùng khi hồ sơ hoặc chủ kênh đã đồng ý.
 
@@ -70,7 +70,7 @@ Nhãn cạnh mỗi luật là nguồn của nghiên cứu kênh: **[đo được
   3. Câu hỏi cho người xem (em đề xuất; chủ kênh duyệt cùng kế hoạch).
 - **Cùng một từ khoá ở ba chỗ:** lời nói (tốt nhất trong câu đầu), `Tiêu đề vàng` (chữ trên hình), dòng 1 caption. [giả thuyết: từ nguồn bên thứ ba, nền tảng chưa nói chính thức] Từ khoá là cách người xem gõ tìm, không phải tên thương hiệu.
 - **Hashtag 3–5, không quá 5:** `channelHashtag` của `config.json` (luôn có; trống thì ghi `needs_owner` "chưa có hashtag riêng của kênh"), một hashtag chuỗi theo `loai` (lấy trong `bang-phong-cach.md`), 1–3 hashtag chủ đề. Chữ thường không dấu; không tên công ty, sản phẩm, trend không liên quan. Ô `Hashtag` cách nhau một dấu cách. [đo được: các kênh đo được dùng tối đa 5 và gần như luôn có hashtag riêng]
-- **Nhãn chuỗi:** `bang-phong-cach.md` có cách đánh số tập (ví dụ số ngày kể từ mốc bắt đầu) → ghi `clip.json.tap`; nhãn hiện ở thẻ tiêu đề và bìa. Nhãn giúp lưới hồ sơ đọc như một chuỗi, không phải để tăng lượt xem. [đo được]
+- **Nhãn chuỗi:** `kenh.json.moc_ngay` có thì tính N theo hợp đồng (mục "Đường dây truyện"); không có mà `bang-phong-cach.md` có cách đánh số tập → theo đó. Ghi `clip.json.tap`; nhãn hiện ở thẻ tiêu đề và bìa. Nhãn giúp lưới hồ sơ đọc như một chuỗi, không phải để tăng lượt xem. [đo được]
 
 ## Luật bìa và kế hoạch hình
 
@@ -88,7 +88,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 ## Việc 1: Kế hoạch tháng (`write_plan`, `sua_ke_hoach`)
 
-**Đầu vào:** hồ sơ nhân vật, bảng phong cách, mọi dòng tháng trước ở `Kế hoạch tháng` và `Tiến độ`, các thư mục câu chuyện trong `<driveMedia>/Video thô/` chưa có mã, các khung giờ đăng.
+**Đầu vào:** hồ sơ nhân vật, bảng phong cách, mọi dòng tháng trước ở `Kế hoạch tháng` và `Tiến độ`, các dòng `Nhật ký` `de_xuat_duyet` chưa dùng (đề xuất tuần chủ kênh đã đồng ý: áp vào tháng này, ghi trong `log`), các thư mục câu chuyện trong `<driveMedia>/Video thô/` chưa có mã, các khung giờ đăng.
 **Đầu ra:** `<docsDir>/duong-day.md` cập nhật; mỗi khung giờ một dòng `Kế hoạch tháng`, đủ 12 cột (trừ hai cột của chủ kênh); mỗi dòng có các dòng nguyên liệu trong `outputs.nguyen_lieu`.
 
 1. Tháng cần soạn là tháng sau, hoặc tháng ghi trong lời giao việc (lúc cài đặt có thể là tháng này, chỉ các ngày còn lại). Tháng đó nhỏ hơn hoặc bằng `khoa_ke_hoach_thang` → tháng đã khoá. Dừng, chỉ được đề xuất qua Việc 3.
@@ -98,7 +98,7 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
    ```
    Mỗi phần tử `{date, tiktokAt, …}` là một dòng; chỉ dùng `date` và giờ của `tiktokAt` (giờ Facebook do Đăng bài tính). Tháng đã có sẵn dòng (soạn dở, luồng 2) thì chỉ soạn các ngày còn thiếu.
 3. Đọc tháng trước: chủ đề và câu mở đã dùng (không lặp), mạch câu chuyện đang dở (nối tiếp), câu chuyện đã có clip thô chưa dùng (xếp trước, `Cách thu giọng` = `co_san`). Nguyên liệu có sẵn chỉ là chất liệu: xét từng thư mục `_inbox` liên quan theo **chuẩn nguyên liệu** của hợp đồng (số đo có sẵn trong `canh.json.do`; chưa có thì đo đúng lệnh ở đó).
-3b. **Đường dây trước, dòng sau.** Viết `<docsDir>/duong-day.md` (dạng ở hợp đồng, mục "Đường dây truyện"): 2–4 hồi cho tháng; một **câu hỏi treo** khiến người xem quay lại (điều chủ kênh chưa biết kết quả, có trong hồ sơ hay lời đã nói, không bịa); từng clip: mã, ý chính, nó đẩy câu hỏi treo đi đâu, nguyên liệu cần (có rồi / thiếu). Clip nào không đẩy được mạch thì thay ý khác, không lấp chỗ trống bằng clip rời. Nhãn ngày theo `kenh.json.moc_ngay` (hợp đồng); không có `moc_ngay` thì không ghi nhãn ngày nào.
+3b. **Đường dây trước, dòng sau.** Viết `<docsDir>/duong-day.md` (dạng ở hợp đồng, mục "Đường dây truyện"): 2–4 hồi cho tháng; một **câu hỏi treo** khiến người xem quay lại (điều chủ kênh chưa biết kết quả, có trong hồ sơ hay lời đã nói, không bịa); từng clip: mã, ý chính, nó đẩy câu hỏi treo đi đâu, nguyên liệu cần (có rồi / thiếu). Clip nào không đẩy được mạch thì thay ý khác, không lấp chỗ trống bằng clip rời. Nhãn ngày theo `kenh.json.moc_ngay` (hợp đồng); không có `moc_ngay` thì theo luật "Nhãn chuỗi" ở trên; không có cả hai thì không ghi nhãn.
 4. Cấp mã `YYMM-NN` theo thứ tự ngày, `NN` nối tiếp số lớn nhất đã có trong tháng đó. Mã cấp rồi không đổi.
 5. Điền từng cột:
 
@@ -135,9 +135,9 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 6. Quét từ cấm mọi ô (gồm `yeu_cau`), ghi các dòng vào `Kế hoạch tháng`, trả mảng JSON, mỗi mã một phần tử với `next` = `Chờ duyệt kế hoạch` và `outputs.nguyen_lieu` của mã đó.
 
-**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại, ghi lại, cập nhật `duong-day.md` và dòng nguyên liệu nếu nhu cầu đổi (dòng không còn cần: `nhan_xet` = "Không còn cần", `trang_thai` giữ nguyên, ghi trong `log`); `next` = `Chờ duyệt kế hoạch`.
+**`sua_ke_hoach`:** đọc `Ghi chú của anh` của mã đó, sửa đúng phần chủ kênh nói trong dòng đó (dòng luồng 2: sửa cả `clip.json` cho khớp), giữ mã và ngày, quét lại, ghi lại, cập nhật `duong-day.md` và dòng nguyên liệu nếu nhu cầu đổi (dòng không còn cần: `nhan_xet` = "Không còn cần", `trang_thai` giữ nguyên, ghi trong `log`); `next` = `Chờ duyệt kế hoạch` (dòng đang ở đó). Dòng đang `Chờ anh` với `Chờ vì` = `ke_hoach` (luồng 2, hay đề xuất sau `bo_nguyen_lieu`): `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = câu hỏi duyệt lại bản đã sửa.
 
-**`bo_nguyen_lieu`:** chủ kênh bỏ dòng `<mã>#<STT>`. Sửa kế hoạch của mã đó cho khỏi cần thứ này: thiếu `Quay` → đổi đoạn đó sang người que trong `hinh` (kế hoạch chưa có `clip.json` thì ghi vào `duong-day.md`), `next` = trạng thái hiện tại; thiếu `Thu âm` → bỏ hoặc thay ý đó trong `Kịch bản` từ lời đã có, `next` = `Chờ duyệt kế hoạch` (lời đổi thì chủ kênh duyệt lại). Không bỏ được mà clip vẫn đứng → `ok:false`, `needs_owner` đề xuất bỏ cả clip. `log` = `<mã>#<STT> bỏ, kế hoạch đã sửa` khi xong (Điều phối chép vào `Nhật ký`). Ghi chú không rõ → không đoán, `ok:false`, `needs_owner` = câu hỏi lại.
+**`bo_nguyen_lieu`:** chủ kênh bỏ dòng `<mã>#<STT>`. Đề xuất sửa kế hoạch của mã đó cho khỏi cần thứ này; **không đổi trạng thái của clip**. Thiếu `Quay` → đổi đoạn đó sang người que: ghi vào `clip.json.hinh` (chưa có `clip.json` thì tạo `<workDir>/<mã>/clip.json` = `{"code": "<mã>", "hinh": […]}`; Phân cảnh điền các trường còn lại khi ghép). Thiếu `Thu âm` → bỏ hoặc thay ý đó trong `Kịch bản` bằng lời đã có, ghi lại dòng `Kế hoạch tháng` (và `clip.json.script` nếu có). Cập nhật `duong-day.md`. Trả `next` = `Chờ anh`, `outputs["Chờ vì"]` = `ke_hoach`, `needs_owner` = "Bỏ <Cần gì> của <mã>: em đổi <cái gì> thành <cái gì>. Duyệt = dùng kế hoạch mới, Sửa = sửa theo ghi chú, Bỏ = bỏ cả clip", `log` = `<mã>#<STT> đề xuất sửa kế hoạch`. Không bỏ được mà clip vẫn đứng → vẫn `Chờ anh` `ke_hoach`, `needs_owner` đề xuất bỏ cả clip.
 
 ## Việc 2: Kịch bản từ cảnh đã quay (`viet_kich_ban`)
 

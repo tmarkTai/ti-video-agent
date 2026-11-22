@@ -47,7 +47,7 @@ bash "REPO/install.sh" --install
 - Báo thiếu skill HyperFrames: đưa chủ kênh đúng dòng `npx skills add …` script in ra.
 - Báo "Không ghi đè: … là thư mục thật": hỏi họ chuyển thư mục đó đi, không tự xoá.
 
-**Kiểm:** `bash "REPO/install.sh"` (không cờ) ra mã 0; `ls -la ~/.claude/skills | grep ti-` thấy liên kết của mọi thư mục `REPO/skills/ti-*`; file ở `modelPath` của `config.json` tồn tại.
+**Kiểm:** `bash "REPO/install.sh"` (không cờ) ra mã 0; `ls -la ~/.claude/skills | grep ti-` thấy liên kết của mọi thư mục `REPO/skills/ti-*`; `ls ~/.claude/skills | grep -E '^hyperframes(-creative)?$'` thấy cả `hyperframes` và `hyperframes-creative` (bước 9 cần); file ở `modelPath` của `config.json` tồn tại; `config.json` có `repoPath` thì nó phải đúng bằng `REPO`.
 
 Ghi nhớ của máy này: ffmpeg của Homebrew có thể không có bộ lọc `drawtext`, và macOS không có lệnh `timeout`. Đừng dùng hai thứ đó trong lệnh nào.
 
@@ -95,7 +95,7 @@ Dùng connector Google Drive và Google Sheets (ToolSearch `drive create_file`, 
 1. Tạo file Google Sheets (`application/vnd.google-apps.spreadsheet`) tên `Kế hoạch video`.
 2. Đổi tên tab đầu và thêm tab để có đúng sáu tab: `Kế hoạch tháng`, `Tiến độ`, `Nguyên liệu`, `Nhật ký`, `Cấu hình`, `Số liệu`.
 3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`; `Nguyên liệu` đúng 12 cột từ `Mã` tới `Cập nhật lúc`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang_tiktok`, `gio_dang_facebook` (cùng giá trị với `config.json`), `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
-4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Tab `Nguyên liệu`: `Loại` = `Quay`, `Thu âm`; `Trạng thái` = `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`; `Anh quyết` = `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Nói chủ kênh: tab `Nguyên liệu` là danh mục thứ cần quay/thu cho từng clip, kèm hướng dẫn; file chưa đạt thì agent xin làm lại, chủ kênh chọn `Dùng luôn` nếu vẫn muốn dùng. Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
+4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Tab `Nguyên liệu`: `Loại` = `Quay`, `Thu âm`; `Trạng thái` = `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`; `Anh quyết` = `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Nói chủ kênh: tab `Nguyên liệu` là danh mục thứ cần quay/thu cho từng clip, kèm hướng dẫn; file chưa đạt thì agent xin làm lại, chủ kênh chọn `Dùng luôn` nếu vẫn muốn dùng. Dòng có `Mã` = `hoi` là câu hỏi không gắn clip nào (file thuộc câu chuyện nào…): trả lời bằng `Ghi chú của anh` kèm `Dùng luôn`, hoặc `Bỏ`. Ở cả hai tab, **agent xoá ô `Anh quyết` sau khi đã làm theo** (câu trả lời vẫn nằm trong tab `Nhật ký`); muốn đổi ý thì ghi lại vào ô. Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
 
 ```bash
 node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'; console.log(JSON.stringify(STATUSES))"
@@ -178,10 +178,10 @@ Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `c
 4. **Xem thử khuôn** với nhận diện đó (ngoài Drive):
    ```bash
    rm -rf "<workDir>/_setup/xem-khuon" && mkdir -p "<workDir>/_setup" && rsync -a --exclude node_modules --exclude renders --exclude .hyperframes --exclude 'media/*' "REPO/template/" "<workDir>/_setup/xem-khuon/"
-   cd "<workDir>/_setup/xem-khuon" && cp "<docsDir>/kenh.json" data/kenh.json && node tools/tao-media-mau.mjs && node tools/nap-cat.mjs && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx --yes hyperframes@0.9.77 lint
+   cd "<workDir>/_setup/xem-khuon" && cp "<docsDir>/kenh.json" data/kenh.json && node tools/tao-media-mau.mjs && node tools/nap-cat.mjs --repo "REPO" && node tools/nap-phu-de.mjs data/phu-de-mau.json && npx --yes hyperframes@0.9.77 lint
    npx --yes hyperframes@0.9.77 preview --background
    ```
-   `lint` phải 0 lỗi. Đưa chủ kênh URL Studio để xem; sửa `kenh.json` và chạy lại tới khi họ ưng. Ưng rồi: nối `mau_duyet` `phong_cach` vào `Nhật ký`. Xem thêm một bìa mẫu: `cd "<workDir>/_setup/xem-khuon" && node tools/tao-bia.mjs --title "Thử|bìa|[mẫu]" --kieu nen --pose gai_dau --prop dau_hoi --out "<workDir>/_setup/bia-mau.jpg"`, mở ảnh cho chủ kênh xem (bìa thật của từng kiểu được duyệt ở clip đầu mang kiểu đó).
+   `lint` phải 0 lỗi. Đưa chủ kênh URL Studio để xem; sửa `kenh.json` và chạy lại tới khi họ ưng. Ưng rồi: nối `mau_duyet` `phong_cach` vào `Nhật ký`. Mỗi hàng trên timeline của Studio có nhãn tiếng Việt ("Cảnh quay 1 — tên file", "Che 2 — …"); chỉ cho chủ kênh thấy để họ biết sửa ở đâu. File mẫu `media/mau-*` chỉ có trong bản xem thử. Xem thêm một bìa mẫu: `cd "<workDir>/_setup/xem-khuon" && node tools/tao-bia.mjs --repo "REPO" --title "Thử|bìa|[mẫu]" --kieu nen --pose gai_dau --prop dau_hoi --out "<workDir>/_setup/bia-mau.jpg"`, mở ảnh cho chủ kênh xem (bìa thật của từng kiểu được duyệt ở clip đầu mang kiểu đó).
 5. Muốn đổi phông, dáng người que hay bố cục: chép khuôn sang `<docsDir>/template/` rồi sửa bản chép, không sửa repo.
 6. Lưu `<docsDir>/bang-phong-cach.md` (nhịp cắt theo từng chế độ cắt, cách dùng từ khoá, người que, cách đánh số tập nếu có, hashtag chuỗi cho mỗi `loai`: `tam_su`, `hanh_trinh`). Ghi rõ: màu lấy từ `kenh.json`; khung 0 là bìa, lời từ 0 s, thẻ tiêu đề ~2,8 s, phụ đề từ lúc thẻ tắt; `tam_su` cắt thong thả hơn `gon`.
 
@@ -200,7 +200,7 @@ Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dù
 3. Chủ kênh đọc dòng đó và ghi `Duyệt` ở cột `Duyệt` của tab `Kế hoạch tháng`. Đây là duyệt riêng từng dòng: Luật cứng 3 của Điều phối cho dòng luồng 2 đã duyệt riêng đi tiếp dù tháng chưa khoá.
 4. Chạy lại `hang-ngay` tới khi có `Bản nháp`, `File cuối`. Đây là mẫu `clip_dau` (và mẫu bìa, cách cắt lời của nó): dòng dừng ở `Chờ anh`, `Chờ vì` = `kiem_duyet` dù không có cờ. Đưa chủ kênh `xem-nhanh.mp4` và `cover.jpg` trong thư mục `Xuất ra` của mã; chủ kênh nghe kỹ cách cắt lời và mức nhạc, rồi trả lời ở `Anh quyết` theo `Câu hỏi`.
 
-**Kiểm:** thư mục inbox có `transcript.json` và `canh.json` có `assigned`; tab `Nhật ký` có dòng của từng vai; `node "REPO/scripts/verify-output.mjs" "<File cuối>"` ra mã 0; chủ kênh mở được bản xem nhanh và dự án trong Studio.
+**Kiểm:** thư mục inbox có `transcript.json` và `canh.json` có `assigned`; tab `Nhật ký` có dòng của từng vai; `node "REPO/scripts/verify-output.mjs" "<File cuối>"` ra mã 0; `cover.jpg` có trong thư mục `Xuất ra` của mã, mở bằng Read thấy đúng bìa 1080×1920 (`ffprobe -v error -show_entries stream=width,height -of csv=p=0 "<cover.jpg>"` in `1080,1920`): đây là phép thử công cụ bìa chạy được với dự án nằm ngoài repo; chủ kênh mở được bản xem nhanh và dự án trong Studio.
 
 ## Bước 12: Kế hoạch tháng đầu và lịch tự chạy
 
@@ -236,7 +236,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.9 | Hồ sơ nhân vật đã duyệt | | |
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |
 | 1.11 | Hai file nhạc trong `nhac/` đọc được | | |
-| 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
+| 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
 | 1.13 | Năm tác vụ định kỳ đã tạo | | |
 
 Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip thử.

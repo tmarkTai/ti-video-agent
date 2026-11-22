@@ -34,9 +34,11 @@ Biến shell không giữ giữa các lần gọi Bash: dán lại khối này �
 
 ```bash
 node "$REPO/scripts/lock.mjs" status dieu-phoi               # "held":true và "stale":false → dừng, báo chủ kênh
-node "$REPO/scripts/lock.mjs" acquire dang-bai --pid $PPID   # mã 3 → dừng
-node "$REPO/scripts/lock.mjs" release dang-bai --pid $PPID   # khi xong, kể cả khi lỗi
+node "$REPO/scripts/lock.mjs" acquire dang-bai --pid $PPID                    # mã 3 → dừng; in "nonce"
+node "$REPO/scripts/lock.mjs" release dang-bai --pid $PPID --nonce <nonce>    # khi xong, kể cả khi lỗi
 ```
+
+Ghi lại `nonce` của `acquire`; `heartbeat`/`release` thiếu `--nonce` thì thoát 1.
 
 Đọc lại Sheet (chỉ đọc) ngay trước khi tải hay giao gói: dòng của mã ở `Tiến độ` và `Kế hoạch tháng`, tab `Cấu hình`, các dòng `Nhật ký` của mã. Không dùng bản đọc từ đầu lần chạy.
 
@@ -87,8 +89,13 @@ Gói nằm ngay trong `OUT`: `clip.mp4`, `cover.jpg`, `caption.txt`, `xem-nhanh.
 
 ```
 Clip <mã> — <tiêu đề, bỏ [ ]>
-Hẹn giờ TikTok: <thứ>, <DD/MM/YYYY> lúc <HH:MM> (giờ Việt Nam)
+Hẹn giờ TikTok: <thứ>, <DD/MM/YYYY> lúc <HH:MM> (giờ Việt Nam)<nếu còn dưới 30 phút hoặc đã qua: " — GIỜ NÀY ĐÃ QUA/QUÁ GẦN: chọn giờ sớm nhất app cho và ghi giờ đó vào Ghi chú của anh">
 Tài khoản: <kenh_tiktok>
+Facebook tự lên lúc <giờ Facebook>, không chờ TikTok.
+Mã kiểm (sha256) — chỉ đăng đúng các file này, không sửa file nào:
+  clip.mp4    <review.json.final.sha256>
+  cover.jpg   <review.json.final.cover_sha256>
+  caption.txt <review.json.final.caption_sha256>
 
 1. Mở TikTok Studio (trang web trên máy tính hoặc app TikTok Studio), đúng tài khoản trên. Chọn tải video lên.
 2. Chọn video: clip.mp4 trong thư mục này. Không dùng xem-nhanh.mp4.
@@ -100,7 +107,7 @@ Tài khoản: <kenh_tiktok>
 8. Xong thì mở Sheet "Kế hoạch video", tab Tiến độ, dòng <mã>: ghi Duyệt ở cột "Anh quyết"; dán link bài vào "Ghi chú của anh" nếu có. Chưa làm kịp: ghi Sửa (nhắc lại sau). Không đăng TikTok clip này: ghi Bỏ.
 ```
 
-Bỏ hẳn bước 5, 6 khi không áp dụng (đánh lại số). Tên nút và mục trong app có thể khác theo phiên bản: `[CẦN XÁC NHẬN: tên nút và mục trong app TikTok — chốt ở lần đăng thử]`; tới lúc đó dùng chữ mô tả như trên, không đoán tên nút.
+Trước khi ghi, băm ba file trong `OUT` (`shasum -a 256`) và so với `review.json.final`; khác hay thiếu mã → không giao gói, `ok:false`, `next` = trạng thái hiện tại, `log` "gói đăng khác bản đã kiểm, cần Kiểm duyệt lại". Bỏ hẳn bước 5, 6 khi không áp dụng (đánh lại số). Tên nút và mục trong app có thể khác theo phiên bản: `[CẦN XÁC NHẬN: tên nút và mục trong app TikTok — chốt ở lần đăng thử]`; tới lúc đó dùng chữ mô tả như trên, không đoán tên nút.
 
 Rồi làm ngay mục 4 (Facebook) trong cùng lần chạy. Gói đã giao không chờ Facebook, và Facebook không chờ chủ kênh.
 
@@ -108,7 +115,7 @@ Rồi làm ngay mục 4 (Facebook) trong cùng lần chạy. Gói đã giao khô
 
 Công cụ qua meta-tool Composio: `COMPOSIO_SEARCH_TOOLS` (toolkit `facebook`) rồi `COMPOSIO_MULTI_EXECUTE_TOOL`; deferred thì nạp bằng ToolSearch. Đọc schema bằng `COMPOSIO_GET_TOOL_SCHEMAS` trước khi gọi.
 
-0. Đọc `$P/facebook-ket-qua.json`. `scheduled` cùng `sha256` → không gọi; ghi `posted.json` từ bản ghi (mục 5). `calling` cùng `sha256` mà không có `cho_phep_chay_lai` → **không gọi**; `next` = `Chờ anh`, `flags: [8]`, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner`: "Mở Meta Business Suite, mục Reels đã lên lịch: có bài này lúc <giờ> không? Duyệt = có (ghi link nếu thấy), Sửa = không có (đăng lại một lần), Bỏ = dừng".
+0. Đọc `$P/facebook-ket-qua.json`. `scheduled` cùng `sha256` → không gọi; ghi `posted.json` từ bản ghi (mục 5). `calling` cùng `sha256` mà không có `cho_phep_chay_lai` → **không gọi**; `next` = `Chờ anh`, `flags: [8]`, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner`: "Mở Meta Business Suite, mục Reels đã lên lịch: có bài này lúc <giờ> không? Duyệt = có (ghi link nếu thấy), Sửa = không có (đăng lại một lần), Bỏ = không đăng Facebook clip này".
 1. `page_id` = `page_facebook` trong `Cấu hình` (mã số trang). `FACEBOOK_LIST_MANAGED_PAGES` phải có trang mang đúng id đó; không có → `Lỗi`.
 2. Ghi bản ghi **trước** khi gọi:
    ```bash
@@ -139,14 +146,18 @@ Lệnh tự ghi `postedAt` (giờ lên sóng muộn nhất) khi cả hai khoá �
 |---|---|---|
 | Facebook hẹn xong | `facebook` | `{"scheduledAt":"…+07:00","id","url"}` |
 | Chủ kênh `Duyệt` câu `tu_dang_tiktok` | `tiktok` | `{"scheduledAt": giờ chủ kênh ghi trong ghi chú, không có thì giờ trong dang-tiktok.txt, "url": link trong ghi chú hoặc "", "manual": true}` |
-| Chủ kênh `Bỏ` câu `tu_dang_tiktok` | `tiktok` | `{"skipped": true, "at": "<giờ hiện tại ISO>"}` |
+| Chủ kênh `Bỏ` câu `tu_dang_tiktok` hay `dang_tiktok_khong_ro` | `tiktok` | `{"skipped": true, "at": "<giờ hiện tại ISO>"}` |
+| Chủ kênh `Bỏ` câu `dang_facebook_khong_ro` | `facebook` | `{"skipped": true, "at": "<giờ hiện tại ISO>"}` |
 | `trinh_duyet`, script mã 0 | `tiktok` | theo `references/trinh-duyet.md` |
 
 **Việc `ghi_lich`** (sau câu trả lời của chủ kênh): **không tải, không gọi Composio, không chạy script.** Chỉ ghi `posted.json` theo bảng trên (với `dang_facebook_khong_ro` `Duyệt`: giờ và link từ ghi chú hoặc `facebook-ket-qua.json`). `next` sau khi ghi:
 
+- Cả `tiktok` và `facebook` đều `skipped` → `ok:true`, `next` = `Lỗi`, `log` "chủ kênh bỏ cả hai nền tảng" (Điều phối: "dừng ở đây").
 - Đã có cả `tiktok` và `facebook` → `Đã hẹn giờ Facebook`.
 - Có `tiktok`, chưa có `facebook` → `Đã hẹn giờ TikTok` (vòng sau Điều phối giao `schedule_facebook`).
 - Có `facebook`, chưa có `tiktok`, `MODE` = `thu_cong` → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6.
+
+`outputs` luôn có các cột vừa ghi (`Hẹn TikTok`/`Link TikTok` hay `Hẹn Facebook`/`Link Facebook`; nền tảng bị bỏ: `Hẹn …` = `bỏ`), kể cả khi `next` là `Chờ anh`. Mã băm gói đã được Điều phối kiểm trước khi giao `ghi_lich` TikTok; em không ghi lịch nếu lời giao việc không nói đã kiểm.
 
 ## 6. Trả cho Điều phối
 
@@ -159,7 +170,7 @@ Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `thu_cong`):
  "log":"gói đăng đủ 5 file; facebook scheduled …"}
 ```
 
-- `ghi_lich` TikTok: `outputs` có `Hẹn TikTok` (giờ Việt Nam `YYYY-MM-DD HH:MM`, trống khi `Bỏ`) và `Link TikTok`. `ghi_lich` Facebook, `schedule_facebook`: `outputs` có `Hẹn Facebook`, `Link Facebook`.
+- `ghi_lich` TikTok: `outputs` có `Hẹn TikTok` (giờ Việt Nam `YYYY-MM-DD HH:MM`, `bỏ` khi `Bỏ`) và `Link TikTok`. `ghi_lich` Facebook, `schedule_facebook`: `outputs` có `Hẹn Facebook`, `Link Facebook`.
 - Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` câu "Gói đăng TikTok đã sẵn ở <OUT>/dang-tiktok.txt, anh hẹn được ngay". Câu hỏi TikTok được hỏi sau khi Facebook xong.
 - Điều kiện mục 1 không đạt: `ok:false`, `next` = trạng thái hiện tại, `log` nêu điều kiện. Lỗi luôn kèm: nền tảng, chữ lỗi hoặc mã thoát nguyên văn, việc chủ kênh cần làm.
 
@@ -169,7 +180,7 @@ Chạy một lần khi chủ kênh đang ở trong cuộc trò chuyện, giữ k
 
 1. Chủ kênh chọn một clip `Sẵn sàng`. Đọc cho chủ kênh: mã, giờ TikTok, giờ Facebook, caption.
 2. Ghi `dang-tiktok.txt` (mục 3). Chủ kênh làm theo từng bước trong TikTok Studio trong lúc em ở trong chat, và nói tên nút, tên mục thật đang thấy ở mỗi bước. Ghi lại để thay chữ mô tả trong mẫu ở mục 3 (chốt điểm còn chờ xác nhận); sửa mẫu là việc của người bảo trì repo.
-3. Facebook (mục 4): đọc đối số cho chủ kênh, dừng trước lời gọi `FACEBOOK_PUBLISH_PAGE_REEL`, chờ "ok"; chủ kênh xác nhận trên Meta Business Suite. Ghi lại cách đưa file vào Composio.
+3. Facebook (mục 4): đọc đối số cho chủ kênh, dừng trước lời gọi `FACEBOOK_PUBLISH_PAGE_REEL`, chờ "ok"; chủ kênh xác nhận trên Meta Business Suite. Ghi lại cách đưa file vào Composio, và schema thật có tham số `is_ai_generated` hay không (chưa kiểm; không có thì nhãn AI của Facebook là bước tay, ghi vào `needs_owner` cho clip `ai`).
 4. Chủ kênh xác nhận bài TikTok nằm trong danh sách hẹn giờ, đúng giờ → ghi lịch như mục 5. Trả mọi điều đã thấy trong `log`. Chủ kênh tự bật `tu_dang`.
 
 Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`.

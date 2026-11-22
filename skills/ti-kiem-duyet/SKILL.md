@@ -67,7 +67,7 @@ Mỗi dòng in ra là một cờ 1. `bannedTerms: TRỐNG` → máy không kiể
 
 ## Bước 4: Xem MỌI khung hình
 
-Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±0,5 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`):
+Liệt kê khối che (đọc chính `index.html`, nên thấy cả sửa đổi trong Studio), rồi trích khung bằng `risk-frames.mjs`: 2 khung/giây cả video, ghép tờ 3×2 ô rộng 540 px, cộng 10 khung/giây trong ±1 s quanh **mỗi mép** truyền vào `--ranges` (mọi khối che, mọi chỗ nối cảnh có rủi ro, mọi chỗ nối lời trong `data/loi-cat.json`):
 
 ```bash
 node -e 'const s=require("fs").readFileSync(process.argv[1]+"/index.html","utf8");for(const m of s.matchAll(/<div[^>]*compositions\/cover\.html[^>]*>/g)){const a=(k)=>(new RegExp(k+"=\x27([^\x27]*)\x27|"+k+"=\"([^\"]*)\"").exec(m[0])||[]).slice(1).find(Boolean);const st=+a("data-start"),d=+a("data-duration");console.log(a("id")+"\t"+st+"–"+(st+d)+"s\t"+a("data-variable-values"))}' "<P>"
@@ -101,7 +101,11 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 **Rủi ro Phân cảnh bỏ sót.** Mọi thứ ở bảng trên em thấy mà không có trong `risks` được xử lý y như vậy.
 
-**Phụ đề.** `node "REPO/scripts/caption-sync-check.mjs" "<P>"` đo 5 điểm (đầu, 25%, 50%, 75%, cuối) trên `media/loi.wav`, ngưỡng 0,25 s; mã 3 (`ok:false`) → lỗi kỹ thuật "phụ đề lệch lời ở giây `start`, `offset` …" cho từng điểm lệch. Rồi ở chính 5 giây đó: chữ phụ đề trên khung, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa. Phụ đề phải chạy từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
+**Phụ đề.** `node "REPO/scripts/caption-sync-check.mjs" "<P>"` đo 5 điểm (đầu, 25%, 50%, 75%, cuối) trên `media/loi.wav`, ngưỡng 0,25 s, in `coverage` (tỉ lệ điểm đo được). Điểm `som`/`tre` → lỗi kỹ thuật "phụ đề lệch lời ở giây `start`, `offset` …". **`coverage` < 0,5 = chưa kiểm được**, không phải đạt: tự kiểm 5 điểm bằng khung hình ở lúc bắt đầu nói. Lấy 5 đoạn rải đều trong `segments` của `<P>/_kiemduyet/transcript.json` (lời của chính file `<X>`), mỗi đoạn `t` = `start`:
+  ```bash
+  ffmpeg -hide_banner -loglevel error -y -ss <t − 0.15> -i "<X>" -frames:v 1 "<P>/_kiemduyet/pd-<i>-a.png" && ffmpeg -hide_banner -loglevel error -y -ss <t + 0.3> -i "<X>" -frames:v 1 "<P>/_kiemduyet/pd-<i>-b.png"
+  ```
+  Khung `b` phải hiện chữ đầu của đoạn đó; khung `a` chưa hiện chữ của câu đó. Điểm nào sai → lỗi kỹ thuật "phụ đề lệch lời ở giây t". Không nhìn ra được → cờ 8. Ghi `coverage` và cách đã kiểm vào `log`. Rồi ở chính 5 giây đó: chữ phụ đề trên khung, và lời đã chép quanh t ±0,5 giây phải cùng nghĩa. Phụ đề phải chạy từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. Vùng an toàn: `cd "<P>" && npx --yes hyperframes@0.9.77 check`; có `outside_safe_zone` → lỗi kỹ thuật. Trên khung: chữ phải nằm trong y 288–1246, x 120–880 (dưới y 840 thì x 120–780).
 
 ## Bước 5b: Ảnh bìa
 
@@ -117,7 +121,7 @@ Mở `<B>` bằng Read, ở cỡ thật và hình dung thu nhỏ trong lưới h
 
 ## Bước 6: Bản cuối
 
-Kiểm **nhanh** chỉ khi đủ cả bốn, ghi `final.mode` = `nhanh`:
+`nhap.json` có `source: "studio"` (bản chủ kênh xuất từ Studio) hoặc `inputs: null` → **luôn** kiểm đầy đủ `<F>`, không bao giờ kiểm nhanh. Còn lại, kiểm **nhanh** chỉ khi đủ cả bốn, ghi `final.mode` = `nhanh`:
 
 1. `inputs` của `renders/cuoi.json` = `inputs` của `renders/nhap.json` = dấu dự án tính bây giờ.
 2. `duration` của hai file lệch ≤ 0,05 s (`ffprobe -v error -show_entries format=duration -of csv=p=0 "<F>"`).
@@ -135,10 +139,12 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
  "file": "<N>", "sha256": "<mã băm N>", "inputs": "<dấu dự án>", "duration": 58.2,
  "flags": [{"flag": 4, "at": 12, "note": "biển số xe máy bên phải, giây 12–14, khối che chưa phủ giây 12"}],
  "technical": {"ok": true, "width": 1080, "height": 1920, "fps": 30, "hasAudio": true, "duration": 58.2, "errors": [], "warnings": []},
- "final": {"file": "<F>", "sha256": "<mã băm F>", "inputs": "<dấu dự án>", "duration": 58.2, "mode": "nhanh", "pass": true, "checkedAt": "…", "technical": {"ok": true}}}
+ "final": {"file": "<F>", "sha256": "<mã băm F>", "inputs": "<dấu dự án>", "duration": 58.2, "mode": "nhanh", "pass": true, "checkedAt": "…", "technical": {"ok": true},
+           "cover_sha256": "<mã băm B>", "caption_sha256": "<mã băm caption.txt>"}}
 ```
 
 - Mỗi cờ một phần tử, `at` là giây trong clip, `note` nói rõ thấy gì, ở đâu, để Dựng sửa được ngay.
+- `final.cover_sha256`, `final.caption_sha256`: mã băm `cover.jpg` và `caption.txt` đúng như lúc em xem và quét (Điều phối so lại khi chủ kênh báo đã đăng TikTok).
 - `pass` = `flags` rỗng **và** `technical.ok`. `final.pass` = bản cuối đạt Bước 6 (kiểm nhanh đạt, hoặc kiểm đầy đủ không thêm cờ và kỹ thuật đạt).
 - Mỗi lần kiểm ghi đè `review.json`. Xoá `<P>/_kiemduyet` sau khi ghi xong.
 - Trả đúng một khối JSON dạng chung của mọi vai:
@@ -165,7 +171,8 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
 | "Mặt người lạ ở xa thôi" | Nhìn rõ nét mặt ở khung đầy đủ thì là cận cảnh |
 | "Máy quét sạch rồi" | Máy chỉ bắt từ và số. Lời hứa bằng chữ thường em phải tự đọc |
 | "Phân cảnh không ghi rủi ro này" | Em là cửa cuối. Thấy là cờ |
-| "Bản cuối giống bản nháp, khỏi so" | Chỉ được kiểm nhanh khi đủ bốn điều của Bước 6 |
+| "Bản cuối giống bản nháp, khỏi so" | Chỉ được kiểm nhanh khi đủ bốn điều của Bước 6, và không bao giờ với bản Studio |
+| "`caption-sync-check` không báo lệch" | `coverage` < 0,5 là chưa đo được. Tự xem 5 điểm |
 | "Clip trễ lịch, cho qua lần này" | Trễ một ngày sửa được. Đăng nhầm thì không rút lại được |
 | "Xem tờ đầu với tờ cuối là đủ" | Phải xem mọi tờ. Thiếu một tờ = chưa kiểm = cờ 8 |
 | "Bìa là ảnh tĩnh, khỏi kiểm cờ" | Bìa ở trên lưới hồ sơ mãi. Cùng tám cờ, cùng luật |
