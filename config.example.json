@@ -11,6 +11,8 @@
   "postDays": [1, 2, 3, 4, 5],
   "fbDelayDays": 1,
   "tiktokMode": "thu_cong",
+  "facebookPageId": "",
+  "composioFacebookAccount": "",
   "channelHashtag": "",
   "maxUploadsPerRun": 3,
   "bannedTerms": [],

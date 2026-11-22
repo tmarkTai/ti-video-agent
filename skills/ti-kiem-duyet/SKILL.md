@@ -15,7 +15,7 @@ Em **chỉ báo cáo**: không sửa `index.html`, phụ đề, `clip.json`, kh�
 
 `REPO` có trong lời giao việc; không có thì `cd "$(readlink ~/.claude/skills/ti-kiem-duyet)/../.." && pwd`. Thay `REPO`, `<P>` (= `<workDir>/<mã>`), `<X>` (file đang kiểm) trong mọi lệnh bằng đường dẫn tuyệt đối (biến shell không giữ giữa các lần gọi Bash).
 
-- **Hai file.** `<N>` = `<P>/renders/nhap.mp4` (bản nháp, kèm `renders/nhap.json`): kiểm **đầy đủ** (Bước 1–5 với `<X>` = `<N>`). `<F>` = cột `File cuối` (`Xuất ra/…/clip.mp4`, file sẽ được đăng; bản sao của `renders/cuoi.mp4`, kèm `renders/cuoi.json`): kiểm theo Bước 6. Thiếu file nào hoặc thiếu `nhap.json`/`cuoi.json` → `ok:false`, `next` = `Đang dựng`, `log` nêu file thiếu.
+- **Hai file.** `<N>` = `<P>/renders/nhap.mp4` (bản nháp, kèm `renders/nhap.json`): kiểm **đầy đủ** (Bước 1–5 với `<X>` = `<N>`). `<F>` = cột `File cuối` (`Xuất ra/…/clip.mp4`, file sẽ được đăng; bản sao của `renders/cuoi.mp4`, kèm `renders/cuoi.json`): kiểm theo Bước 6. **Bản cắt Facebook** (lời giao việc nói `<P>` = `<workDir>/<mã>-fb`): `<F>` = `clip-facebook.mp4` cùng thư mục `File cuối`; kiểm đầy đủ y như một clip, `review.json` ghi vào `<workDir>/<mã>-fb/` (hợp đồng, mục "Bản cắt riêng cho Facebook"). Thiếu file nào hoặc thiếu `nhap.json`/`cuoi.json` → `ok:false`, `next` = `Đang dựng`, `log` nêu file thiếu.
 - `giai_doan` và các dòng `Nhật ký` của mã có trong lời giao việc (tab `Cấu hình` thắng `config.json`).
 - `<B>` = `cover.jpg` cạnh `<F>` (ảnh bìa): kiểm ở Bước 5b.
 - Mọi file tạm vào `<P>/_kiemduyet/`. Bắt đầu bằng `rm -rf "<P>/_kiemduyet" && mkdir -p "<P>/_kiemduyet"`.
@@ -77,7 +77,10 @@ const scan = (...a) => { try { return JSON.parse(execFileSync("node", [`${REPO}/
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), quyet = clip.nhay_cam ?? [];
 const hits = scan(`${P}/_kiemduyet`, ...(existsSync(`${P}/compositions/captions.html`) ? ["--captions", `${P}/compositions/captions.html`] : []));
 const rong = `${P}/_kiemduyet/khong-loi.json`; writeFileSync(rong, '{"segments":[]}');
-const chu = [["title", clip.title], ["caption", clip.caption], ["caption.txt", existsSync(CAP) ? readFileSync(CAP, "utf8") : ""], ["bia.title", clip.bia?.title], ...(clip.hashtags ?? []).map((t, i) => [`hashtags[${i}]`, t])];
+const dec = (s) => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&"), html = existsSync(`${P}/index.html`) ? readFileSync(`${P}/index.html`, "utf8") : "";
+const trenHinh = [...html.matchAll(/data-variable-values='([^']*)'/g)].flatMap((m) => Object.entries(JSON.parse(dec(m[1])))).filter(([, v]) => typeof v === "string" && v.trim() && !v.startsWith("#")).map(([k, v]) => [`chữ trên hình ${k}`, v]);
+const chu = [["title", clip.title], ["caption", clip.caption], ["caption.txt", existsSync(CAP) ? readFileSync(CAP, "utf8") : ""], ["bia.title", clip.bia?.title], ...(clip.hashtags ?? []).map((t, i) => [`hashtags[${i}]`, t]),
+  ...(clip.hinh ?? []).map((x, i) => [`hinh[${i}].text`, x.text]), ...trenHinh];
 for (const [where, t] of chu) if (typeof t === "string" && t.trim()) hits.push(...scan(rong, "--text", t).map((h) => ({ ...h, where })));
 const { classifyReviewHits } = await import(`${REPO}/scripts/lib/sensitive.mjs`);
 const r = classifyReviewHits(hits, quyet), NHAN = { log: "log", giu: "giữ", ky_thuat: "KỸ THUẬT", co9: "CỜ 9" };
@@ -88,7 +91,7 @@ JS
 ```
 
 - Hit dừng clip theo `action` (`canh_bao`, `de_nghi_che`, mọi tier); `chi_ghi_chu` → dòng `log`, chỉ ghi vào `log`. Đối chiếu bằng `classifyReviewHits` (`scripts/lib/sensitive.mjs`): mỗi pattern, lời và phụ đề đếm riêng theo thứ tự thời gian; chỉ bấy nhiêu lần bằng số mục `giu` của pattern đó được `giữ`.
-- `CỜ 9` → cờ 9 (`note` = cụm, nguồn, giây, lý do). Hit **chữ** (`source` `text`: tiêu đề, caption, `caption.txt`, hashtag, bìa) luôn là `CỜ 9`, `note` ghi "giao Biên kịch viết lại <chỗ>"; `giu` không bao giờ áp cho chữ, và đó không bao giờ là lỗi kỹ thuật của Dựng.
+- `CỜ 9` → cờ 9. Hit của lời hay phụ đề: phần tử `flags` ghi thêm `pattern`, `source`, `at` = giây đầu, `end` = giây cuối (giây timeline của file đang kiểm), `note` = cụm, nguồn, lý do; Biên kịch dùng chúng để ghi quyết khi chủ kênh trả lời `Sửa`. Hit **chữ** (`source` `text`: tiêu đề, caption, `caption.txt`, hashtag, bìa, và mọi chữ trên hình: `hinh[].text`, thẻ tiêu đề, thẻ số liệu, thẻ kết, chữ lớn trong `data-variable-values`) luôn là `CỜ 9`, `note` ghi "giao Biên kịch viết lại <chỗ>" (chữ của `kenh.json`: "chủ kênh sửa kenh.json"); `giu` không bao giờ áp cho chữ, và đó không bao giờ là lỗi kỹ thuật của Dựng.
 - `KỸ THUẬT` → lỗi kỹ thuật "chưa che/cắt từ nhạy cảm <cụm> ở giây …" (`technical.ok` = `false`, `next` = `Đang dựng`): lời hay phụ đề còn nhiều lần hơn số `giu`, mà chủ kênh đã quyết `che`/`cat` cho cụm đó.
 - `CỜ 8` (mã 2: thiếu `sensitiveList` hay còn PLACEHOLDER) → cờ 8 "chưa có danh sách từ nhạy cảm".
 
@@ -113,15 +116,15 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 | Cờ | Phép thử | Cờ khi |
 |---|---|---|
-| 1 | Bước 3, cộng chữ và logo nhìn thấy trong khung (biển hiệu, áo, màn hình, giấy) nhắc tên công ty, sản phẩm, thu nhập, lời hứa kết quả | Bất kỳ chỗ dính nào, kể cả chữ trên hình |
+| 1 | Bước 3, cộng chữ và logo nhìn thấy trong khung (biển hiệu, áo, màn hình, giấy) nhắc tên công ty, sản phẩm, thu nhập, lời hứa kết quả. `giai_doan` = `an_danh`: đọc từng câu của lời, phụ đề, caption, chữ trên hình, bìa tìm mọi lời mời tham gia, tuyển, "làm cùng Ti" (hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc | Bất kỳ chỗ dính nào, kể cả chữ trên hình. Lời mời ở giai đoạn `an_danh`: luôn cờ 1, **kể cả khi `thuong_mai` = `true`** |
 | 2 | Mọi khung: tài liệu nội bộ, đề thi, slide, màn hình hệ thống | Còn thấy được bất kỳ phần nào, dù không đọc được chữ |
 | 3 | `giai_doan` = `an_danh`: mọi khung, tìm mặt chủ kênh, kể cả nghiêng, mắt, nửa mặt, phản chiếu (gương, kính, màn hình tắt, cửa kính), ảnh trên màn hình. So với ảnh trong `<docsDir>/mat-chu-kenh/`; không có thư mục đó thì **mọi** mặt người lớn thấy rõ trong khung kiểu tự quay coi là có thể là chủ kênh | Thấy ở bất kỳ khung nào, dù một khung (không chắc: thêm cờ 8) |
 | 4 | Mọi khung: số tài khoản, số thẻ, mã QR (kể cả một phần), mã vạch, biển số xe, giấy tờ tuỳ thân, mặt người lạ ở cận cảnh | Đọc được, quét được, hay nhận ra được người |
 | 5 | `clip.json` `voice` = `ai`, hoặc có đoạn giọng tổng hợp | Luôn luôn (`log` ghi "bật nhãn AI" cho Đăng bài) |
 | 6 | Luồng 2 (`flow` = 2) mà `Nhật ký` (trong lời giao việc) chưa có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` và ô `Duyệt` của mã chưa là `Duyệt`. Luồng 1: so lời đã chép với `Kịch bản` đã duyệt: `doc_kich_ban` khác nghĩa ở câu nào; `noi_tu_nhien` có ý không thuộc ý chính nào | Có ý mới hoặc khác nghĩa |
 | 7 | Chữ `lowConfidence` của lời đã chép ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
-| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; chưa có danh sách từ nhạy cảm (`sensitiveList` thiếu hay còn PLACEHOLDER, Bước 3); nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true`; lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
-| 9 | Bước 3, phần từ nhạy cảm: hit `canh_bao`/`de_nghi_che` (mọi tier) của lời, phụ đề mà quá số `giu` của chủ kênh cho cụm đó; mọi hit như vậy ở tiêu đề, caption, `caption.txt`, bìa, hashtag | Có dòng `CỜ 9`. Không bao giờ sửa bằng khối che hình; chủ kênh quyết (chữ: Biên kịch viết lại) |
+| 8 | Mọi điều ở trên em không chắc; thiếu file đầu vào; `bannedTerms` trống; chưa có danh sách từ nhạy cảm (`sensitiveList` thiếu hay còn PLACEHOLDER, Bước 3); nhạc át lời; hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); giai đoạn `lo_dien`: lời hay caption mời tham gia, mua, làm việc với công việc của chủ kênh mà `clip.json.thuong_mai` chưa là `true` (giai đoạn `an_danh`: cờ 1, xem trên); lời khuyên mua sản phẩm hay lời khuyên tâm lý; `<F>` có logo của một app (không phải bản gốc sạch) | Bất kỳ nghi ngờ nào |
+| 9 | Bước 3, phần từ nhạy cảm: hit `canh_bao`/`de_nghi_che` (mọi tier) của lời, phụ đề mà quá số `giu` của chủ kênh cho cụm đó; mọi hit như vậy ở tiêu đề, caption, `caption.txt`, bìa, hashtag, chữ trên hình | Có dòng `CỜ 9`. Không bao giờ sửa bằng khối che hình; chủ kênh quyết (chữ: Biên kịch viết lại) |
 
 **Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường (hợp đồng). Không gắn cờ 8 chỉ vì "người quen có thể nhận ra khu này".
 
@@ -204,7 +207,7 @@ Thiếu một điều → kiểm **đầy đủ** `<F>` (Bước 1–5 với `<X
 | "Clip trễ lịch, cho qua lần này" | Trễ một ngày sửa được. Đăng nhầm thì không rút lại được |
 | "Xem tờ đầu với tờ cuối là đủ" | Phải xem mọi tờ. Thiếu một tờ = chưa kiểm = cờ 8 |
 | "Bìa là ảnh tĩnh, khỏi kiểm cờ" | Bìa ở trên lưới hồ sơ mãi. Cùng tám cờ, cùng luật |
-| "Mời vào nhóm thôi, đâu phải quảng cáo" | Mời tham gia công việc của chủ kênh là nội dung thương mại. Thiếu `thuong_mai` = cờ 8 |
+| "Mời vào nhóm thôi, đâu phải quảng cáo" | Mời tham gia công việc của chủ kênh là nội dung thương mại. Giai đoạn `an_danh`: cờ 1, `thuong_mai` không cứu được. `lo_dien` mà thiếu `thuong_mai`: cờ 8 |
 | "Từ nhạy cảm này nghe cũng bình thường" | Chủ kênh quyết từng hit, không phải em. Không có `giu` của chủ kênh = cờ 9 |
 | "Sửa giúp cái khối che cho nhanh" | Em chỉ báo. Sửa là việc của Dựng; tự sửa thì không còn ai kiểm |
 

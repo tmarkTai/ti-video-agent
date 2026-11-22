@@ -11,7 +11,7 @@ Với mỗi dòng `Chờ anh`/`Lỗi`, tìm dòng `Nhật ký` `dung_cho` mới 
 
 Mỗi câu trả lời, theo thứ tự:
 
-1. Nối `Nhật ký`: `Việc` = `anh_quyet`, `Kết quả` = Duyệt/Sửa/Bỏ, `Ghi chú` = `<Chờ vì> | <ghi chú của chủ kênh>`; chỉ với `kiem_duyet` + `Duyệt`: thêm ` | accepted=` + JSON một dòng `{"sha256":"<review.json.sha256>","flags":[<số cờ của review.json.flags, số nguyên, tăng dần>]}`.
+1. Nối `Nhật ký`: `Việc` = `anh_quyet`, `Kết quả` = Duyệt/Sửa/Bỏ, `Ghi chú` = `<Chờ vì> | <ghi chú của chủ kênh>`; chỉ với `kiem_duyet` + `Duyệt`: thêm ` | accepted=` + JSON một dòng `{"sha256":"<review.json.sha256>","flags":[<số cờ của review.json.flags, số nguyên, tăng dần>]}`. Câu hỏi về bản cắt Facebook (`Câu hỏi` mở đầu bằng "Bản Facebook:"): `Mã` của dòng `Nhật ký` = `<mã>-fb`, `review.json` là của `<workDir>/<mã>-fb/`.
 2. Làm đúng ô của bảng (dưới). Mọi lần đổi `Trạng thái` qua `canTransition(từ, sang, Trạng thái trước)`.
 3. Xoá ô `Anh quyết` (để trống). Không đụng `Ghi chú của anh`. Xoá `Chờ vì`, `Câu hỏi` khi dòng đi tiếp; dòng dừng lại thì làm mục "Dừng một dòng" của SKILL.md (ghi `dung_cho` mới).
 
@@ -19,12 +19,12 @@ Mỗi câu trả lời, theo thứ tự:
 
 | Ô của bảng | Em làm |
 |---|---|
-| `kiem_duyet` Duyệt | `Trạng thái trước` phải là `Đang dựng`; `review.json.sha256` = `sha256` của `renders/nhap.json` và `review.final.pass` = `true` (không thì hỏi lại) → xoá `Cờ` → `Sẵn sàng`. Clip là mẫu đầu tiên: nối thêm một dòng `Việc` = `mau_duyet`, `Ghi chú` = khoá, cho mỗi kiểu mới của clip |
-| `kiem_duyet` Sửa | → `Đang dựng`; ghi chú về lời, tiêu đề, caption → giao `ti-bien-kich` `viet_kich_ban` trước. Rồi luật nguyên liệu (Luật cứng 10) trước khi giao `ti-dung` |
-| `ke_hoach` Duyệt (trước = `Chờ duyệt kế hoạch`) | Gỡ cờ 6 → `Đã duyệt`. Cùng lượt: có `clip.json` và thư mục đã gán → `Có clip thô`, rồi như mọi dòng `Có clip thô` |
-| `ke_hoach` Duyệt (trước = `Đã duyệt`/`Có clip thô`, sau `bo_nguyen_lieu`) | → `Trạng thái trước`; nối `Nhật ký` `nguyen_lieu` `<mã>#<STT> bỏ, kế hoạch đã sửa`; ghi `Nhận xét` của dòng nguyên liệu = "Đã bỏ: kế hoạch đã sửa" |
+| `kiem_duyet` Duyệt | `Trạng thái trước` phải là `Đang dựng`; `review.json.sha256` = `sha256` của `renders/nhap.json` và `review.final.pass` = `true` (không thì hỏi lại) → xoá `Cờ` → `Sẵn sàng`. Clip có bản cắt Facebook (`<workDir>/<mã>-fb/` có): chỉ `Sẵn sàng` khi bản kia cũng đạt hoặc đã được chấp nhận; chưa thì → `Đang dựng` để làm tiếp bản kia. Clip là mẫu đầu tiên: nối thêm một dòng `Việc` = `mau_duyet`, `Ghi chú` = khoá, cho mỗi kiểu mới của clip |
+| `kiem_duyet` Sửa | → `Đang dựng`. `review.json.flags` có cờ 9 của lời hay phụ đề (`note` không phải "giao Biên kịch viết lại") → giao `ti-bien-kich` `ghi_nhay_cam` trước, kèm các phần tử cờ 9 đó của `review.json.flags` (cụm, nguồn, giây timeline), ghi chú của chủ kênh và mọi dòng `Nguyên liệu` của mã; khối trả về `Chờ anh` (còn hit chưa quyết) → dừng lại, `Chờ vì` = `nhay_cam` (trước = `Đang dựng`). Ghi chú về lời, tiêu đề, caption, chữ trên hình → giao `ti-bien-kich` `viet_kich_ban` trước. Rồi luật nguyên liệu (Luật cứng 10) trước khi giao `ti-dung` |
+| `ke_hoach` Duyệt (trước = `Chờ duyệt kế hoạch`, dòng luồng 2: `clip.json.flow` = 2) | Gỡ cờ 6 → `Đã duyệt`. Cùng lượt: có `clip.json` và thư mục đã gán → `Có clip thô`, rồi như mọi dòng `Có clip thô` |
+| `ke_hoach` Duyệt (trước = `Chờ duyệt kế hoạch` luồng 1, `Đã duyệt` hay `Có clip thô`, sau `bo_nguyen_lieu`) | → `Trạng thái trước`; nối `Nhật ký` `nguyen_lieu` `<mã>#<STT> bỏ, kế hoạch đã sửa`; ghi `Nhận xét` của dòng nguyên liệu = "Đã bỏ: kế hoạch đã sửa" |
 | `ke_hoach` Sửa | Giữ `Chờ anh`; giao `ti-bien-kich` `sua_ke_hoach` (hoặc `bo_nguyen_lieu` lần nữa) kèm ghi chú; khối trả về → dừng lại với `Câu hỏi` mới |
-| `nhay_cam` Duyệt / Sửa | Giao `ti-bien-kich` `ghi_nhay_cam` kèm `Câu hỏi` lúc dừng, câu trả lời, `Ghi chú của anh` và **mọi dòng `Nguyên liệu` của mã** (tên cột: giá trị; Biên kịch cần chúng để tính `thu_lai_stt`). Khối trả về `next` = `Trạng thái trước` → về đó (dòng `thu_lai` trong `outputs.nguyen_lieu` mở như mọi dòng; Luật cứng 10); `Chờ anh` (còn mục chưa quyết) → dừng lại với `Câu hỏi` mới |
+| `nhay_cam` Duyệt / Sửa | Giao `ti-bien-kich` `ghi_nhay_cam` kèm `Câu hỏi` lúc dừng, câu trả lời, `Ghi chú của anh` và **mọi dòng `Nguyên liệu` của mã** (tên cột: giá trị; Biên kịch cần chúng để tính `thu_lai_stt`). Khối trả về `next` = `Trạng thái trước` → về đó (dòng `thu_lai` trong `outputs.nguyen_lieu` mở như mọi dòng; Luật cứng 10); về `Đang dựng` thì giao `ti-dung` `edit` (quyết mới cần dựng lại), không giao Kiểm duyệt bản cũ. `Chờ anh` (còn mục chưa quyết) → dừng lại với `Câu hỏi` mới |
 | `hoi` Duyệt, `can_dang_nhap` Duyệt, `loi` Duyệt | → `Trạng thái trước`, giao vai của trạng thái đó kèm ghi chú |
 | Bỏ trước bước đăng (`kiem_duyet`, `ke_hoach`, `nhay_cam`, `hoi` với trước từ `Chờ duyệt kế hoạch` tới `Đang dựng`) | → `Ý tưởng`, `Lý do` = lý do chủ kênh ghi |
 | Bỏ ở bước đăng (`hoi`, `can_dang_nhap` với trước từ `Sẵn sàng`): "dừng ở đây" | → `Lỗi`, `Lý do` = "chủ kênh dừng clip này", `Chờ vì` = `loi`. Không đăng thêm gì |
@@ -53,7 +53,8 @@ Giá trị so sánh của một dòng là dòng `Nhật ký` `nguyen_lieu` `<mã
 
 - `Sẽ làm lại` → nối `Nhật ký`, giữ dòng, nhắc theo `Hạn`.
 - `Dùng luôn` → `Trạng thái` = `Dùng luôn`, `Cập nhật lúc`, `Nhật ký` `<mã>#<STT> dùng luôn: <Nhận xét>`.
-- `Bỏ` → giao `ti-bien-kich` `bo_nguyen_lieu` kèm dòng đó. Khối trả về `next` = `Chờ anh`, `Chờ vì` = `ke_hoach`: dừng dòng `Tiến độ` (trước = trạng thái hiện tại). Không đổi `Trạng thái` nào khác.
+- `Bỏ` → giao `ti-bien-kich` `bo_nguyen_lieu` kèm dòng đó. Khối trả về `next` = `Chờ anh`, `Chờ vì` = `ke_hoach`: dừng dòng `Tiến độ` (trước = trạng thái hiện tại, kể cả `Chờ duyệt kế hoạch`). Không đổi `Trạng thái` nào khác.
+- **Dòng thu lại** (STT bằng `thu_lai_stt` của một mục `nhay_cam` có `quyet` = `thu_lai` mà chưa có `thay_bang`) nhận `Bỏ`, hay `Dùng luôn` khi `File` trống: chủ kênh không thu lại được. Không giao `bo_nguyen_lieu`, không giao lại `viet_kich_ban`. Giao `ti-bien-kich` `ghi_nhay_cam` kèm "thu lại không được: `<mã>#<STT>` `Bỏ`|`Dùng luôn`"; nó đổi `quyet` của mục đó thành `cat` (`Bỏ`) hay `giu` (`Dùng luôn`). Rồi nối `Nhật ký` `nguyen_lieu` `<mã>#<STT> không thu lại: cat` (hay `: giu`). `Dùng luôn`: `Trạng thái` = `Dùng luôn` như trên. `Bỏ`: `Nhận xét` = "Đã bỏ: cắt câu cũ" (dòng đóng bằng dòng `Nhật ký` đó). Dòng `Tiến độ` không đổi trạng thái.
 
 Rồi xoá ô `Anh quyết` của dòng nguyên liệu. Dòng nhận một file mới (Phân cảnh trả `file` mới): xoá giá trị còn sót trong ô đó, nối dòng `mở` mới nếu dòng mở lại.
 

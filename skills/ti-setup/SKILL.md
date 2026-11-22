@@ -82,6 +82,24 @@ mkdir -p "<driveMedia>/Video thô" "<driveMedia>/Video mẫu" "<driveMedia>/Xu�
 
 Tên kênh không ghi vào `config.json`; chúng vào tab `Cấu hình` ở bước 4.
 
+**Câu 10: danh sách từ nhạy cảm với nền tảng (`sensitiveList`).** Không có danh sách thì Biên kịch không hỏi được chỗ nhạy cảm nào và Kiểm duyệt gắn cờ 8 cho mọi clip. Hỏi chủ kênh đã có file danh sách riêng chưa (dạng ở hợp đồng, mục "Từ nhạy cảm với nền tảng").
+
+- Có file của chủ kênh → dùng đúng file đó, không chép.
+- `<docsDir>/tu-nhay-cam.json` đã có → dùng nó, không chép đè.
+- Chưa có → chép mẫu trung tính của repo vào `docsDir`:
+  ```bash
+  test -e "<docsDir>/tu-nhay-cam.json" && echo "ĐÃ CÓ, KHÔNG CHÉP ĐÈ" || cp "REPO/examples/tu-nhay-cam.mau.json" "<docsDir>/tu-nhay-cam.json"
+  ```
+- Không có file nào (chủ kênh nói có mà không đưa được, hay thiếu file mẫu) → **dừng, hỏi chủ kênh**, không đi tiếp sang bước 4.
+
+Ghi `{"sensitiveList":"<đường dẫn file>"}` bằng lệnh ghi khoá ở trên. Rồi nói rõ với chủ kênh: **danh sách cần chủ kênh rà lại.** File mẫu chỉ có cụm ví dụ, không bắt được gì thật; đọc cho chủ kênh từng nhóm (`category`), `tier` và `action` (`canh_bao`, `de_nghi_che`: dừng clip để chủ kênh quyết; `chi_ghi_chu`: chỉ ghi chú), và ghi lại cụm nào cần thêm, bớt. Chủ kênh chưa rà xong thì ghi "Chưa" ở dòng 1.4b của bảng kiểm giai đoạn 1.
+
+**Kiểm câu 10** (thoát 0, in `{"hits":[],…}`):
+
+```bash
+printf '{"segments":[]}' > "<workDir>/_setup-rong.json" && node "REPO/scripts/sensitive-scan.mjs" "<workDir>/_setup-rong.json" --text "thử"; echo "mã $?"; rm -f "<workDir>/_setup-rong.json"
+```
+
 **Kiểm:** lệnh sau in cấu hình, không còn chữ `PLACEHOLDER` trừ `sheetId` (bước 4) và `telegram` (bước 7); `bannedTerms` có ít nhất một từ; `modelPath` trỏ tới file có thật; bốn thư mục trên tồn tại.
 
 ```bash
@@ -109,9 +127,11 @@ node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'
 
 Qua Composio (ToolSearch `COMPOSIO_MANAGE_CONNECTIONS`): kết nối toolkit `facebook` nếu chưa có (chủ kênh tự đăng nhập ở trang Meta mở ra, chọn đúng Page và cho quyền đăng). Chạy `FACEBOOK_LIST_MANAGED_PAGES` bằng `COMPOSIO_MULTI_EXECUTE_TOOL`, đưa danh sách tên trang cho chủ kênh chọn.
 
-Ghi vào tab `Cấu hình`: `page_facebook` = mã số (id) của trang, `ten_page_facebook` = tên hiển thị.
+Kết nối Composio có thể có nhiều tài khoản Facebook (mỗi lần kết nối lại sinh thêm một). Chạy `FACEBOOK_LIST_MANAGED_PAGES` với từng tài khoản (`COMPOSIO_REMOTE_WORKBENCH`, `run_composio_tool("FACEBOOK_LIST_MANAGED_PAGES", {}, account=<tên tài khoản>)`) và chọn tài khoản thấy đúng trang đó.
 
-**Kiểm:** chạy lại `FACEBOOK_LIST_MANAGED_PAGES`, thấy trang có đúng id đã ghi.
+Ghi vào `config.json` (lệnh ghi khoá ở bước 3): `{"facebookPageId":"<id của trang>","composioFacebookAccount":"<tên tài khoản thấy trang>"}`. `facebookPageId` là nguồn duy nhất của mã trang khi đăng. Ghi vào tab `Cấu hình`: `page_facebook` = cùng id đó (chỉ để chủ kênh đọc), `ten_page_facebook` = tên hiển thị. Các kết nối Facebook thừa: **hỏi chủ kênh trước khi gỡ**, không tự gỡ.
+
+**Kiểm:** chạy lại `FACEBOOK_LIST_MANAGED_PAGES` với `account` = `composioFacebookAccount`, thấy trang có đúng id `facebookPageId`.
 
 ## Bước 6: TikTok
 
@@ -229,8 +249,9 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.2 | `install.sh` mã 0; model chép lời có ở `modelPath` | | |
 | 1.3 | Skill `ti-*` và HyperFrames đã có | | |
 | 1.4 | `config.json` đủ khoá, không còn PLACEHOLDER | | |
+| 1.4b | `sensitiveList` trỏ tới file có thật, lệnh kiểm câu 10 mã 0; chủ kênh đã rà danh sách | | |
 | 1.5 | Sheet 6 tab, tiêu đề khớp hợp đồng | | |
-| 1.6 | Fanpage Facebook đã chọn | | |
+| 1.6 | Fanpage Facebook đã chọn; `facebookPageId`, `composioFacebookAccount` có trong `config.json` | | |
 | 1.7 | `tiktokMode` đã chọn; `thu_cong`: chủ kênh mở được TikTok Studio; `trinh_duyet`: chủ kênh đã nghe rủi ro Điều khoản và `--dry-run` mã 0 | | |
 | 1.8 | `notify.mjs` gửi được, chủ kênh nhận tin | | |
 | 1.9 | Hồ sơ nhân vật đã duyệt | | |

@@ -58,6 +58,25 @@ test -f "$DOCS/kenh.json" && cp "$DOCS/kenh.json" "$P/data/kenh.json" || echo "T
 
 Có `<docsDir>/template/` thì đó là khuôn riêng của kênh. Không bao giờ sửa khuôn gốc. `THIẾU kenh.json` → dừng, `ok:false`, `needs_owner` "thiếu kenh.json (chạy lại ti-setup)". Lịch sử có lượt của chủ kênh → bỏ dòng `cp` (mục 1).
 
+## 2b. Bản cắt riêng cho Facebook (chỉ khi Điều phối giao "bản cắt Facebook")
+
+Chỉ khi chủ kênh đã quyết khác nhau theo nền tảng: `clip.json.nhay_cam` của mã có `quyet_facebook` khác `quyet` (hợp đồng, mục "Bản cắt riêng cho Facebook"). Em không bao giờ tự làm bản cắt. Dự án là `<workDir>/<mã>-fb`, một dự án đầy đủ; mỗi lượt `edit` của bản cắt tạo lại `clip.json` của nó từ `clip.json` của mã (mã đổi gì thì bản cắt theo):
+
+```bash
+node --input-type=module - "$WORK" "$MA" <<'JS'
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+const [WORK, MA] = process.argv.slice(2), goc = JSON.parse(readFileSync(`${WORK}/${MA}/clip.json`, "utf8"));
+const khac = (goc.nhay_cam ?? []).filter((h) => h.quyet_facebook && h.quyet_facebook !== h.quyet);
+if (!khac.length) { console.error("Không có quyet_facebook nào khác quyet: không làm bản cắt"); process.exit(3); }
+const fb = { ...structuredClone(goc), code: `${MA}-fb`, goc: MA, nen_tang: "facebook",
+  nhay_cam: (goc.nhay_cam ?? []).map(({ quyet_facebook, ...h }) => ({ ...h, quyet: quyet_facebook ?? h.quyet })) };
+mkdirSync(`${WORK}/${MA}-fb`, { recursive: true }); writeFileSync(`${WORK}/${MA}-fb/clip.json`, `${JSON.stringify(fb, null, 2)}\n`);
+console.log(JSON.stringify({ du_an: `${WORK}/${MA}-fb`, doi: khac.map((h) => `${h.pattern} @ ${h.inbox} ${h.start}: ${h.quyet} → ${h.quyet_facebook}`) }));
+JS
+```
+
+Mã 3 → dừng, `ok:false`, `log` "không có quyết riêng cho Facebook". Rồi đặt `MA="<mã>-fb"; P="$WORK/$MA"` và làm mục 1–10 như mọi dự án (mục 3b áp `quyet` mới: `cat` vào `scenes[].bo`). Khác ở mục 10: **chỉ** chép `renders/cuoi.mp4` vào thư mục gói của mã gốc thành `clip-facebook.mp4`; không ghi `clip.mp4`, `cover.jpg`, `caption.txt`, `xem-nhanh.mp4` của gói (chúng là của mã gốc). `outputs` không có `File cuối`; `log` ghi đường dẫn `clip-facebook.mp4`.
+
 ## 3. Media: hình, một file lời đã cắt, nhạc
 
 Chép hình (bản sao APFS, không symlink):
@@ -161,7 +180,7 @@ JS
 ```
 
 - `KHÔNG THẤY` → phụ đề ở đó khác lời (đã sửa tay, máy chép khác): tự sửa chữ đó trong `data/phu-de.json` theo cùng cách che, ghi `log`. Lỗi của `mask-voice` → dừng, `ok:false`, `log` nguyên văn.
-- Từ đã che (hay đã cắt) không bao giờ xuất hiện ở bìa, thẻ tiêu đề, chữ lớn hay chữ trên hình: thấy trong `clip.json.bia.title`, `title` hay `hinh[].text` → không tự sửa chữ, `outputs.can_bien_kich` = `"bia"`, `log` nêu cụm.
+- Mọi cụm của `nhay_cam` (che, cắt, **cả `giu`**) không bao giờ xuất hiện ở bìa, thẻ tiêu đề, chữ lớn, thẻ số liệu hay chữ trên hình (hợp đồng: chữ trên hình bị chặn cứng): thấy trong `clip.json.bia.title`, `title` hay `hinh[].text` → không tự sửa chữ, `outputs.can_bien_kich` = `"bia"`, `log` nêu cụm. Thẻ số liệu (`cat.json.stat`, em viết) không dùng cụm đó.
 - Che tiếng chỉ dùng cho `quyet` = `che` của chủ kênh, **không bao giờ** cho tám cờ an toàn (cờ 1, 7 trong lời vẫn cắt bằng `bo`).
 
 ## 4. Viết `data/cat.json`
@@ -281,7 +300,7 @@ npx --yes hyperframes@0.9.77 render --quality delivery --output renders/cuoi.mp4
 node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
 node "$REPO/scripts/project-fingerprint.mjs" "$P"     # fingerprint phải bằng $FP; khác → có gì đã đổi, xuất lại cả hai
 for k in nhap cuoi; do node -e 'const [f,o,i]=process.argv.slice(1),fs=require("fs"),{execFileSync:x}=require("child_process");const h=require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");const d=+x("ffprobe",["-v","error","-show_entries","format=duration","-of","csv=p=0",f],{encoding:"utf8"});fs.writeFileSync(o,JSON.stringify({file:f,sha256:h,duration:d,inputs:i,renderedAt:new Date().toISOString()},null,1))' "$P/renders/$k.mp4" "$P/renders/$k.json" "$FP"; done
-OUT="$MEDIA/Xuất ra/<Ngày đăng YYYY-MM-DD>_${MA}_<tên-ngắn>"; mkdir -p "$OUT"
+OUT="$MEDIA/Xuất ra/<Ngày đăng YYYY-MM-DD>_${MA}_<tên-ngắn>"; mkdir -p "$OUT"      # bản cắt Facebook: OUT = thư mục gói của mã gốc, chỉ chạy: cp renders/cuoi.mp4 "$OUT/clip-facebook.mp4"
 cp renders/cuoi.mp4 "$OUT/clip.mp4"; cp renders/bia.jpg "$OUT/cover.jpg"
 ffmpeg -hide_banner -loglevel error -y -i renders/cuoi.mp4 -vf scale=720:1280 -c:v libx264 -crf 28 -preset veryfast -c:a aac -b:a 96k "$OUT/xem-nhanh.mp4"
 node -e 'const c=require(process.argv[1]); process.stdout.write(c.caption+"\n\n"+c.hashtags.join(" ")+"\n")' "$P/clip.json" > "$OUT/caption.txt"
