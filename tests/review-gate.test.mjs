@@ -219,8 +219,9 @@ test("CLI: ok thoát 0; bị chặn thoát 3 kèm reason; --accepted nhận JSON
 
 test("m-5: final.pass chỉ đúng khi mọi cờ của bản cuối đều có trong cờ bản nháp và kỹ thuật đạt; finalPass tính đúng luật đó", async () => {
   const { finalPass } = await import("../scripts/lib/review-gate.mjs");
-  assert.equal(finalPass({ draftFlags: [1, 9], finalFlags: [9], technicalOk: true }), true);
-  assert.equal(finalPass({ draftFlags: [9], finalFlags: [9, 3], technicalOk: true }), false, "cờ mới ở bản cuối");
+  assert.equal(finalPass({ draftFlags: [1, 9], finalFlags: [9], technicalOk: true, mode: "nhanh" }), true);
+  assert.equal(finalPass({ draftFlags: [1, 9], finalFlags: [9], technicalOk: true }), false, "I-4: không ghi chế độ = so từng lần thấy; số trơn không có chỗ");
+  assert.equal(finalPass({ draftFlags: [9], finalFlags: [9, 3], technicalOk: true, mode: "nhanh" }), false, "cờ mới ở bản cuối");
   assert.equal(finalPass({ draftFlags: [9], finalFlags: [], technicalOk: false }), false, "kỹ thuật hỏng");
   assert.equal(finalPass({ draftFlags: [], finalFlags: [], technicalOk: true }), true);
   // Fix (minor): thiếu technicalOk thì không qua (đóng khi thiếu)
@@ -235,4 +236,32 @@ test("m-5: final.pass chỉ đúng khi mọi cờ của bản cuối đều có 
   assert.equal(rb.ok, false); assert.equal(rb.reason, "final_khong_dat");
   const c = await setup((r) => { r.pass = false; r.flags = [9]; r.final.flags = [9]; });
   assert.equal((await gate(c.P, c.F, { accepted: { sha256: c.review.sha256, flags: [9] } })).ok, true);
+});
+
+// I-4: bản cuối kiểm đầy đủ (day_du): mỗi cờ của bản cuối (số + chỗ/giờ) phải trùng một cờ bản nháp chủ kênh đã xem.
+test("I-4 finalPass day_du: cùng số cờ ở chỗ khác (giây lệch > 1 s, khác vật, khác chữ) là cờ mới; số trơn không có chỗ → không đạt", async () => {
+  const { finalPass } = await import("../scripts/lib/review-gate.mjs");
+  const draft = [{ flag: 4, at: 12, vat: "biển số xe máy" }, { flag: 9, source: "text", pattern: "vay" }];
+  const ok = (finalFlags) => finalPass({ draftFlags: draft, finalFlags, technicalOk: true, mode: "day_du" });
+  assert.equal(ok([{ flag: 4, at: 12.6, vat: "biển số xe máy" }]), true, "cùng chỗ (lệch ≤ 1 s)");
+  assert.equal(ok([{ flag: 4, at: 12.6 }, { flag: 9, source: "text", pattern: "vay" }]), true);
+  assert.equal(ok([]), true);
+  assert.equal(ok([{ flag: 4, at: 30 }]), false, "cùng số, giây khác: cờ mới");
+  assert.equal(ok([{ flag: 4, at: 12, vat: "biển số ô tô" }]), false, "cùng giây, khác vật");
+  assert.equal(ok([{ flag: 9, source: "text", pattern: "nợ" }]), false, "cùng số, chữ khác");
+  assert.equal(ok([4]), false, "số trơn: không biết chỗ → không đạt");
+  assert.equal(finalPass({ draftFlags: [4], finalFlags: [{ flag: 4, at: 12 }], technicalOk: true, mode: "day_du" }), false, "bản nháp không ghi chỗ → không đối chiếu được");
+  // kiểm nhanh: bản cuối chép cờ bản nháp, đối chiếu theo số như trước
+  assert.equal(finalPass({ draftFlags: draft, finalFlags: [4], technicalOk: true, mode: "nhanh" }), true);
+});
+
+test("I-4 cửa đăng: final day_du có cờ cùng số ở chỗ mới → final_co_moi dù final.pass ghi true", async () => {
+  const draftFlag = { flag: 4, at: 12, note: "biển số" };
+  const a = await setup((r) => { r.pass = false; r.flags = [draftFlag]; r.final.mode = "day_du"; r.final.flags = [{ flag: 4, at: 30, note: "biển số khác" }]; });
+  const ra = await gate(a.P, a.F, { accepted: { sha256: a.review.sha256, flags: [4] } });
+  assert.equal(ra.ok, false); assert.equal(ra.reason, "final_co_moi");
+  const b = await setup((r) => { r.pass = false; r.flags = [draftFlag]; r.final.mode = "day_du"; r.final.flags = [{ flag: 4, at: 12.4 }]; });
+  assert.equal((await gate(b.P, b.F, { accepted: { sha256: b.review.sha256, flags: [4] } })).ok, true);
+  const c = await setup((r) => { r.pass = false; r.flags = [draftFlag]; r.final.mode = "day_du"; r.final.flags = [4]; });
+  assert.equal((await gate(c.P, c.F, { accepted: { sha256: c.review.sha256, flags: [4] } })).reason, "final_co_moi");
 });
