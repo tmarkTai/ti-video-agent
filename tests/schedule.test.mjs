@@ -35,3 +35,21 @@ test("postTime sai định dạng báo lỗi", () => {
   assert.throws(() => postingSlots(2026, 12, { ...cfg, postTime: "7:30" }), /postTime/);
   assert.throws(() => postingSlots(2026, 12, { ...cfg, postTime: "abc" }), /postTime/);
 });
+
+test("chỉ có postTime thì cả hai nền tảng dùng chung", () => {
+  const s = postingSlots(2026, 12, { ...cfg, postTime: "10:15" });
+  assert.equal(s[0].tiktokAt, "2026-12-01T10:15:00+07:00");
+  assert.equal(s[0].facebookAt, "2026-12-02T10:15:00+07:00");
+});
+
+test("giờ TikTok và Facebook khác nhau", () => {
+  const c = { postDays: [1, 2, 3, 4, 5], fbDelayDays: 1, holidays: [], postTimeTiktok: "20:00", postTimeFacebook: "12:00" };
+  const s = postingSlots(2026, 12, c);
+  assert.equal(s[0].tiktokAt, "2026-12-01T20:00:00+07:00");
+  assert.equal(s[0].facebookAt, "2026-12-02T12:00:00+07:00");
+});
+
+test("giờ riêng sai định dạng báo lỗi nêu đúng khoá", () => {
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeFacebook: "9h" }), /postTimeFacebook/);
+  assert.throws(() => postingSlots(2026, 12, { ...cfg, postTimeTiktok: "9h" }), /postTimeTiktok/);
+});
