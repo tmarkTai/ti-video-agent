@@ -240,8 +240,8 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 | `title` | Từ `clip.json.title`: `text` = câu bỏ `[ ]`, `highlight` = cụm trong `[ ]`, `start` 0, `end` đặt vào một khoảng ngừng giữa hai từ trong 2,5–3,0 s. Lời liền mạch, không có khoảng ngừng nào trong 2,5–3,0 s: bỏ trống `end` (= 2,8 s); phụ đề bắt đầu đúng ở 2,8 s (`nap-phu-de` tự dời nhóm vắt qua) |
 | `cover` | Mục 6 |
 | `stat` | Chỉ khi `script` có một con số thật kèm nguồn rõ (`source` bắt buộc). Không bao giờ cho thu nhập, hoa hồng, lương |
-| `endcard` | `{"start": voiceDuration + 0.3}` (tự thêm người que vẫy tay) |
-| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng. Vị trí phụ đề theo mẫu đã duyệt: `data/kenh.json` có `captions` (vị trí chủ kênh duyệt một lần cho cả kênh, hợp đồng) thì lấy đúng `day_phu_de`, `co_chu` đó, không theo vùng y của nghiên cứu kênh; không có thì giữ mặc định của khuôn và ghi một dòng `log` "kenh.json chưa có captions đã duyệt, dùng mặc định khuôn" |
+| `endcard` | `{"start": voiceDuration + 0.3}` (tự thêm người que vẫy tay). Hình cuối (`video[]` hay cảnh `scenes[]` có người que, đồ vật hoặc chữ) phải kéo tới đúng `endcard.start`: hở quá 0,05 s là khung trống, `nap-cat --kiem` báo lỗi "hở hình … trước thẻ kết" |
+| `captions` | `{"day_phu_de": 692, "co_chu": 76}`; đổi theo bố cục người que (`references/nguoi-que.md`) hoặc khi phụ đề đè mặt/vật quan trọng. Vị trí phụ đề theo mẫu đã duyệt: `data/kenh.json` có `captions` (vị trí chủ kênh duyệt, hợp đồng) thì lấy đúng `day_phu_de`, `co_chu` đó, không theo vùng y của nghiên cứu kênh. `captions` có hai dạng: theo kiểu hình `{"canh": {…}, "nguoi_que": {…}}` thì clip có `video[]` lấy `canh`, clip chỉ có cảnh người que lấy `nguoi_que`; dạng phẳng `{"day_phu_de", "co_chu"}` dùng cho mọi clip. `nap-cat --kiem` cảnh báo khi `cat.json.captions` khác giá trị đã duyệt: lệch có lý do (phụ đề đè mặt) thì ghi `log`, không thì sửa cho khớp. Không có `captions` thì giữ mặc định của khuôn và ghi một dòng `log` "kenh.json chưa có captions đã duyệt, dùng mặc định khuôn" |
 
 | Đang nói | `pose` của `stickman[]` |
 |---|---|
@@ -250,6 +250,8 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 | "Đây này", chỉ vào con số, thẻ, từ khoá | `chi_tay` (chọn `side` để tay chỉ vào thứ đó) |
 | Khó, bí, lỡ sai, không biết | `gai_dau` |
 | Đậu, xong, tin vui | `gio_tay` |
+
+Bảng trên cho `stickman[]` và cảnh người que đều theo **cảm xúc của câu**, không theo chữ trong câu (luật đầy đủ cho cảnh người que: `references/nguoi-que.md`, "Chọn tư thế theo cảm xúc"). `gai_dau` đã có sẵn dấu hỏi trên đầu: không bao giờ kèm đồ vật `dau_hoi` (`--kiem` báo lỗi).
 
 `stickman[]`: mỗi lần 1,5–4 s, đúng lúc câu đó được nói; tổng ≤ 1/3 phần cảnh quay; không hiện khi tiêu đề đang chạy; không đổi tư thế hai lần trong một câu.
 
@@ -282,6 +284,8 @@ cd "$P" && mkdir -p renders && node tools/tao-bia.mjs --repo "$REPO" --cat data/
 Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` mà khung 0 cần). Mở `renders/bia.jpg` bằng Read: nhìn như người lướt lưới hồ sơ, chữ đọc được khi thu nhỏ. Mã 2 = bị từ chối, in lý do (lý do "không tìm thấy repo" = thiếu `--repo`: sửa lệnh, không phải lỗi dữ liệu):
 
 - Lý do về ảnh (quá sáng, người que chạm chữ): chọn khung `still` khác hoặc tư thế khác, chạy lại.
+- Dấu của dòng kề chạm nền nhấn: `tao-bia` tự giãn riêng khoảng dòng đó (in "giãn … px trên dòng N"; nếu khối chữ cao lên làm người que chạm chữ thì nó tự hạ cỡ chữ); vẫn chạm sau khi giãn tới 0,5 em thì báo lỗi kèm chữ bị chạm: lý do về chữ, như dưới.
+- Chữ không vừa vùng chữ: lỗi nêu dòng nào, rộng bao nhiêu px so với tối đa 804 px, để biết dòng nào cần rút: lý do về chữ, như dưới.
 - Lý do về chữ (quá 7 chữ, quá 3 chữ một dòng, thiếu hay thừa cụm nhấn, từ cấm, chữ "tuyển"): không tự sửa chữ. `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"bia"`, `log` = lý do nguyên văn (Điều phối giao Biên kịch sửa `clip.json.bia`).
 
 ## 7. Nạp vào dự án

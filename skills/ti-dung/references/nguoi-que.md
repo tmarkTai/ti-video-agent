@@ -15,10 +15,29 @@ Khuôn vẽ cảnh người que từ `cat.json.scenes` (mục "Clip chỉ có gi
 | `quay` | `video[]` phủ đúng khoảng đó (như mục 4 của SKILL.md) |
 | `nguoi_que` | một cảnh `scenes[]` `{start, end, bg: "nen", transition, figure: {pose, side, height?, floor?, enter}, props: [...], text?}`; không cần `video` trong khoảng đó |
 
-- Tên `pose` và `props[].name` phải đúng **nguyên văn** danh sách trong `README.md` của dự án (12 tư thế, 19 đồ vật). Sai tên thì `nap-cat --kiem` thoát mã 2 và in danh sách đúng; không bịa tên mới.
+- Tên `pose` và `props[].name` phải đúng **nguyên văn** danh sách trong `README.md` của dự án (12 tư thế, 20 đồ vật). Sai tên thì `nap-cat --kiem` thoát mã 2 và in danh sách đúng; không bịa tên mới.
 - Đổi từ cảnh quay sang cảnh người que: `transition: "gat"` và cho đoạn cảnh quay trước chạy dài thêm ~0,5 s qua `start` của cảnh (cảnh quay được phép trùng cảnh nền). Giữa hai cảnh người que liền nhau: `cut`.
 - Một đồ vật còn ở cảnh sau: lặp lại ở cảnh sau với `enter: "none"` và cùng `x, y, scale`; người que giữ tư thế thì `enter: "none"`.
 - `text.big` (≤ 60 ký tự) chỉ khi phụ đề ở vị trí mặc định (thấp), và chỉ cho một con số hay một cụm then chốt đã nói.
+- Cảnh nằm dưới thẻ tiêu đề (từ 0 s tới `title.end`) chỉ có nền: `figure: null`, không đồ vật. Người que, đồ vật hay `stickman[]` chạm hộp chữ tiêu đề lúc thẻ đang hiện thì `nap-cat --kiem` báo lỗi. `figure: null` là không có người que, không phải tư thế mặc định.
+- Đồ vật có `leave` chỉ tính chỗ trên hình tới giây `leave.at`; sau đó chỗ đó trống cho đồ vật khác.
+- Đồ vật không được tràn mép khung: lệch ra ngoài quá 4 px là lỗi (ví dụ `gia_dinh` `scale` 1,2 sát mép phải): giảm `scale` hay dời `x`. Đồ vật nằm hẳn ngoài khung chỉ là cảnh báo (thường là đồ vật chủ ý đi vào).
+- Cảnh người que cuối kéo tới đúng `endcard.start` (hở quá 0,05 s là lỗi).
+
+## Chọn tư thế theo cảm xúc
+
+Chọn `pose` theo **cảm xúc của cả đoạn**, không theo một chữ trong đoạn. Đoạn tâm sự, nhắc người thân, chuyện buồn: `cui_dau` (hay `ngoi`), không bao giờ `gai_dau`. `gai_dau` chỉ khi người nói đang bí, lỡ sai, không biết làm sao (lỗi gốc: một câu kể về đứa con được vẽ `gai_dau`, đọc thành bối rối và lạc giọng tâm sự; đúng là `cui_dau`).
+
+| Cảm xúc của đoạn | `pose` |
+|---|---|
+| Mở chuyện, chào | `vay` |
+| Kể bình thường | `dung_ke` |
+| Tâm sự, nhớ người thân, buồn, mệt | `cui_dau` hoặc `ngoi` |
+| Bí, lỡ sai, không biết làm sao | `gai_dau` |
+| Chỉ vào thứ đang nói (con số, đồ vật) | `chi_tay` |
+| Tin vui, xong việc | `gio_tay` |
+
+`gai_dau` đã có sẵn dấu hỏi trên đầu: không bao giờ thêm đồ vật `dau_hoi` cùng cảnh (`nap-cat --kiem` và `tao-bia` báo lỗi). Muốn dấu hỏi rời thì dùng tư thế khác (`nhin_len`, `dung_ke`).
 
 ## 3. Luật tiết chế (đạo diễn)
 
