@@ -24,7 +24,7 @@ Em không ghi Sheet, không gửi thông báo, không đổi trạng thái. Em *
 ```bash
 REPO="$(cd "$(readlink ~/.claude/skills/ti-dung)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MEDIA='+JSON.stringify(c.driveMedia)+'; DOCS='+JSON.stringify(c.docsDir))")"
-MA="2612-01"; P="$WORK/$MA"; HF="npx --yes hyperframes@0.9.77"
+MA="2612-01"; P="$WORK/$MA"
 TPL="$DOCS/template"; [ -d "$TPL" ] || TPL="$REPO/template"
 export VIDEO_AGENT_REPO="$REPO"   # công cụ của khuôn tìm bộ quét từ cấm; mọi lời gọi tao-bia/nap-cat vẫn ghi --repo "$REPO"
 ```
@@ -36,8 +36,8 @@ Biến shell không giữ giữa các lần gọi Bash: dán lại khối này �
 Nếu `$P/index.html` đã có:
 
 ```bash
-cd "$P" && $HF history begin --who dung --label "Dựng: <việc sắp làm>"
-$HF history --since mine --who dung
+cd "$P" && npx --yes hyperframes@0.9.77 history begin --who dung --label "Dựng: <việc sắp làm>"
+npx --yes hyperframes@0.9.77 history --since mine --who dung
 ```
 
 `nap-cat` ghi đè mọi khối giữa các dấu `CAT:BAT-DAU … / CAT:KET-THUC …` trong `index.html`; `nap-phu-de` ghi đè phụ đề; mục 2–3 dựng lại `media/`, `data/`. Vậy nên:
@@ -46,7 +46,7 @@ $HF history --since mine --who dung
 - **Chủ kênh xuất từ Studio**: trong `renders/` có `.mp4` khác `nhap.mp4`/`cuoi.mp4` mới hơn `nhap.mp4` → file đó vừa là bản nháp vừa là bản cuối: làm mục 10b (không xuất lại, không tính dấu dự án). Kiểm duyệt sẽ kiểm đầy đủ cả hai lần (hợp đồng, "Bản chủ kênh xuất từ Studio").
 - Chủ kênh chưa sửa gì: sửa `data/` rồi chạy lại công cụ như mục 7.
 
-**Luôn kết thúc lượt** bằng `$HF history end`, kể cả khi lỗi. Lượt của em làm hỏng thì `$HF history undo --who dung`.
+**Luôn kết thúc lượt** bằng `npx --yes hyperframes@0.9.77 history end`, kể cả khi lỗi. Lượt của em làm hỏng thì `npx --yes hyperframes@0.9.77 history undo --who dung`.
 
 ## 2. Tạo dự án (chỉ lần đầu) và nhận diện kênh
 
@@ -238,9 +238,9 @@ node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2"
 ## 8. Kiểm và NHÌN
 
 ```bash
-cd "$P" && $HF check --snapshots
+cd "$P" && npx --yes hyperframes@0.9.77 check --snapshots
 D=".hyperframes/artifacts/snapshots/$(ls -t .hyperframes/artifacts/snapshots | head -1)"; ls "$D"
-$HF snapshot --at 0,0.2,<title.end + 0.2>,<đầu và cuối mỗi khối che>,<mỗi punch-in>,<giữa mỗi cảnh người que>,<mỗi chỗ nối lời>
+npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và cuối mỗi khối che>,<mỗi punch-in>,<giữa mỗi cảnh người que>,<mỗi chỗ nối lời>
 ```
 
 `check` phải 0 lỗi. Rồi **mở bằng Read mọi ảnh** trong `$D` và các khung `snapshot --at`. Qua `check` mà chưa nhìn ảnh là chưa xong. Khung 0 phải là ảnh bìa.
@@ -275,9 +275,9 @@ Bản cuối phải xuất từ **đúng** dự án đã xuất bản nháp, kh�
 
 ```bash
 cd "$P" && FP="$(node "$REPO/scripts/project-fingerprint.mjs" "$P" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).fingerprint')"; echo "$FP"
-$HF render --quality draft --output renders/nhap.mp4
+npx --yes hyperframes@0.9.77 render --quality draft --output renders/nhap.mp4
 node "$REPO/scripts/verify-output.mjs" renders/nhap.mp4
-$HF render --quality delivery --output renders/cuoi.mp4
+npx --yes hyperframes@0.9.77 render --quality delivery --output renders/cuoi.mp4
 node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
 node "$REPO/scripts/project-fingerprint.mjs" "$P"     # fingerprint phải bằng $FP; khác → có gì đã đổi, xuất lại cả hai
 for k in nhap cuoi; do node -e 'const [f,o,i]=process.argv.slice(1),fs=require("fs"),{execFileSync:x}=require("child_process");const h=require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");const d=+x("ffprobe",["-v","error","-show_entries","format=duration","-of","csv=p=0",f],{encoding:"utf8"});fs.writeFileSync(o,JSON.stringify({file:f,sha256:h,duration:d,inputs:i,renderedAt:new Date().toISOString()},null,1))' "$P/renders/$k.mp4" "$P/renders/$k.json" "$FP"; done
@@ -298,7 +298,7 @@ Rồi chép gói như trên (từ dòng `OUT=`). Bìa: dùng `renders/bia.jpg` �
 
 `<tên-ngắn>`: 2–5 chữ của `title`, bỏ dấu, chữ thường, nối bằng `-`. Thư mục `Xuất ra` của mã này đã có thì **ghi đè** các file, không tạo bản `_v2`. `xem-nhanh.mp4` (dưới 30 MB) để chủ kênh xem trên điện thoại; chỉ `clip.mp4` được đăng. Không ghi `dang-tiktok.txt` (việc của Đăng bài).
 
-Chủ kênh muốn xem trong Studio (Điều phối nói rõ): `cd "$P" && $HF preview --background`, trả URL `http://localhost:<cổng>/#project/<tên thư mục>` sau khi kiểm URL trả HTTP 200.
+Chủ kênh muốn xem trong Studio (Điều phối nói rõ): `cd "$P" && npx --yes hyperframes@0.9.77 preview --background`, trả URL `http://localhost:<cổng>/#project/<tên thư mục>` sau khi kiểm URL trả HTTP 200.
 
 ## 11. Dọn đĩa và dấu hiệu phải dừng lại
 

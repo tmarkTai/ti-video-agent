@@ -29,7 +29,7 @@ Chọn 5 câu rải đều (đầu, 25%, 50%, 75%, cuối); với mỗi câu, `t
 
 ```bash
 cd "$P" && ffmpeg -hide_banner -loglevel error -y -ss <t − 1> -t 2 -i media/loi.wav -filter_complex "showwavespic=s=1200x240:split_channels=0" -frames:v 1 "_song-<i>.png"
-$HF snapshot --at <t − 0.1>,<t + 0.1>
+npx --yes hyperframes@0.9.77 snapshot --at <t − 0.1>,<t + 0.1>
 ```
 
 Mở ảnh sóng bằng Read: giữa ảnh (pixel 600) là `t`, mỗi 60 px là 0,1 s. Chỗ sóng bắt đầu nhô lên của câu đó phải nằm trong ±0,25 s quanh giữa ảnh (pixel 450–750). Khung `t − 0,1` chưa có chữ câu mới; khung `t + 0,1` đã có. Lệch thì dời câu đó như mục 2, kiểm lại. Xoá `_song-*.png` khi xong. Ghi kết quả từng điểm vào `log`.
