@@ -154,7 +154,7 @@ Công cụ:
 ### `tools/nap-phu-de.mjs` — nạp lời chép vào phụ đề
 
 ```bash
-node tools/nap-phu-de.mjs data/phu-de.json [--tu-khoa "học lại, 90 ngày"] [--toi-da 4] [--ky-tu 15]
+node tools/nap-phu-de.mjs data/phu-de.json [--tu-khoa "học lại, 90 ngày"] [--toi-da 4] [--ky-tu 15] [--gap 0.35]
 ```
 
 | Tuỳ chọn | Mặc định | Ý nghĩa |
@@ -162,11 +162,13 @@ node tools/nap-phu-de.mjs data/phu-de.json [--tu-khoa "học lại, 90 ngày"] [
 | `--tu-khoa "a, b"` | — | thêm từ khoá tô màu nhấn (cộng với `tu_khoa` trong file) |
 | `--toi-da N` | 4 | tối đa N từ một nhóm (≥ 1) |
 | `--ky-tu N` | 15 | tối đa N ký tự một nhóm, tính cả dấu cách (≥ 4) |
+| `--gap S` | 0.35 | chỉ chỗ nghỉ dài hơn S giây mới tách nhóm; khoảng lặng giả ngắn hơn (máy chép đặt giờ từng chữ lệch) không tách (≥ 0) |
 
 Định dạng file vào (thời gian tính bằng giây từ đầu clip):
 
 ```json
 { "tu_khoa": ["học lại", "90 ngày"],
+  "cum": ["chịu khổ"],
   "segments": [ { "start": 4.05, "end": 5.95, "text": "…",
                   "words": [ { "start": 4.05, "end": 4.15, "text": "Bốn", "p": 0.98 } ] } ] }
 ```
@@ -174,8 +176,18 @@ node tools/nap-phu-de.mjs data/phu-de.json [--tu-khoa "học lại, 90 ngày"] [
 Cách công cụ làm việc:
 
 - **Lọc và sắp từ.** Sắp từ theo `start`. Bỏ từ có thời gian không phải số hoặc `end < start`.
-- **Chia nhóm.** Ngắt ở dấu câu (kể cả `…` và ngoặc kép cong `“ ”`) và ở chỗ nghỉ > 0.35 s.
-  Nhóm chỉ có 1 từ được gộp vào nhóm trước nếu không vượt `--toi-da` và `--ky-tu`.
+- **Sau thẻ tiêu đề.** Có `data/cat.json` với `title` thì phụ đề không bao giờ bắt đầu trước lúc thẻ tắt (`title.end`, bỏ
+  trống = `start` + 2.8 s): từ kết thúc trước lúc đó bị bỏ, từ vắt qua thì dời điểm đầu tới đúng lúc đó.
+- **Chia nhóm.** Luôn ngắt ở dấu câu (kể cả `…` và ngoặc kép cong `“ ”`), ở ranh giới hai `segments` và ở chỗ nghỉ > `--gap`.
+  Trong mỗi đoạn nói liền, công cụ chọn chỗ ngắt sao cho mỗi nhóm vừa `--toi-da`/`--ky-tu`, ít nhóm nhất, và **không cắt giữa
+  một cụm**: cụm từ khoá, từ ghép trong danh sách có sẵn (`COMPOUNDS` trong `tools/nap-phu-de.mjs`: "điện thoại", "bây giờ",
+  "mọi người"…) và các cụm trong `cum` của file. Từ ghép không có trong danh sách thì công cụ không biết: thêm vào `cum`, hoặc
+  chia `segments` bằng tay.
+- **Không có nhóm một chữ.** Chữ lẻ được gộp vào nhóm bên cạnh (cách ≤ 1 s) khi còn chỗ, hoặc mượn một chữ của nhóm bên cạnh;
+  chữ mở câu đi với nhóm sau, chữ kết câu đi với nhóm trước. Không gộp được mà không vượt `--ky-tu` hay cắt cụm thì giữ, và
+  công cụ in ra các nhóm một chữ còn lại.
+- **Nối liền.** Mỗi nhóm hiện tới hết chữ cuối + 0.3 s (ít nhất 0.4 s). Hai nhóm cách nhau dưới 0.3 s thì nhóm trước kéo tới
+  đúng lúc nhóm sau hiện (không có khung trống); chỗ ngừng dài hơn thì phụ đề tắt.
 - **Cụm từ khoá.**
   - Chỉ tô khi cả cụm nằm trong **một đoạn** và các từ cách nhau ≤ 0.6 s.
   - Cụm được giữ liền một nhóm. Cụm dài hơn sức chứa một nhóm thì được chia.
@@ -540,7 +552,7 @@ Sửa trong Studio (bảng biến của khối), hoặc trong `data-variable-val
 | Biến | Mặc định | Cho phép | Ý nghĩa |
 | --- | --- | --- | --- |
 | `day_phu_de` | 692 | 692–1400 | đáy dải phụ đề cách mép dưới (px). 692 = ngay trên chỗ người que; 1400 = gần trên cùng vùng an toàn |
-| `co_chu` | 76 | 56–96 | cỡ chữ (px). Nhóm quá dài tự thu nhỏ (không dưới 48 px) để luôn một dòng |
+| `co_chu` | 76 | 56–96 | cỡ chữ (px). Nhóm quá dài tự thu nhỏ (không dưới 48 px) cho vừa một dòng; ở 48 px vẫn không vừa thì xuống hai dòng |
 
 Trong cả khoảng cho phép, chữ vẫn nằm trong vùng an toàn. Giá trị ngoài khoảng bị kéo về mép gần nhất.
 
@@ -650,8 +662,8 @@ tràn ra.
   khung cần che rộng ra hoặc chia nhiều khối nối tiếp. Khối che zoom cùng cảnh quay khi punch-in.
 - **Toạ độ `box` tính trên khung trước khi zoom.** Khối che phóng to cùng cảnh quay, nên vùng nhạy
   cảm vẫn bị che trong lúc punch-in. Khối và nhãn trên khối cũng to lên theo.
-- **Phụ đề luôn một dòng.** Nhóm dài sẽ tự thu nhỏ chữ, không dưới 48 px. Nhóm quá dài
-  thì nên giảm `--ky-tu` hoặc `--toi-da`.
+- **Phụ đề thường một dòng, không phải luôn luôn.** Nhóm dài tự thu nhỏ chữ, không dưới 48 px. Ở 48 px vẫn không vừa
+  thì nhóm xuống **hai dòng**. Muốn một dòng thì giảm `--ky-tu` hoặc `--toi-da`.
 - **Phụ đề đặt cao có thể đè thẻ hoặc nhãn che.** Đẩy `day_phu_de` lên cao (vd. 1400) có thể đè
   lên tiêu đề, thẻ số liệu hoặc chữ trên khối che cùng thời điểm. `check` báo `content_overlap`.
   Khi đó dời thời gian, hoặc hạ `day_phu_de`.
