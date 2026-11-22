@@ -96,6 +96,12 @@ node "REPO/scripts/ingest.mjs"
 
 Stdout là mảng JSON các clip **mới** nhập; mọi dòng khác (file được chuyển thư mục, `bỏ qua …`, `LỖI …`) chỉ ra stderr; mã thoát 1 nếu có lỗi (clip khác vẫn được nhập). File đang đồng bộ được thử lại lần sau.
 
+Cần đặt tên thư mục inbox cho một file (ví dụ lời thu lại cần tên `NN Tên` của câu chuyện, hay tên gốc kiểu `Recording 12` không nói gì), nhập riêng file đó trước lệnh trên:
+```bash
+node "REPO/scripts/ingest.mjs" --file "<đường dẫn file trong Video thô>" --name "<tên thư mục>"
+```
+Tên không rỗng, không có `/`, không bắt đầu bằng `.` hay `_`; tên đã có trong `_inbox` → mã 1, không nhập gì (chọn tên khác). `--name` chỉ đi cùng `--file`.
+
 ### 2. Chép lời, tách giọng
 
 Lần lượt từng thư mục `<workDir>/_inbox/*/` có `meta.json`, không song song (whisper và demucs chiếm hết CPU). **Chép lời trước, tách giọng sau.** `transcribe` chỉ khi chưa có `transcript.json` hoặc `transcript.json` cũ hơn `meta.json` (file gốc đổi); có rồi thì không chép lại, **kể cả khi `segments` rỗng**. `clean-voice` chỉ khi `segments` có chữ mà chưa có `voice.wav`. `heartbeat` khoá sau mỗi thư mục:

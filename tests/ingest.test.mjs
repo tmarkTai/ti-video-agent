@@ -345,3 +345,19 @@ test("ingest: không ghi gì vào thư mục nguồn", async () => {
   await ingest({ config: loadConfig(env.configPath), ...quiet });
   assert.deepEqual(readdirSync(env.raw), before);
 });
+
+test("E5 ingest --name: đặt tên thư mục inbox cho đúng một file; tên đã có hay tên không an toàn → lỗi, không nhập; thiếu --file → lỗi dùng", async () => {
+  const env = makeEnv();
+  makeAudio(join(env.raw, "Recording 12.m4a"));
+  makeAudio(join(env.raw, "Recording 13.m4a"));
+  const cfg = loadConfig(env.configPath);
+  const r = await ingest({ config: cfg, file: join(env.raw, "Recording 12.m4a"), name: "05_Thu-lai-cau-mo", ...quiet });
+  assert.deepEqual(r.clips.map((c) => c.name), ["05_Thu-lai-cau-mo"]);
+  assert.ok(existsSync(join(env.workDir, "_inbox", "05_Thu-lai-cau-mo", "meta.json")));
+  await assert.rejects(() => ingest({ config: cfg, file: join(env.raw, "Recording 13.m4a"), name: "05_Thu-lai-cau-mo", ...quiet }), /đã có/);
+  for (const bad of ["../x", "a/b", ".an", "_inbox", ""]) await assert.rejects(() => ingest({ config: cfg, file: join(env.raw, "Recording 13.m4a"), name: bad, ...quiet }), /tên thư mục/i, bad);
+  await assert.rejects(() => ingest({ config: cfg, name: "x", ...quiet }), /--file/);
+  assert.ok(!existsSync(join(env.workDir, "_inbox", "Recording 13")), "không nhập gì khi từ chối");
+  const cli = execFileSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "ingest.mjs"), "--config", env.configPath, "--file", join(env.raw, "Recording 13.m4a"), "--name", "06_Loi-moi"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.equal(JSON.parse(cli)[0].name, "06_Loi-moi");
+});

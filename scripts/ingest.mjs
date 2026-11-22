@@ -113,13 +113,21 @@ export async function ingestOne(file, dir, info, log = () => {}, runner = run) {
 
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs, log = () => {}, runner = run, probeFn = probe } = {}) {
+/** E5: tên thư mục inbox do người gọi đặt (--name) phải là một tên thư mục an toàn: không rỗng, không "/" "\\", không bắt đầu bằng "." hay "_". */
+const okName = (n) => typeof n === "string" && n.trim() === n && n !== "" && !/[\/\\\0]/.test(n) && !/^[._]/.test(n);
+
+export async function ingest({ config, file, name: fixedName, stabilityMs = 3000, sleep = sleepMs, log = () => {}, runner = run, probeFn = probe } = {}) {
+  if (fixedName !== undefined) {
+    if (!file) throw new Error("--name chỉ dùng cùng --file (một file một tên thư mục)");
+    if (!okName(fixedName)) throw new Error(`Tên thư mục inbox không hợp lệ: ${JSON.stringify(fixedName)} (không rỗng, không "/", không bắt đầu bằng "." hay "_")`);
+  }
   const root = join(config.driveMedia, "Video thô");
   const all = scanMedia(root);
   const target = file ? resolve(file) : null;
   if (target && !all.includes(target)) all.push(target);
   const inbox = join(config.workDir, "_inbox");
   const { sources, used, metas } = indexInbox(inbox);
+  if (fixedName !== undefined && (used.has(fixedName.toLowerCase()) || existsSync(join(inbox, fixedName)))) throw new Error(`Thư mục inbox "${fixedName}" đã có: chọn tên khác`);
   const candidates = [];
   const skipped = [];
   const moved = [];
@@ -140,7 +148,7 @@ export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs
       log(`file được chuyển thư mục: ${prev.meta.source} -> ${resolve(f)} (inbox ${prev.name})`);
       continue;
     }
-    const name = used.has(b.toLowerCase()) ? `${b}-${shortHash(root, f)}` : b;
+    const name = fixedName ?? (used.has(b.toLowerCase()) ? `${b}-${shortHash(root, f)}` : b);
     used.add(name.toLowerCase());
     candidates.push({ f, dir: join(inbox, name), size });
   }
@@ -173,7 +181,10 @@ export async function ingest({ config, file, stabilityMs = 3000, sleep = sleepMs
 if (isMain(import.meta.url)) {
   const { flags } = parseArgs(process.argv.slice(2));
   const config = loadConfig(typeof flags.config === "string" ? flags.config : undefined);
-  const res = await ingest({ config, file: typeof flags.file === "string" ? flags.file : undefined, log: (m) => console.error(m) });
+  let res;
+  try {
+    res = await ingest({ config, file: typeof flags.file === "string" ? flags.file : undefined, name: typeof flags.name === "string" ? flags.name : undefined, log: (m) => console.error(m) });
+  } catch (e) { console.error(`Lỗi: ${e.message}`); process.exit(1); }
   for (const s of res.skipped) console.error(`bỏ qua ${s.file}: ${s.reason}`);
   for (const e of res.errors) console.error(`LỖI ${e.file}: ${e.error}`);
   console.log(JSON.stringify(res.clips, null, 2));
