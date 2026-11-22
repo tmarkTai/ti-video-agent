@@ -140,4 +140,10 @@ test("Fix E6 CLI so-clip: kenh.json dem_theo ngay_dang → tap theo Ngày đăng
   assert.deepEqual(JSON.parse(run(f, "--code", "2612-02", "--kenh", k).stdout).nhan, "Ngày 3");
   assert.deepEqual(JSON.parse(run(f, "--code", "2612-03", "--kenh", k2).stdout).nhan, "Ngày 4/90");
   assert.equal(run(f, "--code", "2612-09", "--kenh", k).status, 1, "chính mã được hỏi có dòng sai → lỗi");
+  // Fix round 2: chính --code bị trùng trong kế hoạch → thoát khác 0, nói rõ (không lặng lẽ lấy dòng đầu)
+  wfE6(f, JSON.stringify([...rows, { "Mã": "2612-03", "Ngày đăng": "2026-11-28", "Giờ": "20:00" }]));
+  const t = run(f, "--code", "2612-03", "--kenh", k);
+  assert.equal(t.status, 1);
+  assert.match(t.stderr, /2612-03.*trùng/);
+  assert.equal(run(f, "--code", "2612-02", "--kenh", k).status, 0, "mã khác vẫn chạy");
 });

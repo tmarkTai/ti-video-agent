@@ -183,7 +183,7 @@ Mọi vai trả cùng một dạng (Phân cảnh và Biên kịch `write_plan` t
 
 Với từng khối:
 
-1. Không có JSON → `Lỗi`, `Lý do` "agent con không trả kết quả". `ok:false` mà `next` trống → `Lỗi`.
+1. Không có JSON → `Lỗi`, `Lý do` "agent con không trả kết quả". `ok:false` mà `next` trống → `Lỗi`. `ok:false` có `log` bắt đầu bằng "repo đổi giữa lượt" → **không** qua bước 2–5: không đổi `Trạng thái`, không ghi `Lý do`, `Cờ`, `Câu hỏi` hay cột nào của `Tiến độ`; chỉ nối `Nhật ký` (`Kết quả` = `để lượt sau`, `Ghi chú` = `log`), không giao thêm việc trong lượt này; lượt sau giao lại như thường.
 2. `next` khác trạng thái hiện tại → `canTransition` trước:
    ```bash
    node --input-type=module -e "import {canTransition} from 'REPO/scripts/lib/state.mjs'; const [f,t,p]=process.argv.slice(1); console.log(canTransition(f,t,p||undefined))" "<từ>" "<sang>" "<Trạng thái trước>"

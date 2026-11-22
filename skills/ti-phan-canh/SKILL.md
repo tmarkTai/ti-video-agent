@@ -95,9 +95,9 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
 - Chữ `lowConfidence` ở chỗ ảnh hưởng nghĩa (số, tên, phủ định, động từ chính) → một rủi ro cờ 7, `box: null`, `note` "nghe thành: <chữ>".
 - Quét từ cấm trên lời nói:
   ```bash
-  node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");const t=JSON.parse((await import("node:fs")).readFileSync(f,"utf8"));for(const s of t.segments)for(const h of scanText(s.text,c))console.log(s.start+"\t"+s.end+"\t"+h.match+"\t"+s.text)' "REPO" "<workDir>/_inbox/<tên>/transcript.json"
+  node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");const t=JSON.parse((await import("node:fs")).readFileSync(f,"utf8"));let n=0;for(const s of t.segments)for(const h of scanText(s.text,c)){n++;console.log(s.start+"\t"+s.end+"\t"+h.match+"\t"+s.text)}process.exit(n?3:0)' "REPO" "<workDir>/_inbox/<tên>/transcript.json"; echo "mã $?"
   ```
-  Mỗi dòng in ra → một rủi ro cờ 1 với `start`/`end` của câu đó, `box: null`, `note` "lời nói: <chữ dính>". Biên kịch hoặc Dựng sẽ cắt câu đó (không che hình).
+  `mã 0` = quét xong, không dính; `mã 3` = có chỗ dính; mã khác (config hay danh sách từ hỏng, transcript không đọc được) = **chưa quét được**, không bao giờ hiểu là không có rủi ro: `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi nguyên văn. Mỗi dòng in ra → một rủi ro cờ 1 với `start`/`end` của câu đó, `box: null`, `note` "lời nói: <chữ dính>". Biên kịch hoặc Dựng sẽ cắt câu đó (không che hình).
 - Đã có `canh.json` có `assigned` → không ghi lại thư mục đó (không phải clip thô mới). Kiểm bằng `node "REPO/scripts/assign-footage.mjs" "<workDir>/_inbox/<tên>" --status` (`isNew: false`).
 
 ## Bước 3b: Đo theo chuẩn nguyên liệu

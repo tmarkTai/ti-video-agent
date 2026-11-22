@@ -8,7 +8,7 @@
  * `kenh.json.moc_ngay`: {dem_theo: "ngay_dang", ngay_0, tong, tong_tu_ngay} → N = Ngày đăng của dòng − ngay_0 (từ tong_tu_ngay
  * tap là chuỗi "N/tong"), hoặc kiểu cũ {theo_so_clip: true, lech, tu_clip} (null khi chưa tới tu_clip hay không dùng kiểu nào).
  * `nhan` = `nhan_tap` với {n} = tap (tap đã có "/" thì phần "/90" sẵn trong nhan_tap không lặp lại).
- * Dòng sai (Ngày đăng sai dạng, mã trùng) chỉ bị bỏ qua kèm cảnh báo ở stderr; chỉ khi chính --code là dòng sai mới lỗi (1).
+ * Dòng sai (Ngày đăng sai dạng, mã trùng) chỉ bị bỏ qua kèm cảnh báo ở stderr; chính --code có dòng sai hay bị trùng → lỗi (1).
  * Thoát 0 xong; 3 mã không có trong kế hoạch (hay dòng Bỏ); 1 sai cách dùng hoặc lỗi.
  */
 import { readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ if (isMain(import.meta.url)) {
     for (const b of bo_qua) console.error(`Cảnh báo: bỏ qua dòng ${b.code}: ${b.ly_do}`);
     if (typeof flags.code !== "string") { process.stdout.write(`${JSON.stringify(so)}\n`); process.exit(0); }
     const n = so[flags.code];
-    const sai = bo_qua.find((b) => b.code === flags.code && !so[flags.code]);
+    const sai = bo_qua.find((b) => b.code === flags.code);   // dòng sai hay mã trùng của chính mã được hỏi: không đoán
     if (sai) { console.error(`Lỗi: dòng ${flags.code} sai: ${sai.ly_do}`); process.exit(1); }
     if (!n) { console.error(`Mã ${flags.code} không có trong Kế hoạch tháng (hoặc dòng đã Bỏ)`); process.exit(3); }
     const kenh = typeof flags.kenh === "string" ? JSON.parse(readFileSync(flags.kenh, "utf8")) : {};
