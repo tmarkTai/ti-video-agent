@@ -102,10 +102,12 @@ while read -r N; do cp -c "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4" 2>/dev/n
 
 ```bash
 node --input-type=module - "$P" "$WORK" "$REPO" <<'JS'
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-const [P, WORK, REPO, giu] = process.argv.slice(2);
-const { wordsForRanges } = await import(`${REPO}/scripts/lib/loi.mjs`);
+const [P, WORK, REPO, ...co] = process.argv.slice(2);
+const giu = co.includes("giu") ? "giu" : undefined, catLai = co.includes("cat_lai");
+const { wordsForRanges, loiWavGuard, sha256File } = await import(`${REPO}/scripts/lib/loi.mjs`);
+const { writeLegacyCaptionMark } = await import(`${REPO}/scripts/lib/phu-de-che-do.mjs`);
 const run = (...a) => JSON.parse(execFileSync("node", a, { encoding: "utf8" }));
 const clip = JSON.parse(readFileSync(`${P}/clip.json`, "utf8")), keep = [];
 const doc = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null);
@@ -123,7 +125,13 @@ for (const [i, s] of clip.scenes.entries()) if (s.use !== "video") {
 }
 if (!keep.length) throw new Error("KHÔNG CÓ LỜI trong các cảnh audio/both");
 writeFileSync(`${P}/data/loi-giu.json`, JSON.stringify(keep));
-const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/media/loi.wav`, "--join-pause", String(pause), ...(snap ? [] : ["--no-snap"]));
+mkdirSync(`${P}/_loi-moi`, { recursive: true });   // bản mới ra chỗ tạm; chỉ thay media/loi.wav khi chắc không mất sửa tay (m-5)
+const cut = run(`${REPO}/scripts/cut-voice.mjs`, `${WORK}/_inbox/${keep[0].inbox}`, "--keep", `@${P}/data/loi-giu.json`, "--out", `${P}/_loi-moi/loi.wav`, "--join-pause", String(pause), ...(snap ? [] : ["--no-snap"]));
+const gd = loiWavGuard(P, `${P}/_loi-moi/loi.wav`, { catLai });
+if (gd.hanh_dong === "dung") { rmSync(`${P}/_loi-moi`, { recursive: true, force: true }); console.error(`LOI.WAV ĐÃ SỬA TAY (${gd.ly_do}): media/loi.wav khác bản công cụ ghi lần trước; không ghi đè`); process.exit(5); }
+if (gd.canh_bao) console.log(`CẢNH BÁO: ${gd.canh_bao}`);
+writeLegacyCaptionMark(P);   // I-2: dự án đã dựng chưa có dấu phụ đề → ghi dấu "cu" theo lời và phụ đề trước lần cắt này
+renameSync(`${P}/_loi-moi/loi.wav`, `${P}/media/loi.wav`); rmSync(`${P}/_loi-moi`, { recursive: true, force: true });
 const ranges = cut.pieces.map((p) => ({ scene: p.scene, inbox: p.inbox, use: clip.scenes[p.scene].use, in: p.in, out: p.out, at: p.at, ...(p.pauseAfter ? { pauseAfter: p.pauseAfter } : {}) }));
 const timing = new Set(), transcripts = {};
 for (const inbox of [...new Set(ranges.map((r) => r.inbox))]) {
@@ -131,7 +139,7 @@ for (const inbox of [...new Set(ranges.map((r) => r.inbox))]) {
 }
 const { segments, dropped, unplaced, unplacedCount } = wordsForRanges(transcripts, ranges);
 const old = existsSync(`${P}/data/loi-cat.json`) ? JSON.parse(readFileSync(`${P}/data/loi-cat.json`, "utf8")) : null;
-writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, joinPause: pause, snap, rutLang, ranges }, null, 1));
+writeFileSync(`${P}/data/loi-cat.json`, JSON.stringify({ voiceDuration: cut.duration, joinPause: pause, snap, rutLang, ranges, loiSha256: sha256File(`${P}/media/loi.wav`) }, null, 1));
 writeFileSync(`${P}/data/phu-de.may.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 if (!existsSync(`${P}/data/phu-de.json`) || (giu !== "giu" && JSON.stringify(old?.ranges) !== JSON.stringify(ranges))) writeFileSync(`${P}/data/phu-de.json`, JSON.stringify({ tu_khoa: [], segments }, null, 1));
 else console.log("Giữ data/phu-de.json (có thể đã sửa tay)");
@@ -146,6 +154,7 @@ if (nUnp) console.log(`TỪ CHƯA ĐẶT ĐƯỢC CHỖ (alignment.unplaced ${Ob
 JS
 ```
 
+- **Không ghi đè lời đã sửa tay (m-5).** Lệnh dựng lời mới ra `_loi-moi/` rồi mới thay `media/loi.wav`, và ghi sha của file nó ghi vào `data/loi-cat.json.loiSha256` (lệnh che ghi sha sau khi che ở `data/loi-che.json`). `media/loi.wav` khác mọi sha công cụ đã ghi (sửa tay sau lần dựng trước, hay dự án cũ không có sha mà bản mới khác) → `LOI.WAV ĐÃ SỬA TAY`, mã 5, không ghi gì: `ok:false`, `next` = trạng thái hiện tại, `needs_owner` = "Lời của clip <mã> có vẻ đã chỉnh tay (khác bản máy dựng). Giữ = giữ lời này, dựng tiếp phần khác; Cắt lại = dựng lại lời từ đầu, mất phần chỉnh tay". Chủ kênh chọn Giữ → bỏ qua mục 3 và 3c lần này (không chạy lệnh lời). Thêm `cat_lai` sau `"$REPO"` (cùng chỗ với `giu`) chỉ khi chủ kênh chọn Cắt lại, hay ghi chú `Sửa` đòi đổi lời (bỏ câu, thu thêm, cắt lại): lệnh thay và in `CẢNH BÁO`, ghi `log`.
 - Lỗi `KHÔNG CÓ LỜI`, lỗi của `cut-plan`/`cut-voice` → dừng, `ok:false`, `log` nêu cảnh và dòng lỗi nguyên văn. Thiếu `voice.wav` (`cut-plan` mã 3, in lệnh `clean-voice` cần chạy): thư mục có lời thì chạy đúng lệnh đó (Phân cảnh lẽ ra đã chạy), ghi `log`, rồi chạy lại lệnh lời; `clean-voice` lỗi thì dừng như trên.
 - `GIỮA TIẾNG`: mép đó nằm giữa tiếng liền, không có chỗ lặng hay chỗ trũng nào trong ±0,25 s. Nghe chỗ nối đó trong `media/loi.wav`; lọt chữ hay cụt chữ thì dời mốc cảnh hay mốc `bo` (giây file gốc) tới chỗ ngắt câu gần nhất rồi chạy lại. `RÚT KHOẢNG GẦN NHƯ LẶNG`: ghi `log`, không cần làm gì.
 - Dòng in ra có `timing` của bản chép nguồn: giờ chữ lúc này chỉ tạm (thường lệch); mục 3c đặt lại giờ phụ đề theo DTW trên `media/loi.wav`, và mức kiểm phụ đề ở mục 8 theo `data/loi-chep.json` (`references/phu-de.md`, bảng "Mức kiểm").
@@ -220,6 +229,17 @@ JS
 
 Giờ từng chữ của bản chép nguồn (`timing: token`) lệch 0,7–1,6 s so với tiếng thật, nên phụ đề không lấy giờ từ đó. **Đường chuẩn:** chép lại **cả file** `media/loi.wav` (sau mục 3b) bằng `transcribe.mjs --wav`: nó chuyển file sang 16 kHz trong thư mục tạm của máy (không bao giờ chép thẳng file 48 kHz, không chép từng đoạn ngắn: whisper hay sinh chữ ảo), luôn lấy mốc DTW, chỉnh mốc theo đoạn có tiếng của chính `loi.wav`, ghi `data/loi-chep.json`. Rồi lệnh thứ hai so câu với `clip.json.script` và đặt lại giờ phụ đề theo mốc đó (`retimeWords` của `scripts/lib/loi.mjs`: chữ phụ đề giữ nguyên, chỉ đổi giờ). Không gọi `runWhisper` hay chép lời bằng tay theo cách khác.
 
+**Trước hết, cách làm phụ đề lần này (I-2).** Clip đã dựng (có `renders/nhap.json`), nhất là clip đã duyệt, giữ phụ đề của nó khi dựng lại:
+
+```bash
+node "$REPO/scripts/phu-de-che-do.mjs" "$P"          # thêm --sua-phu-de khi ghi chú Sửa của chủ kênh chạm phụ đề (chữ, giờ, chia dòng)
+```
+
+In `{che_do, ly_do, cong_cu, gap}` (dấu `data/phu-de-nguon.json` ghi cái gì đã làm ra phụ đề; lệnh lời ở mục 3 ghi dấu `cu` cho dự án đã dựng chưa có dấu). `che_do`:
+- `moi` (chưa dựng, chưa có phụ đề, lời vừa cắt lại so với lúc làm phụ đề `loi_cat_lai`, hay `--sua-phu-de`): chạy mục 3c đầy đủ (đặt lại giờ `phu-de.json`), mục 7 với công cụ mới và `--gap`.
+- `nap_lai` (chữ của `phu-de.json` đổi mà lời không đổi: che chữ ở mục 3b, sửa chữ): mục 3c với `giu`; mục 7 nạp lại bằng **công cụ của dự án**, không chép công cụ mới, không đặt lại giờ.
+- `giu` (không có gì đổi; dự án đã dựng không có dấu nào cũng là `giu`): mục 3c với `giu` (chỉ `phu-de.may.json`, soát câu lạ), mục 7 **không** nạp phụ đề, không chép công cụ: `compositions/captions.html` giữ nguyên từng byte.
+
 ```bash
 node "$REPO/scripts/transcribe.mjs" --wav "$P/media/loi.wav" --out "$P/data/loi-chep.json" || { echo "mã $? (chép lại lỗi: không đặt giờ phụ đề theo loi-chep.json cũ)"; false; } && \
 node --input-type=module - "$P" "$REPO" <<'JS'
@@ -240,7 +260,7 @@ echo "mã $?"
 ```
 
 - Lệnh thứ hai chỉ chạy khi chép lại xong (`&&`), nên không bao giờ đặt giờ phụ đề theo `data/loi-chep.json` cũ của lần trước. Mã khác 0 của lệnh đầu → dừng, `ok:false`, `log` dòng lỗi nguyên văn. `timing` = `token` (có `dtw_loi`): giờ phụ đề vẫn được đặt theo bản chép này nhưng kém chính xác; mục 8 kiểm ở mức **Kỹ** (`references/phu-de.md`), ghi `dtw_loi` vào `log`.
-- Thêm `giu` sau `"$REPO"` khi phụ đề đã sửa tay (mục 9): lệnh chỉ đổi giờ `phu-de.may.json`, `phu-de.json` giữ nguyên.
+- Thêm `giu` sau `"$REPO"` khi phụ đề đã sửa tay (mục 9), hay `che_do` là `giu`/`nap_lai`: lệnh chỉ đổi giờ `phu-de.may.json`, `phu-de.json` giữ nguyên.
 - `chi_trong_loi`: chữ nghe được trên `loi.wav` mà phụ đề không có. Phần lớn là chữ máy nghe khác (bỏ qua); chữ thật bị rơi ở mép đoạn (thường trùng `TỪ RƠI Ở MÉP ĐOẠN` của mục 3) thì thêm vào đúng câu trong `data/phu-de.json` với giờ in ở đây. Ghi `log`.
 - `la` có câu (câu không có trong `script`: chữ ảo, hay lời ngoài kịch bản lọt vào chỗ nối) → nghe đúng giây đó trong `media/loi.wav`. Không dừng dựng: ghi `log` và thêm vào `outputs.canh_bao` (mảng, mỗi câu một dòng `"câu lạ trong lời đã cắt ở <giây> s: <chữ>"`), để Điều phối chuyển cho Kiểm duyệt. Nghe ra lời thật ngoài kịch bản thì đó là lỗi cắt: sửa `bo` hay mốc cảnh rồi dựng lại lời.
 - `cau` = 0 mà lời có tiếng → ghi `log` "chép lại lời hỏng", thêm vào `outputs.canh_bao`.
@@ -316,10 +336,15 @@ Chạy **trước** `nap-cat` (với `toi`/`canh` nó ghi `media/bia-nen.jpg` m�
 
 ```bash
 cd "$P" && node tools/nap-cat.mjs --repo "$REPO" --giai-doan "<giai_doan>" --kiem && node tools/nap-cat.mjs --repo "$REPO" --giai-doan "<giai_doan>"
-node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" --gap 0.35
+node "$REPO/scripts/phu-de-che-do.mjs" "$P"     # như mục 3c (cùng --sua-phu-de nếu có)
+# che_do moi:
+node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" --gap 0.35 && node "$REPO/scripts/phu-de-che-do.mjs" "$P" --ghi --gap 0.35
+# che_do nap_lai (công cụ của dự án; --gap <gap> chỉ khi gap khác null; cong_cu cu thì thêm --cu khi ghi dấu):
+node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" && node "$REPO/scripts/phu-de-che-do.mjs" "$P" --ghi --cu
+# che_do giu: không chạy nap-phu-de
 ```
 
-`--kiem` thoát mã 2 kèm lỗi tiếng Việt khi dữ liệu sai (chỗ hở, tên tư thế/đồ vật sai, hộp người que chạm dải phụ đề): sửa `cat.json` rồi chạy lại. Từ khoá: một cụm mang ý chính mỗi câu; từ khoá tìm kiếm của clip (dòng 1 caption, tiêu đề) luôn là một cụm. `nap-phu-de` in từ chép chưa chắc: so với `script`; sai chữ thì sửa trong `data/phu-de.json` và nạp lại; vẫn không chắc nghĩa thì ghi `log` (Kiểm duyệt xét cờ 7). Chữ phụ đề theo lời đã nói; không sửa ý. Dự án tạo trước khi có `--gap` giữ `tools/nap-phu-de.mjs` cũ, và công cụ cũ **lặng lẽ bỏ qua** `--gap` (không dời nhóm tới `title.end`, không gộp nhóm một chữ). Trước khi nạp, kiểm `grep -q -- '--gap' "$P/tools/nap-phu-de.mjs"`; không có thì chép lại công cụ đó từ khuôn (`cp "$TPL/tools/nap-phu-de.mjs" "$P/tools/"`; công cụ không phải thứ chủ kênh sửa trong Studio), ghi `log`. Nó cần `titleEnd` của `tools/nap-cat.mjs`; dự án quá cũ báo lỗi import thì chép cả `"$TPL/tools/"` vào `"$P/tools/"`. Nhóm bị tách ở chỗ lặng giả (giờ từng chữ lệch) thì nâng `--gap` (ví dụ 0,5). Nó không cắt giữa từ ghép trong danh sách có sẵn; từ ghép khác bị cắt đôi thì thêm vào `"cum": [...]` của `data/phu-de.json`. Nó in các nhóm một chữ còn lại: chia lại câu trong `phu-de.json` nếu đọc khó.
+`--kiem` thoát mã 2 kèm lỗi tiếng Việt khi dữ liệu sai (chỗ hở, tên tư thế/đồ vật sai, hộp người que chạm dải phụ đề): sửa `cat.json` rồi chạy lại. **Dự án cũ đã duyệt** báo chỗ hở mà công cụ cũ cho qua (ví dụ "hở hình 0.18s trước thẻ kết", do `nap-cat.mjs` mới chặt hơn): lần dựng lại không đổi gì về hình (chỉ dựng lại không đổi, hay sửa chỉ chạm lời/bìa mà `cat.json` không đổi) không bắt đổi hình: không chạy dòng `nap-cat` thứ hai, giữ `index.html` đã duyệt, ghi `log` "chỗ hở cũ trước thẻ kết, sửa ở lần sửa hình kế tiếp". Lần sửa thật kế tiếp chạm hình (`cat.json` đổi) thì sửa luôn chỗ hở: kéo `out` của cảnh cuối (hay `at` của thẻ kết) cho liền, ghi `log`. Từ khoá: một cụm mang ý chính mỗi câu; từ khoá tìm kiếm của clip (dòng 1 caption, tiêu đề) luôn là một cụm. `nap-phu-de` in từ chép chưa chắc: so với `script`; sai chữ thì sửa trong `data/phu-de.json` và nạp lại; vẫn không chắc nghĩa thì ghi `log` (Kiểm duyệt xét cờ 7). Chữ phụ đề theo lời đã nói; không sửa ý. Dự án tạo trước khi có `--gap` giữ `tools/nap-phu-de.mjs` cũ, và công cụ cũ **lặng lẽ bỏ qua** `--gap` (không dời nhóm tới `title.end`, không gộp nhóm một chữ). **Chỉ khi `che_do` = `moi`**, trước khi nạp, kiểm `grep -q -- '--gap' "$P/tools/nap-phu-de.mjs"`; không có thì chép lại công cụ đó từ khuôn (`cp "$TPL/tools/nap-phu-de.mjs" "$P/tools/"`; công cụ không phải thứ chủ kênh sửa trong Studio), ghi `log`. Nó cần `titleEnd` của `tools/nap-cat.mjs`; dự án quá cũ báo lỗi import thì chép cả `"$TPL/tools/"` vào `"$P/tools/"`. Nhóm bị tách ở chỗ lặng giả (giờ từng chữ lệch) thì nâng `--gap` (ví dụ 0,5). Nó không cắt giữa từ ghép trong danh sách có sẵn; từ ghép khác bị cắt đôi thì thêm vào `"cum": [...]` của `data/phu-de.json`. Nó in các nhóm một chữ còn lại: chia lại câu trong `phu-de.json` nếu đọc khó.
 
 ## 8. Kiểm và NHÌN
 
@@ -347,7 +372,7 @@ npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và c
 Dùng khi bỏ hay chèn một khoảng mà muốn giữ `cat.json` và phụ đề đã chỉnh. Ví dụ bỏ một câu đang bắt đầu ở giây `T` của timeline (tra trong `loi-cat.json` **cũ**: `at + (giây gốc − in)`). Không dời theo độ dài câu `L`: bỏ câu giữa một đoạn giữ tạo ra chỗ nối mới, và `cut-voice` chèn lặng ở đó cho đủ `joinPause` (đoạn trước mang `pauseAfter`), nên lời ngắn đi ít hơn `L`. Dời theo độ dài thật của lời trước và sau:
 
 1. Ghi lại độ dài lời cũ **vào file** (biến shell không sống qua lần gọi Bash sau, nên không giữ `CU` trong biến): `mkdir -p "$P/_doi" && node -p 'require(process.argv[1]).voiceDuration' "$P/data/loi-cat.json" > "$P/_doi/loi-cu.txt"` (thư mục riêng: lệnh che xoá `_tam`).
-2. Thêm câu đó vào `scenes[].bo` của `clip.json`, rồi chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`): `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json`, giữ `phu-de.json` đã chỉnh.
+2. Thêm câu đó vào `scenes[].bo` của `clip.json`, rồi chạy lại lệnh lời ở mục 3 với đối số `giu` (thêm `giu` sau `"$REPO"`; lệnh dừng `LOI.WAV ĐÃ SỬA TAY` thì thêm cả `cat_lai`, vì ghi chú `Sửa` đã đòi bỏ câu, và ghi `log`): `cut-voice` dựng lại `media/loi.wav` và `loi-cat.json`, giữ `phu-de.json` đã chỉnh.
 3. Tính độ dời có dấu `BY` = độ dài mới − độ dài cũ (âm khi lời ngắn đi vì bỏ câu, dương khi lời dài ra vì chèn) và dời đúng `BY`. Dán cả khối trong **một** lần gọi Bash:
    ```bash
    BY=$(node -p "+(require(process.argv[1]).voiceDuration - Number(require('fs').readFileSync(process.argv[2], 'utf8'))).toFixed(3)" "$P/data/loi-cat.json" "$P/_doi/loi-cu.txt"); echo "dời $BY s"

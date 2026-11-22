@@ -80,6 +80,26 @@ const cheHits = (P) => (JSON.parse(readFileSync(join(P, "clip.json"), "utf8")).n
   .sort((a, b) => a.inbox.localeCompare(b.inbox) || a.start - b.start || a.end - b.end || String(a.pattern).localeCompare(String(b.pattern)));
 
 /**
+ * m-5: được thay `media/loi.wav` bằng bản công cụ vừa dựng (`moi`) không? Công cụ ghi sha của file nó ghi ở
+ * `data/loi-cat.json.loiSha256` (lệnh che ghi sha sau khi che ở `data/loi-che.json`). Trả {hanh_dong: "thay"|"dung", ly_do, canh_bao?}:
+ *  - chưa có `loi.wav`, `loi.wav` trùng bản mới, hay `loi.wav` đúng một sha công cụ đã ghi → `thay`;
+ *  - khác sha đã ghi (`sua_tay`), hay dự án cũ không ghi sha mà bản mới khác (`khong_co_dau`) → `dung` (hỏi chủ kênh), trừ khi
+ *    `catLai` (ghi chú Sửa cho cắt lại lời): `thay` kèm `canh_bao`. Không ghi file nào.
+ */
+export function loiWavGuard(P, moi, { catLai = false } = {}) {
+  const f = join(P, "media", "loi.wav");
+  if (!existsSync(f)) return { hanh_dong: "thay", ly_do: "chua_co" };
+  const cu = sha256File(f);
+  if (cu === sha256File(moi)) return { hanh_dong: "thay", ly_do: "trung" };
+  const doc = (x) => { try { return JSON.parse(readFileSync(join(P, "data", x), "utf8")); } catch { return null; } };
+  const ghi = [doc("loi-cat.json")?.loiSha256, doc("loi-che.json")?.sha256].filter((x) => typeof x === "string");
+  if (ghi.includes(cu)) return { hanh_dong: "thay", ly_do: "cong_cu_ghi" };
+  const ly_do = ghi.length ? "sua_tay" : "khong_co_dau";
+  if (catLai) return { hanh_dong: "thay", ly_do, canh_bao: `media/loi.wav cũ (sha ${cu.slice(0, 12)}…) không phải bản công cụ ghi: có thể đã sửa tay; đã cắt lại theo ghi chú Sửa (cat_lai)` };
+  return { hanh_dong: "dung", ly_do, sha256: cu };
+}
+
+/**
  * Ghi `data/loi-che.json` = {sha256 của media/loi.wav ĐÃ che, khoang:[{start,end}] giờ timeline, hits:[{pattern,inbox,start,end}]
  * các hit `che` của clip.json lúc che} ngay sau bước che (M-2, I-2).
  */
