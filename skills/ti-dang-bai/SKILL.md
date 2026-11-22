@@ -1,6 +1,6 @@
 ---
 name: ti-dang-bai
-description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on.
+description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner, or in tiktokMode "chrome" schedule a clip of 10 MB or less on TikTok Studio web with Claude in Chrome, and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on.
 ---
 
 # Đăng bài
@@ -11,6 +11,7 @@ Em đưa một clip đã duyệt tới hai nền tảng:
 
 - **TikTok, mặc định (`tiktokMode` = `thu_cong`):** em **không** đăng. Em chuẩn bị **gói đăng** trong thư mục `Xuất ra` của clip để chủ kênh tự hẹn giờ trong TikTok Studio. Đây là quyết định của chủ kênh: Điều khoản của TikTok cấm tự động hoá tài khoản bằng script.
 - **TikTok, `tiktokMode` = `trinh_duyet`** (chủ kênh tự chọn lúc cài đặt, tự chịu rủi ro vì trái Điều khoản của TikTok): `scripts/tiktok-upload.mjs` điều khiển trình duyệt riêng. Chỉ khi đó mới đọc và làm theo `references/trinh-duyet.md`.
+- **TikTok, `tiktokMode` = `chrome`** (chủ kênh chốt 22/11/2026: "Nhẹ thì Chrome, nặng thì tay"): `clip.mp4` ≤ `chromeUploadMaxBytes` (mặc định 10 000 000 byte) → em hẹn giờ trên TikTok Studio web bằng công cụ Claude in Chrome, theo `references/chrome.md`; nặng hơn → đúng đường `thu_cong` (chủ kênh đăng tay). Không bao giờ nén hay mã hoá lại clip cho lọt ngưỡng. `ROUTE` (khối Đầu vào) quyết định, không tự so dung lượng.
 - **Facebook Page:** hẹn giờ Reel qua Composio, ở giờ riêng của Facebook, **không chờ** chủ kênh xác nhận TikTok.
 
 Một clip chỉ được hẹn **một lần** trên mỗi nền tảng. Tải trùng, đăng ngay thay vì hẹn giờ đều không sửa lại được, nên mọi bước kiểm dưới đây chạy **mỗi lần**. Có điều kiện nào chưa đạt thì không tải, không giao gói; trả lý do cho Điều phối.
@@ -30,7 +31,11 @@ MA="2612-01"; P="$WORK/$MA"
 F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"   # thư mục gói: "Clip NN - <mã>_…" hay dạng cũ "YYYY-MM-DD_<mã>_…", luôn lấy theo File cuối
 CUT=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write((c.nhay_cam??[]).some(h=>h.quyet_facebook!=null&&h.quyet_facebook!==h.quyet)?"1":"")' "$P/clip.json")
 if [ -n "$CUT" ]; then FF="$OUT/clip-facebook.mp4"; PF="$WORK/$MA-fb"; else FF="$F"; PF="$P"; fi   # file và dự án đăng Facebook (mục 4)
+ROUTE=$(node "$REPO/scripts/tiktok-chrome.mjs" duong --file "$F" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).route??""')   # thu_cong | trinh_duyet | chrome
+SO=$(basename "$OUT" | sed -n 's/^Clip 0*\([0-9][0-9]*\) - .*/\1/p')   # số Clip để nói với chủ kênh; trống (thư mục dạng cũ) thì nói "clip <mã>"
 ```
+
+`ROUTE` là đường TikTok của **clip này**: `thu_cong` (chế độ `thu_cong`, hoặc chế độ `chrome` mà clip nặng hơn ngưỡng), `trinh_duyet`, hay `chrome` (clip nhẹ). `ROUTE` trống (lệnh lỗi, thiếu `F`) → dừng như thiếu file ở điều kiện #7. Mọi chỗ dưới đây chia theo `ROUTE`, không theo `MODE`.
 
 Biến shell không giữ giữa các lần gọi Bash: dán lại khối này ở đầu mỗi lệnh.
 
@@ -85,9 +90,9 @@ date -j -f "%Y-%m-%dT%H:%M:%S%z" "${FBDAY}T<gio_dang_facebook>:00+0700" +%s    #
 - TikTok: `[CẦN XÁC NHẬN: giới hạn hẹn giờ của TikTok Studio]`. Ghi giờ vào `dang-tiktok.txt` nguyên như kế hoạch; app không cho hẹn giờ đó thì chủ kênh ghi giờ đã chọn vào ghi chú khi trả lời.
 - Facebook: công cụ báo giờ ngoài khoảng hẹn giờ cho phép: giờ còn xa → `ok:false`, `next` = trạng thái hiện tại, lần chạy sau thử; giờ đã qua hoặc quá gần → `Chờ anh`, `hoi`: "ghi ngày giờ mới `YYYY-MM-DD HH:MM` cho Facebook vào Ghi chú của anh rồi Duyệt".
 
-## 3. Gói đăng TikTok (`schedule_tiktok`, chế độ `thu_cong`)
+## 3. Gói đăng TikTok (`schedule_tiktok`, `ROUTE` = `thu_cong`)
 
-`MODE` = `trinh_duyet` → bỏ mục này, làm theo `references/trinh-duyet.md`.
+`ROUTE` = `trinh_duyet` → bỏ mục này, làm theo `references/trinh-duyet.md`. `ROUTE` = `chrome` → bỏ mục này, làm theo `references/chrome.md`. `ROUTE` = `thu_cong` ở chế độ `chrome` (clip nặng) → làm đúng mục này; câu hỏi ở mục 6 nói rõ clip này chủ kênh đăng tay.
 
 Gói nằm ngay trong `OUT`: `clip.mp4`, `cover.jpg`, `caption.txt`, `xem-nhanh.mp4` (Dựng đã ghi, đã qua điều kiện #7), cộng `dang-tiktok.txt` do em ghi (công cụ Write, UTF-8, ghi đè nếu đã có). Nội dung, điền đúng giá trị của clip:
 
@@ -189,19 +194,20 @@ Lệnh tự ghi `postedAt` (giờ lên sóng muộn nhất) khi cả hai khoá �
 | Chủ kênh `Bỏ` câu `tu_dang_tiktok` hay `dang_tiktok_khong_ro` | `tiktok` | `{"skipped": true, "at": "<giờ hiện tại ISO>"}` |
 | Chủ kênh `Bỏ` câu `dang_facebook_khong_ro` | `facebook` | `{"skipped": true, "at": "<giờ hiện tại ISO>"}` |
 | `trinh_duyet`, script mã 0 | `tiktok` | theo `references/trinh-duyet.md` |
+| `chrome`, `ket-qua` mã 0 hay `bat-dau` mã 7 | `tiktok` | `posted` in ra: `{"scheduledAt":"…+07:00","url":"","manual":false,"via":"chrome"}` (`references/chrome.md`) |
 
 **Việc `ghi_lich`** (sau câu trả lời của chủ kênh): **không tải, không gọi Composio, không chạy script.** Chỉ ghi `posted.json` theo bảng trên (với `dang_facebook_khong_ro` `Duyệt`: giờ và link từ ghi chú hoặc `facebook-ket-qua.json`). `next` sau khi ghi:
 
 - Cả `tiktok` và `facebook` đều `skipped` → `ok:true`, `next` = `Lỗi`, `log` "chủ kênh bỏ cả hai nền tảng" (Điều phối: "dừng ở đây").
 - Đã có cả `tiktok` và `facebook` → `Đã hẹn giờ Facebook`.
 - Có `tiktok`, chưa có `facebook` → `Đã hẹn giờ TikTok` (vòng sau Điều phối giao `schedule_facebook`).
-- Có `facebook`, chưa có `tiktok`, `MODE` = `thu_cong` → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6.
+- Có `facebook`, chưa có `tiktok`, `ROUTE` = `thu_cong` → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6.
 
 `outputs` luôn có các cột vừa ghi (`Hẹn TikTok`/`Link TikTok` hay `Hẹn Facebook`/`Link Facebook`; nền tảng bị bỏ: `Hẹn …` = `bỏ`), kể cả khi `next` là `Chờ anh`. Mã băm gói đã được Điều phối kiểm trước khi giao `ghi_lich` TikTok; em không ghi lịch nếu lời giao việc không nói đã kiểm.
 
 ## 6. Trả cho Điều phối
 
-Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `thu_cong`):
+Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `ROUTE` = `thu_cong`):
 
 ```json
 {"role":"dang-bai","code":"2612-01","ok":true,"next":"Chờ anh","flags":[],
@@ -210,6 +216,7 @@ Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `thu_cong`):
  "log":"gói đăng đủ 5 file; facebook scheduled …"}
 ```
 
+- Chế độ `chrome` mà clip nặng (`ROUTE` = `thu_cong`): `needs_owner` mở đầu bằng "Clip <SO> nặng <dung lượng, MB, một chữ số thập phân> MB, quá 10 MB nên em không hẹn qua Chrome được: anh đăng tay TikTok clip này giúp em." rồi nguyên câu hỏi trên (`SO` trống thì "Clip <mã>"; ngưỡng khác 10 MB thì ghi đúng ngưỡng). Chủ kênh nhìn câu này là biết clip nào phần mình.
 - `ghi_lich` TikTok: `outputs` có `Hẹn TikTok` (giờ Việt Nam `YYYY-MM-DD HH:MM`, `bỏ` khi `Bỏ`) và `Link TikTok`. `ghi_lich` Facebook, `schedule_facebook`: `outputs` có `Hẹn Facebook`, `Link Facebook`.
 - Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` câu "Gói đăng TikTok đã sẵn ở <OUT>/dang-tiktok.txt, anh hẹn được ngay". Câu hỏi TikTok được hỏi sau khi Facebook xong.
 - Điều kiện mục 1 không đạt: `ok:false`, `next` = trạng thái hiện tại, `log` nêu điều kiện. Lỗi luôn kèm: nền tảng, chữ lỗi hoặc mã thoát nguyên văn, việc chủ kênh cần làm.
@@ -223,7 +230,7 @@ Chạy một lần khi chủ kênh đang ở trong cuộc trò chuyện, giữ k
 3. Facebook (mục 4): đọc đối số cho chủ kênh, dừng trước lời gọi `FACEBOOK_PUBLISH_PAGE_REEL`, chờ "ok"; chủ kênh xác nhận trên Meta Business Suite.
 4. Chủ kênh xác nhận bài TikTok nằm trong danh sách hẹn giờ, đúng giờ → ghi lịch như mục 5. Trả mọi điều đã thấy trong `log`. Chủ kênh tự bật `tu_dang`.
 
-Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`.
+Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`. Chế độ `chrome`: clip nhẹ thử theo mục "Lần đăng thử" của `references/chrome.md`; clip nặng thử như trên.
 
 ## Dấu hiệu phải dừng lại
 
@@ -231,6 +238,7 @@ Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`.
 |---|---|
 | "Vừa kiểm lúc đầu lần chạy rồi" | Sheet có thể đổi. Đọc lại ngay trước khi tải hay giao gói |
 | "Chạy `tiktok-upload.mjs` cho nhanh, chủ kênh khỏi làm tay" | Chỉ khi `tiktokMode` = `trinh_duyet`. Mặc định là chủ kênh tự hẹn |
+| "Clip 11 MB, nén lại cho vừa Chrome" | Không bao giờ. `ROUTE` = `thu_cong`: chủ kênh đăng tay đúng `clip.mp4` đã duyệt |
 | "Chờ chủ kênh xác nhận TikTok rồi mới hẹn Facebook" | Không. Facebook hẹn ngay khi gói đã giao, ở giờ của nó |
 | "Facebook hết giờ chờ, gọi lại là xong" | Có thể đã nhận video. Bản ghi `calling` → hỏi chủ kênh |
 | "Lấy file trên TikTok về đăng Facebook" | Có logo TikTok. Chỉ `clip.mp4` gốc của `Xuất ra` (hay `clip-facebook.mp4` đã qua cửa đăng của `<mã>-fb`) |

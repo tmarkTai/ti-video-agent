@@ -11,6 +11,7 @@
   "postDays": [1, 2, 3, 4, 5],
   "fbDelayDays": 1,
   "tiktokMode": "thu_cong",
+  "chromeUploadMaxBytes": 10000000,
   "facebookPageId": "",
   "composioFacebookAccount": "",
   "channelHashtag": "",

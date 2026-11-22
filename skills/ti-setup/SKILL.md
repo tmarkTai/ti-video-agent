@@ -140,12 +140,15 @@ Ghi vào `config.json` (lệnh ghi khoá ở bước 3): `{"facebookPageId":"<id
 
 ## Bước 6: TikTok
 
-Đọc cho chủ kênh, rồi hỏi chọn một trong hai cách:
+Đọc cho chủ kênh, rồi hỏi chọn một trong ba cách:
 
 - **`thu_cong` (mặc định, nên dùng):** với mỗi clip, agent chuẩn bị gói đăng trong thư mục `Xuất ra` của clip (`clip.mp4`, `cover.jpg`, `caption.txt`, `dang-tiktok.txt` ghi giờ hẹn và từng bước bấm, `xem-nhanh.mp4`) và báo chủ kênh. Chủ kênh tự hẹn giờ trong TikTok Studio, rồi trả lời `Duyệt` ở `Anh quyết`. Facebook vẫn tự hẹn giờ, không chờ câu trả lời này. Mỗi clip mất vài phút của chủ kênh.
+- **`chrome` (chủ kênh chốt 22/11/2026: "Nhẹ thì Chrome, nặng thì tay"):** clip có `clip.mp4` từ 10 MB trở xuống (`chromeUploadMaxBytes`, mặc định 10 000 000 byte: giới hạn tải file của công cụ Chrome) thì agent tự hẹn giờ trên TikTok Studio web bằng Claude in Chrome, trong Chrome của chủ kênh (đã đăng nhập sẵn, cần tiện ích Claude in Chrome); clip nặng hơn thì như `thu_cong`, chủ kênh đăng tay, và câu hỏi trên Sheet nói rõ "Clip N … anh đăng tay". Clip không bao giờ bị nén cho nhẹ. Ví dụ đã đo: clip người que 39 giây khoảng 7,7 MB (đi Chrome); clip người que 58–78 giây 11,5–14,6 MB và clip có cảnh quay thật 35–62 MB (đăng tay). Đây cũng là thao tác tự động trên tài khoản TikTok: nói rõ như `trinh_duyet` dưới đây, chỉ chọn khi chủ kênh nói rõ trong chat là chấp nhận.
 - **`trinh_duyet`:** `scripts/tiktok-upload.mjs` điều khiển một cửa sổ Chrome riêng để tự hẹn giờ. **Nói thẳng:** cách này tự động hoá tài khoản TikTok bằng script, trái Điều khoản của TikTok; tài khoản có thể bị hạn chế hoặc khoá, và chủ kênh tự chịu rủi ro đó. Chỉ chọn khi chủ kênh nói rõ trong chat là chấp nhận rủi ro.
 
-Ghi lựa chọn vào `config.json` (`{"tiktokMode":"thu_cong"}` hoặc `"trinh_duyet"`) bằng lệnh ở bước 3, và `kenh_tiktok` vào tab `Cấu hình`.
+Ghi lựa chọn vào `config.json` (`{"tiktokMode":"thu_cong"}`, `"chrome"` hoặc `"trinh_duyet"`) bằng lệnh ở bước 3, và `kenh_tiktok` vào tab `Cấu hình`. Chỉ ghi `chromeUploadMaxBytes` khi chủ kênh muốn ngưỡng khác 10 MB (số nguyên byte).
+
+**Kiểm (`chrome`):** chủ kênh mở Chrome có tiện ích Claude in Chrome, đã đăng nhập TikTok đúng tài khoản `kenh_tiktok`; em gọi `tabs_context_mcp` thấy được trình duyệt. Em không đăng nhập hộ. Lần đăng thật đầu tiên của một clip nhẹ có chủ kênh xem (`ti-dang-bai`, `references/chrome.md` mục "Lần đăng thử").
 
 **Kiểm (`thu_cong`):** chủ kênh mở được TikTok Studio đúng tài khoản `kenh_tiktok` và thấy chỗ hẹn giờ. Lần đăng thật đầu tiên có em theo dõi (`ti-dang-bai` mục 7) để chốt tên nút trong `dang-tiktok.txt`.
 
@@ -268,7 +271,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.4b | `sensitiveList` trỏ tới file có thật, lệnh kiểm câu 10 mã 0; chủ kênh đã rà danh sách | | |
 | 1.5 | Sheet 6 tab, tiêu đề khớp hợp đồng | | |
 | 1.6 | Fanpage Facebook đã chọn; `facebookPageId`, `composioFacebookAccount` có trong `config.json` | | |
-| 1.7 | `tiktokMode` đã chọn; `thu_cong`: chủ kênh mở được TikTok Studio; `trinh_duyet`: chủ kênh đã nghe rủi ro Điều khoản và `--dry-run` mã 0 | | |
+| 1.7 | `tiktokMode` đã chọn; `thu_cong`: chủ kênh mở được TikTok Studio; `chrome`: chủ kênh đã nghe rủi ro, Chrome có tiện ích Claude in Chrome và đã đăng nhập đúng tài khoản; `trinh_duyet`: chủ kênh đã nghe rủi ro Điều khoản và `--dry-run` mã 0 | | |
 | 1.8 | `notify.mjs` gửi được, chủ kênh nhận tin | | |
 | 1.9 | Hồ sơ nhân vật đã duyệt | | |
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |

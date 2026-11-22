@@ -42,10 +42,10 @@ node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib
 Gom mọi chuỗi sắp ghi (từng ô, tiêu đề, từng câu kịch bản, caption, hashtag, tên câu chuyện) vào `<workDir>/_bien-kich/<mã>/quet.json` (mỗi mã một thư mục, không dùng chung giữa các clip; luồng 2 chưa có mã thì `_bien-kich/<tên câu chuyện>/`) dạng `{"<mã> <cột>": "chuỗi" hoặc ["câu", …]}` rồi chạy:
 
 ```bash
-node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const fs=await import("node:fs");const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");const o=JSON.parse(fs.readFileSync(f,"utf8"));let n=0;for(const [k,v] of Object.entries(o))for(const h of scanText([].concat(v).join("\n"),c)){n++;console.log(k+"\t"+h.match)}console.error(Object.keys(o).length+" ô, "+n+" chỗ dính, bannedTerms: "+(c.bannedTerms.length||"TRỐNG"));process.exit(n?1:0)' "REPO" "<workDir>/_bien-kich/<mã>/quet.json"
+node --input-type=module -e 'const [repo,f]=process.argv.slice(1);const fs=await import("node:fs");const c=(await import(repo+"/scripts/lib/config.mjs")).loadConfig();const {scanText}=await import(repo+"/scripts/lib/flags.mjs");const o=JSON.parse(fs.readFileSync(f,"utf8"));let n=0;for(const [k,v] of Object.entries(o))for(const h of scanText([].concat(v).join("\n"),c)){n++;console.log(k+"\t"+h.match)}console.error(Object.keys(o).length+" ô, "+n+" chỗ dính, bannedTerms: "+(c.bannedTerms.length||"TRỐNG"));process.exit(n?3:0)' "REPO" "<workDir>/_bien-kich/<mã>/quet.json"
 ```
 
-- Mã thoát 1 → viết lại câu dính, quét lại. Giai đoạn `an_danh`: chỉ ghi khi **0 chỗ dính**. Không có ngoại lệ "câu này vô hại".
+- Đọc mã trước: `mã 0` = quét xong, không dính; `mã 3` = có chỗ dính (các dòng in ra) → viết lại câu dính, quét lại; mã khác (config hay danh sách từ hỏng, `quet.json` không đọc được) = **chưa quét được**, không bao giờ hiểu là không dính: không ghi chữ nào, trả `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi nguyên văn. Giai đoạn `an_danh`: chỉ ghi khi **mã 0**. Không có ngoại lệ "câu này vô hại".
 - Giai đoạn `lo_dien`: vẫn viết lại; câu nào bắt buộc giữ thì giữ và trả cờ 1 để chủ kênh duyệt.
 - `bannedTerms: TRỐNG` → máy không bắt được tên công ty, tên sản phẩm. Vẫn làm, tự tránh mọi tên thương hiệu có trong hồ sơ, và ghi "bannedTerms trống" vào `needs_owner`.
 - Máy chỉ bắt số tiền và vài từ. Em tự loại thêm: lời hứa kết quả ("đảm bảo", "sẽ đổi đời", "ai cũng làm được", "thu nhập ổn định"), khoe thu nhập bằng chữ ("kiếm khá lắm"), rủ mua sản phẩm, so sánh với đối thủ.
@@ -211,11 +211,13 @@ node "REPO/scripts/doan-da-dung.mjs" --ghi "<workDir>/<mã>/clip.json"; echo "m�
 ```
 Lệnh thay mọi mục của `<mã>` bằng các cảnh hiện có (`<mã>-fb` là cùng mã). Mã 3 = có cảnh lời chồng lên lời của mã khác chưa được phép (JSON in `chong`: đoạn của em và đoạn `voi` của mã kia), không ghi gì: bỏ hay đổi đoạn đó trong `scenes` rồi chạy lại. Chồng lời có sẵn giữa các clip đã dựng trước khi có sổ đã được `--nap` đánh dấu là được phép theo đúng khoảng chồng (`cho_phep_doan`), nên ghi lại `scenes` của clip đã dựng không bao giờ thoát 3 vì chúng; giấy phép đó không cho dùng **đoạn lời khác** của mã kia, cũng không cho phần chồng dài ra; **không bao giờ** bỏ hay đổi đoạn của clip đã duyệt chỉ vì sổ. Chỉ khi ghi chú của chủ kênh cho dùng lại đoạn đó mới thêm `--cho-phep "<chép nguyên câu ghi chú>"` (mục chồng ghi kèm lý do, nói trong `log`); nó chỉ phủ đúng chỗ chồng đang in trong `chong`, đoạn chồng khác cần ghi chú riêng. Muốn xem trước mà không ghi: `--kiem` thay `--ghi`. Mã 1 = lỗi: báo đúng lỗi in ra, không ghi `scenes` mới.
 
-Sổ chưa có (máy mới, hay lần đầu sau khi có luật này): nạp sẵn từ `clip.json` của các dự án **đã dựng** trong `workDir` (có `renders/nhap.json` hay `renders/cuoi.json`; bỏ thư mục `_…`, gộp `<mã>-fb` vào mã gốc, giữ mục đã có), một lần trước khi ghi, **luôn** loại mã đang viết:
+Sổ chưa có (máy mới, hay lần đầu sau khi có luật này): nạp sẵn từ `clip.json` của các dự án **đã dựng** trong `workDir` (có `renders/nhap.json` hay `renders/cuoi.json`; bỏ thư mục `_…`, gộp `<mã>-fb` vào mã gốc, giữ mục đã có), một lần trước khi ghi. Thêm `--tru <mã>` **chỉ khi mã đang viết chưa dựng** (chưa có `<workDir>/<mã>/renders/nhap.json` lẫn `renders/cuoi.json`); clip **đã dựng** đang sửa lại thì không `--tru`, để chồng lời có sẵn của nó được nạp như mọi clip đã dựng (loại nó ra thì `--ghi` sau đó bị chặn vì chính các chỗ chồng cũ):
 ```bash
-node "REPO/scripts/doan-da-dung.mjs" --nap --tru <mã>; echo "mã $?"
+ls "<workDir>/<mã>/renders/nhap.json" "<workDir>/<mã>/renders/cuoi.json" 2>/dev/null   # không in gì = chưa dựng
+node "REPO/scripts/doan-da-dung.mjs" --nap --tru <mã>; echo "mã $?"   # mã chưa dựng
+node "REPO/scripts/doan-da-dung.mjs" --nap; echo "mã $?"             # mã đã dựng, đang sửa lại
 ```
-Nhờ `--tru` và luật "chỉ dự án đã dựng", clip đang viết không bao giờ được nạp như "có sẵn": `--ghi` ngay sau đó vẫn chặn chồng mới của nó với clip đã duyệt. `chua_dung` = dự án có `scenes` mà chưa dựng (không nạp; chúng tự ghi sổ khi Biên kịch chốt `scenes`). `chong` khác rỗng khi nạp = các dự án đã dựng dùng chung đoạn lời: lệnh đánh dấu đúng các khoảng chồng đó là được phép ở cả hai phía; không sửa gì, ghi `log` để chủ kênh biết. Chạy `--nap` lại không mất dấu đó.
+Nhờ luật "chỉ dự án đã dựng" (và `--tru` cho mã chưa dựng), clip đang viết lần đầu không bao giờ được nạp như "có sẵn": `--ghi` ngay sau đó vẫn chặn chồng mới của nó với clip đã duyệt; chỉ những gì đã có trong bản dựng mới được nạp. `chua_dung` = dự án có `scenes` mà chưa dựng (không nạp; chúng tự ghi sổ khi Biên kịch chốt `scenes`). `chong` khác rỗng khi nạp = các dự án đã dựng dùng chung đoạn lời: lệnh đánh dấu đúng các khoảng chồng đó là được phép ở cả hai phía; không sửa gì, ghi `log` để chủ kênh biết. Chạy `--nap` lại không mất dấu đó.
 
 ## Việc 2: Kịch bản từ cảnh đã quay (`viet_kich_ban`)
 

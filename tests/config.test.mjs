@@ -154,3 +154,18 @@ test("loadConfig: repoPath tuỳ chọn, mở rộng ~", () => {
   writeFileSync(p, "{}");
   assert.equal(loadConfig(p).repoPath, undefined);
 });
+
+test("loadConfig: tiktokMode chrome và chromeUploadMaxBytes (mặc định 10 000 000)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, JSON.stringify({ tiktokMode: "chrome" }));
+  const c = loadConfig(p);
+  assert.equal(c.tiktokMode, "chrome");
+  assert.equal(c.chromeUploadMaxBytes, 10000000);
+  writeFileSync(p, JSON.stringify({ tiktokMode: "chrome", chromeUploadMaxBytes: 8000000 }));
+  assert.equal(loadConfig(p).chromeUploadMaxBytes, 8000000);
+  for (const v of [0, -1, 1.5, "10000000", true]) {
+    writeFileSync(p, JSON.stringify({ chromeUploadMaxBytes: v }));
+    assert.throws(() => loadConfig(p), /chromeUploadMaxBytes không hợp lệ/, JSON.stringify(v));
+  }
+});

@@ -35,7 +35,9 @@ Bạn chỉ làm bốn việc: duyệt kế hoạch tháng, quay và thu đúng 
 
 **TikTok: mặc định bạn tự hẹn giờ** (`tiktokMode` = `thu_cong` trong `config.json`), vì Điều khoản của TikTok cấm tự động hoá tài khoản bằng script. Với mỗi clip, agent để trong thư mục `Xuất ra` của clip: `clip.mp4`, `cover.jpg`, `caption.txt`, `dang-tiktok.txt` (giờ hẹn và từng bước bấm, kể cả khi nào bật nhãn AI hay công khai nội dung thương mại) và `xem-nhanh.mp4`, rồi hỏi bạn qua Sheet và Telegram "đã hẹn giờ clip này trên TikTok chưa?". Facebook vẫn tự hẹn giờ đúng giờ của nó, không chờ câu trả lời đó.
 
-Có một cách khác, `tiktokMode` = `trinh_duyet`: `scripts/tiktok-upload.mjs` điều khiển một cửa sổ Chrome riêng (hồ sơ `~/VideoAgent/browser-profile`) để tự hẹn giờ TikTok. **Cách này tự động hoá tài khoản TikTok bằng script, trái Điều khoản của TikTok; tài khoản có thể bị hạn chế, và bạn tự chịu rủi ro.** Chỉ bật khi bạn tự chọn. Khi đó bạn đăng nhập một lần bằng `node scripts/tiktok-login.mjs`; agent không bao giờ gõ mật khẩu.
+Cách thứ hai, `tiktokMode` = `chrome` ("nhẹ thì Chrome, nặng thì tay"): clip có `clip.mp4` từ 10 MB trở xuống (`chromeUploadMaxBytes`) thì agent tự hẹn giờ trên TikTok Studio web bằng Claude in Chrome trong Chrome của bạn; clip nặng hơn thì bạn đăng tay như trên, câu hỏi trên Sheet ghi rõ clip nào. Clip không bao giờ bị nén cho nhẹ. Đây cũng là thao tác tự động trên tài khoản TikTok, bạn tự chịu rủi ro.
+
+Cách thứ ba, `tiktokMode` = `trinh_duyet`: `scripts/tiktok-upload.mjs` điều khiển một cửa sổ Chrome riêng (hồ sơ `~/VideoAgent/browser-profile`) để tự hẹn giờ TikTok. **Cách này tự động hoá tài khoản TikTok bằng script, trái Điều khoản của TikTok; tài khoản có thể bị hạn chế, và bạn tự chịu rủi ro.** Chỉ bật khi bạn tự chọn. Khi đó bạn đăng nhập một lần bằng `node scripts/tiktok-login.mjs`; agent không bao giờ gõ mật khẩu.
 
 Giờ đăng mặc định: TikTok 20:00, Facebook hôm sau 12:00 (`postTimeTiktok`, `postTimeFacebook`, `fbDelayDays`; trên Sheet là `gio_dang_tiktok`, `gio_dang_facebook`). Đây là giờ khởi đầu để thử; báo cáo tuần đề xuất đổi khi số liệu cho thấy cần.
 

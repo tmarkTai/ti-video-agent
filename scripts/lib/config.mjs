@@ -5,7 +5,7 @@ import { join } from "node:path";
 export const DEFAULT_CONFIG_PATH = join(homedir(), "VideoAgent", "config.json");
 
 const PHASES = ["an_danh", "lo_dien"];
-const TIKTOK_MODES = ["thu_cong", "trinh_duyet"];
+const TIKTOK_MODES = ["thu_cong", "trinh_duyet", "chrome"];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const DEFAULTS = {
@@ -13,6 +13,7 @@ const DEFAULTS = {
   postTimeTiktok: "20:00",
   postTimeFacebook: "12:00",
   tiktokMode: "thu_cong",
+  chromeUploadMaxBytes: 10000000,
   channelHashtag: "",
   postDays: [1, 2, 3, 4, 5],
   fbDelayDays: 1,
@@ -61,6 +62,9 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
   if (!isInt(cfg.maxUploadsPerRun, 1, 10)) throw new Error(`maxUploadsPerRun không hợp lệ: ${JSON.stringify(cfg.maxUploadsPerRun)} (số nguyên từ 1 đến 10).`);
   if (!TIKTOK_MODES.includes(cfg.tiktokMode)) {
     throw new Error(`tiktokMode không hợp lệ: "${cfg.tiktokMode}" (chỉ nhận ${TIKTOK_MODES.join(" hoặc ")}).`);
+  }
+  if (!Number.isInteger(cfg.chromeUploadMaxBytes) || cfg.chromeUploadMaxBytes < 1) {
+    throw new Error(`chromeUploadMaxBytes không hợp lệ: ${JSON.stringify(cfg.chromeUploadMaxBytes)} (số nguyên byte, lớn hơn 0; mặc định 10000000).`);
   }
   if (!PHASES.includes(cfg.phase)) {
     throw new Error(`phase không hợp lệ: "${cfg.phase}" (chỉ nhận ${PHASES.join(" hoặc ")}).`);

@@ -34,13 +34,13 @@ Mỗi câu trả lời, theo thứ tự:
 | `dang_tiktok_khong_ro` Duyệt | Giao `ti-dang-bai` `ghi_lich` (chỉ ghi lịch, không tải) → `Đã hẹn giờ TikTok` |
 | `dang_tiktok_khong_ro` Sửa | → `Sẵn sàng`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true`. Một lần cho mỗi mã và nền tảng (đếm trong `Nhật ký`); lần thứ hai thì hỏi lại |
 | `dang_tiktok_khong_ro` Bỏ | `ghi_lich` TikTok `skipped` → `Đã hẹn giờ TikTok` (Facebook đi tiếp) |
-| `dang_facebook_khong_ro` Duyệt / Bỏ | `ghi_lich` Facebook (ghi lịch, hoặc `skipped`). `thu_cong` (trước `Sẵn sàng`): chỉ đổi `Chờ vì` sang `tu_dang_tiktok`; `trinh_duyet`: → `Đã hẹn giờ Facebook` |
+| `dang_facebook_khong_ro` Duyệt / Bỏ | `ghi_lich` Facebook (ghi lịch, hoặc `skipped`). Trước = `Sẵn sàng` (đường tay: `thu_cong`, hay `chrome` với clip nặng): chỉ đổi `Chờ vì` sang `tu_dang_tiktok`; trước = `Đã hẹn giờ TikTok` (`trinh_duyet`, `chrome` với clip nhẹ): → `Đã hẹn giờ Facebook` |
 | `dang_facebook_khong_ro` Sửa | → `Trạng thái trước`, giao `ti-dang-bai` kèm `cho_phep_chay_lai: true` (một lần, như trên) |
 | `tu_dang_tiktok` Duyệt | Kiểm gói (mục 3); khớp → `ti-dang-bai` `ghi_lich` TikTok kèm câu trả lời và ghi chú (giờ, link); ghi `Hẹn TikTok`, `Link TikTok` → `Đã hẹn giờ Facebook` |
 | `tu_dang_tiktok` Sửa | Giữ `Chờ anh`, dừng lại (cùng `Câu hỏi`); nhắc mỗi ngày (bước 6 của SKILL.md) |
 | `tu_dang_tiktok` Bỏ | `ghi_lich` TikTok `skipped`, `Hẹn TikTok` = `bỏ`. Facebook đã hẹn → `Đã hẹn giờ Facebook`; Facebook cũng đã bỏ → "dừng ở đây" |
 
-## 3. Kiểm gói đăng trước khi ghi lịch TikTok (`thu_cong`)
+## 3. Kiểm gói đăng trước khi ghi lịch TikTok (đường tay: `thu_cong`, hay `chrome` với clip nặng)
 
 ```bash
 P="<workDir>/<mã>"; OUT="<thư mục của File cuối>"

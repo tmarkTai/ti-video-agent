@@ -12,7 +12,7 @@ Một lần gọi thật cho mỗi clip, **không bao giờ thử lại trong c�
 node "$REPO/scripts/tiktok-upload.mjs" --file "$F" --caption-file "$CAP" --schedule "2026-12-02T20:00:00+07:00" --account "<kenh_tiktok>" --result-file "$P/tiktok-ket-qua.json"
 ```
 
-In một dòng JSON (dạng ở hợp đồng); ảnh ở `<workDir>/_tiktok_shots/`, ảnh lỗi và HTML ở `<workDir>/_tiktok_debug/`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Không bao giờ xoá `tiktok-ket-qua.json`. Script giữ khoá `tiktok-ket-qua.json.lock` suốt lần chạy: lần chạy thứ hai cùng lúc thoát 1 ngay (không phải lỗi của clip; để lần sau). `--force-rerun` tự sao lưu bản ghi cũ ra `tiktok-ket-qua.json.<sha8>.bak` và in đường dẫn: ghi đường dẫn đó vào `log`. Không dùng công cụ Chrome của Claude cho TikTok (giới hạn 10 MB mỗi lần tải).
+In một dòng JSON (dạng ở hợp đồng); ảnh ở `<workDir>/_tiktok_shots/`, ảnh lỗi và HTML ở `<workDir>/_tiktok_debug/`. Trình duyệt mở có giao diện; không đụng vào nó khi đang chạy. Không bao giờ xoá `tiktok-ket-qua.json`. Script giữ khoá `tiktok-ket-qua.json.lock` suốt lần chạy: lần chạy thứ hai cùng lúc thoát 1 ngay (không phải lỗi của clip; để lần sau). `--force-rerun` tự sao lưu bản ghi cũ ra `tiktok-ket-qua.json.<sha8>.bak` và in đường dẫn: ghi đường dẫn đó vào `log`. Ở chế độ này không dùng công cụ Chrome của Claude (đó là chế độ `chrome`, `references/chrome.md`, chỉ cho clip ≤ 10 MB).
 
 | Mã | Nghĩa | `next` | `outputs["Chờ vì"]` / việc |
 |---|---|---|---|
