@@ -209,13 +209,13 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 ```bash
 node "REPO/scripts/doan-da-dung.mjs" --ghi "<workDir>/<mã>/clip.json"; echo "mã $?"
 ```
-Lệnh thay mọi mục của `<mã>` bằng các cảnh hiện có (`<mã>-fb` là cùng mã). Mã 3 = có cảnh lời chồng lên lời của mã khác chưa được phép (JSON in `chong`: đoạn của em và đoạn `voi` của mã kia), không ghi gì: bỏ hay đổi đoạn đó trong `scenes` rồi chạy lại. Chồng lời có sẵn giữa các clip đã dựng trước khi có sổ đã được `--nap` đánh dấu là được phép (`cho_phep_voi`), nên ghi lại `scenes` của clip đã dựng không bao giờ thoát 3 vì chúng; **không bao giờ** bỏ hay đổi đoạn của clip đã duyệt chỉ vì sổ. Chỉ khi ghi chú của chủ kênh cho dùng lại đoạn đó mới thêm `--cho-phep "<chép nguyên câu ghi chú>"` (mục chồng ghi kèm lý do, nói trong `log`). Muốn xem trước mà không ghi: `--kiem` thay `--ghi`. Mã 1 = lỗi: báo đúng lỗi in ra, không ghi `scenes` mới.
+Lệnh thay mọi mục của `<mã>` bằng các cảnh hiện có (`<mã>-fb` là cùng mã). Mã 3 = có cảnh lời chồng lên lời của mã khác chưa được phép (JSON in `chong`: đoạn của em và đoạn `voi` của mã kia), không ghi gì: bỏ hay đổi đoạn đó trong `scenes` rồi chạy lại. Chồng lời có sẵn giữa các clip đã dựng trước khi có sổ đã được `--nap` đánh dấu là được phép theo đúng khoảng chồng (`cho_phep_doan`), nên ghi lại `scenes` của clip đã dựng không bao giờ thoát 3 vì chúng; giấy phép đó không cho dùng **đoạn lời khác** của mã kia, cũng không cho phần chồng dài ra; **không bao giờ** bỏ hay đổi đoạn của clip đã duyệt chỉ vì sổ. Chỉ khi ghi chú của chủ kênh cho dùng lại đoạn đó mới thêm `--cho-phep "<chép nguyên câu ghi chú>"` (mục chồng ghi kèm lý do, nói trong `log`); nó chỉ phủ đúng chỗ chồng đang in trong `chong`, đoạn chồng khác cần ghi chú riêng. Muốn xem trước mà không ghi: `--kiem` thay `--ghi`. Mã 1 = lỗi: báo đúng lỗi in ra, không ghi `scenes` mới.
 
-Sổ chưa có (máy mới, hay lần đầu sau khi có luật này): nạp sẵn từ `clip.json` của mọi dự án trong `workDir` (bỏ thư mục `_…`, gộp `<mã>-fb` vào mã gốc, giữ mục đã có), một lần trước khi ghi:
+Sổ chưa có (máy mới, hay lần đầu sau khi có luật này): nạp sẵn từ `clip.json` của các dự án **đã dựng** trong `workDir` (có `renders/nhap.json` hay `renders/cuoi.json`; bỏ thư mục `_…`, gộp `<mã>-fb` vào mã gốc, giữ mục đã có), một lần trước khi ghi, **luôn** loại mã đang viết:
 ```bash
-node "REPO/scripts/doan-da-dung.mjs" --nap; echo "mã $?"
+node "REPO/scripts/doan-da-dung.mjs" --nap --tru <mã>; echo "mã $?"
 ```
-`chong` khác rỗng khi nạp = các dự án cũ đã dùng chung đoạn lời: lệnh đánh dấu các cặp đó là được phép ở cả hai phía; không sửa gì, ghi `log` để chủ kênh biết. Chạy `--nap` lại không mất dấu đó.
+Nhờ `--tru` và luật "chỉ dự án đã dựng", clip đang viết không bao giờ được nạp như "có sẵn": `--ghi` ngay sau đó vẫn chặn chồng mới của nó với clip đã duyệt. `chua_dung` = dự án có `scenes` mà chưa dựng (không nạp; chúng tự ghi sổ khi Biên kịch chốt `scenes`). `chong` khác rỗng khi nạp = các dự án đã dựng dùng chung đoạn lời: lệnh đánh dấu đúng các khoảng chồng đó là được phép ở cả hai phía; không sửa gì, ghi `log` để chủ kênh biết. Chạy `--nap` lại không mất dấu đó.
 
 ## Việc 2: Kịch bản từ cảnh đã quay (`viet_kich_ban`)
 
