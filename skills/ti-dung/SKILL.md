@@ -368,7 +368,8 @@ npx --yes hyperframes@0.9.77 render --quality delivery --output renders/cuoi.mp4
 node "$REPO/scripts/verify-output.mjs" renders/cuoi.mp4
 node "$REPO/scripts/project-fingerprint.mjs" "$P"     # fingerprint phải bằng $FP; khác → có gì đã đổi, xuất lại cả hai
 for k in nhap cuoi; do node -e 'const [f,o,i]=process.argv.slice(1),fs=require("fs"),{execFileSync:x}=require("child_process");const h=require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");const d=+x("ffprobe",["-v","error","-show_entries","format=duration","-of","csv=p=0",f],{encoding:"utf8"});fs.writeFileSync(o,JSON.stringify({file:f,sha256:h,duration:d,inputs:i,renderedAt:new Date().toISOString()},null,1))' "$P/renders/$k.mp4" "$P/renders/$k.json" "$FP"; done
-OUT="$MEDIA/Xuất ra/<Ngày đăng YYYY-MM-DD>_${MA}_<tên-ngắn>"; mkdir -p "$OUT"      # bản cắt Facebook: KHÔNG chạy từ dòng này, dùng khối của mục 2b
+NN="<Số Clip hai chữ số, trong lời giao việc>"; OUT="$(find "$MEDIA/Xuất ra" -mindepth 1 -maxdepth 1 -type d \( -name "*_${MA}_*" -o -name "Clip * - ${MA}_*" \) | head -1)"
+[ -n "$OUT" ] || OUT="$MEDIA/Xuất ra/Clip $NN - ${MA}_<tên-ngắn>"; echo "$OUT"; mkdir -p "$OUT"      # bản cắt Facebook: KHÔNG chạy từ dòng này, dùng khối của mục 2b
 cp renders/cuoi.mp4 "$OUT/clip.mp4"; cp renders/bia.jpg "$OUT/cover.jpg"
 ffmpeg -hide_banner -loglevel error -y -i renders/cuoi.mp4 -vf scale=720:1280 -c:v libx264 -crf 28 -preset veryfast -c:a aac -b:a 96k "$OUT/xem-nhanh.mp4"
 node -e 'const c=require(process.argv[1]); process.stdout.write(c.caption+"\n\n"+c.hashtags.join(" ")+"\n")' "$P/clip.json" > "$OUT/caption.txt"
@@ -383,7 +384,7 @@ for k in nhap cuoi; do node -e 'const [f,o]=process.argv.slice(1),fs=require("fs
 
 Rồi chép gói như trên (từ dòng `OUT=`). Bìa: dùng `renders/bia.jpg` đã có; khung 0 của file Studio không phải bìa thì ghi `log` (Kiểm duyệt sẽ bắt). `log` ghi "bản Studio: <tên file S>".
 
-`<tên-ngắn>`: 2–5 chữ của `title`, bỏ dấu, chữ thường, nối bằng `-`. Thư mục `Xuất ra` của mã này đã có thì **ghi đè** các file, không tạo bản `_v2`. `xem-nhanh.mp4` (dưới 30 MB) để chủ kênh xem trên điện thoại; chỉ `clip.mp4` được đăng. Không ghi `dang-tiktok.txt` (việc của Đăng bài).
+Thư mục gói đăng = `Xuất ra/Clip NN - <mã>_<tên-ngắn>/`: `NN` = **số Clip theo thứ tự lên sóng**, hai chữ số (`05`), Điều phối truyền trong lời giao việc (`Số Clip`); mã nội bộ giữ nguyên, không còn ngày ở đầu. Lời giao việc thiếu `Số Clip` → dừng trước dòng `OUT=`, `ok:false`, `log` "thiếu số Clip để đặt thư mục gói", không đoán số. `<tên-ngắn>`: 2–5 chữ của `title`, bỏ dấu, chữ thường, nối bằng `-`. Thư mục `Xuất ra` của mã này đã có (dạng mới, hay dạng cũ `YYYY-MM-DD_<mã>_…`, kể cả thư mục chủ kênh đã đổi tên tay) thì dòng trên dùng lại đúng thư mục đó và **ghi đè** các file, không tạo thư mục thứ hai, không tạo bản `_v2`, không tự đổi tên thư mục. `xem-nhanh.mp4` (dưới 30 MB) để chủ kênh xem trên điện thoại; chỉ `clip.mp4` được đăng. Không ghi `dang-tiktok.txt` (việc của Đăng bài).
 
 Chủ kênh muốn xem trong Studio (Điều phối nói rõ): `cd "$P" && npx --yes hyperframes@0.9.77 preview --background`, trả URL `http://localhost:<cổng>/#project/<tên thư mục>` sau khi kiểm URL trả HTTP 200.
 
@@ -414,7 +415,7 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 
 ```json
 {"role":"dung","code":"2612-01","ok":true,"next":"Đang dựng","flags":[],
- "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/2026-12-02_2612-01_ten-ngan/clip.mp4","canh_bao":[]},
+ "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/Clip 05 - 2612-03_ten-ngan/clip.mp4","canh_bao":[]},
  "needs_owner":null,
  "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; che mặt người lạ 12,3–14,0 s; dấu dự án …"}
 ```

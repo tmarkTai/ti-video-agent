@@ -479,3 +479,8 @@ test("D6 kiểu hình chưa duyệt (vắng, null hay {}) là hợp lệ: chưa 
   assert.equal(kenhCaptionsOk({ canh, nguoi: canh }), false);
   assert.equal(kenhCaptionsOk({ canh: [] }), false);
 });
+
+test("E6: nhan_tap dạng \"Ngày {n}/90\" (khung đếm ngày) điền đúng số, giữ phần /90", () => {
+  assert.equal(episodeLabel({ ten_nhan_vat: "Bin", nhan_tap: "Ngày {n}/90" }, 4), "Bin · Ngày 4/90");
+  assert.equal(episodeLabel({ nhan_tap: "Ngày {n}/90" }, 12), "Ngày 12/90");
+});

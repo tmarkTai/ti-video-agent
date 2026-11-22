@@ -25,7 +25,7 @@ Em không ghi Sheet, không gửi thông báo. Em ghi `dang-tiktok.txt`, `posted
 REPO="$(cd "$(readlink ~/.claude/skills/ti-dang-bai)/../.." && pwd)"
 eval "$(node --input-type=module -e "import {loadConfig} from '$REPO/scripts/lib/config.mjs'; const c=loadConfig(); console.log('WORK='+JSON.stringify(c.workDir)+'; MAXUP='+c.maxUploadsPerRun+'; FBDELAY='+c.fbDelayDays+'; MODE='+JSON.stringify(c.tiktokMode||'thu_cong'))")"
 MA="2612-01"; P="$WORK/$MA"
-F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"
+F="<File cuối từ Sheet>"; OUT="$(dirname "$F")"; CAP="$OUT/caption.txt"   # thư mục gói: "Clip NN - <mã>_…" hay dạng cũ "YYYY-MM-DD_<mã>_…", luôn lấy theo File cuối
 CUT=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write((c.nhay_cam??[]).some(h=>h.quyet_facebook!=null&&h.quyet_facebook!==h.quyet)?"1":"")' "$P/clip.json")
 if [ -n "$CUT" ]; then FF="$OUT/clip-facebook.mp4"; PF="$WORK/$MA-fb"; else FF="$F"; PF="$P"; fi   # file và dự án đăng Facebook (mục 4)
 ```
