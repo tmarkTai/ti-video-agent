@@ -17,7 +17,7 @@ Dashboard là một Artifact loại Dashboard của Claude, riêng tư theo mặ
 
 1. Gọi công cụ Artifact với `action: "quickstart"`, `intent: "other"`. Kết quả nêu loại Dashboard thì tạo Artifact mới từ loại đó, tên `<tên kênh>: điều hành kênh`. Tài khoản không có loại Dashboard: dừng bước này, nói rõ với chủ kênh rằng phần Dựng và đăng vẫn theo dõi được trên Google Sheet, còn phần Chăm sóc kênh cần dashboard nên chưa bật được.
 2. Đọc hướng dẫn của loại Dashboard mà kết quả tạo trả về và làm theo nó khi ghi.
-3. Trong Google Sheet, thêm tab `Việc đã giao` nếu chưa có, hàng 1: `STT | Giai đoạn | Việc | Trạng thái | Cần anh làm | Ghi chú`.
+3. Trong Google Sheet, thêm tab thứ bảy `Việc đã giao` nếu chưa có (ngoài sáu tab của hợp đồng dữ liệu), hàng 1: `STT | Giai đoạn | Việc | Trạng thái | Cần anh làm | Ghi chú`. `ti-setup` ghi vào đây các việc cài đặt và bảng kiểm giai đoạn 1.
 4. Ghi một lượt (batch): `dash/meta` = `{"title": "<tên kênh>: điều hành kênh", "lang": "vi"}`; mỗi mục trong `datasets.json` thành `datasets/<khoá>`, thay `PLACEHOLDER_SHEET_ID` bằng `sheetId` trong `config.json`, `connector` bằng đúng tên connector Google Sheets của chủ kênh, thêm `link` tới Sheet; `files/index.html` = `{"text": <nội dung index.html, đã thay mọi `PLACEHOLDER_SHEET_ID` bằng `sheetId`>}`.
 5. Ghi các dòng trong `du-lieu-mau.json` vào `data/ti/mau_ngay`, `data/ti/quy_tac`, `data/ti/quan_tri` (mỗi khoá con là một `doc_id`).
 6. Chủ kênh mở dashboard, bấm cho phép connector Google Sheets. Đọc `data/users/me/check` và `runs`; sửa tới khi `check` là `passed`.

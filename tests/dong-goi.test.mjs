@@ -37,6 +37,7 @@ const DOCS = [
   "dashboard/datasets.json",
   "dashboard/README.md",
   "uninstall.sh",
+  "docs/gui-nguoi-mua.md",
 ];
 
 test("bộ đóng gói có đủ file người mới cần", () => {
@@ -261,4 +262,28 @@ test("uninstall.sh: tham số lạ thì thoát mã 2 và không gỡ gì", () =>
   const r = spawnSync("bash", [join(REPO, "uninstall.sh"), "--xoa-het"], { encoding: "utf8", env: { ...process.env, HOME } });
   assert.equal(r.status, 2);
   assert.ok(lstatSync(join(skills, "ti-setup")).isSymbolicLink());
+});
+
+test("lời nhắn đầu tiên cho người mua: giống nhau ở README và thư gửi người mua, tự đủ để Claude lấy được repo riêng tư", () => {
+  const m = read("docs/gui-nguoi-mua.md").match(/```text\n([^`]+)\n```/);
+  assert.ok(m, "thư gửi người mua có khối lời nhắn");
+  assert.ok(read("README.md").includes(m[1]), "README dùng đúng lời nhắn đó");
+  for (const w of ["gh", "~/VideoAgent/repo", "BAT-DAU.md", "mỗi lần một câu"]) assert.ok(m[1].includes(w), `lời nhắn thiếu: ${w}`);
+});
+
+test("tài liệu không hứa điều install.sh không làm: skill HyperFrames phải cài bằng lệnh riêng", () => {
+  for (const f of ["README.md", "docs/chuan-bi-va-cai-dat.md", "BAT-DAU.md"]) assert.ok(read(f).includes("npx skills add heygen-com/hyperframes --all"), `${f} thiếu lệnh cài skill HyperFrames`);
+});
+
+test("tài khoản không có loại Dashboard vẫn qua được cổng 1 (dòng kiểm ghi Không áp dụng)", () => {
+  const t = read("skills/ti-setup/SKILL.md");
+  assert.match(t, /Không áp dụng/);
+  assert.match(read("docs/tong-quan-va-chi-phi.md"), /loại Dashboard/);
+});
+
+test("không tài liệu nào nhắc phiên không tồn tại", () => {
+  const names = [...read("docs/cac-phien-lam-viec.md").matchAll(/^## Phiên \d+: (.+)$/gm)].map((m) => m[1]);
+  for (const f of DOCS.filter((d) => d.endsWith(".md")).concat("README.md")) {
+    for (const m of read(f).matchAll(/phiên "?(Điều hành|Cài đặt|Ý tưởng và kế hoạch|Dựng và đăng|Chăm sóc kênh)"?/g)) assert.ok(names.includes(m[1]), `${f}: phiên ${m[1]}`);
+  }
 });

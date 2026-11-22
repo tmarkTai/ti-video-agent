@@ -261,15 +261,19 @@ Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không
 
 ## Bước 12b: Dashboard chung
 
+Trước tiên chép `REPO/examples/tuong-tac.mau.json` thành `<docsDir>/tuong-tac.json` nếu chưa có (bước này ghi `dashboard_url` vào đó).
+
 Một trang hai phần (Dựng và đăng clip, Chăm sóc kênh). Làm đúng "Cách tạo" trong `REPO/dashboard/README.md`: nguyên liệu là `REPO/dashboard/index.html`, `REPO/dashboard/datasets.json`, `REPO/dashboard/du-lieu-mau.json`. Mã Sheet và địa chỉ dashboard chỉ ghi vào dashboard và `<docsDir>/tuong-tac.json`, không ghi vào repo. Chủ kênh mở dashboard, bấm cho phép connector Google Sheets, xem cả hai phần.
 
-Tài khoản không có loại Dashboard: ghi "Chưa" ở dòng 1.14, nói rõ phần Chăm sóc kênh chưa bật được, đi tiếp bước 12d.
+Trong Sheet, tab thứ bảy `Việc đã giao` (ngoài sáu tab của hợp đồng) là nơi ghi các việc cài đặt chủ kênh giao và các dòng của bảng kiểm giai đoạn 1; em là người ghi.
+
+Tài khoản không có loại Dashboard: ghi "Không áp dụng (tài khoản không có loại Dashboard)" ở dòng 1.14 và 1.15, nói rõ với chủ kênh phần Chăm sóc kênh chưa bật được và phần Dựng và đăng theo dõi trên Sheet, bỏ qua bước 12c, đi tiếp bước 12d với năm tác vụ.
 
 **Kiểm:** `check` của dashboard là `passed`; chủ kênh thấy phần Dựng và đăng hiện đúng dòng clip thử, và bấm sang được phần Chăm sóc kênh.
 
 ## Bước 12c: Chăm sóc kênh
 
-Chép `REPO/examples/tuong-tac.mau.json` thành `<docsDir>/tuong-tac.json` nếu chưa có, rồi nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm Claude in Chrome, điền cấu hình, **mẫu giọng comment chủ kênh duyệt**, tạo tác vụ định kỳ `ti-tuong-tac-hang-ngay`, chạy thử tới khi không còn hỏi quyền.
+Nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm Claude in Chrome, điền cấu hình, **mẫu giọng comment chủ kênh duyệt**, tạo tác vụ định kỳ `ti-tuong-tac-hang-ngay`, chạy thử tới khi không còn hỏi quyền.
 
 **Kiểm:** `tuong-tac.json` không còn `PLACEHOLDER`; `mau_comment_da_duyet` có ít nhất 2 câu; dashboard có dòng phiên chạy thử ở trạng thái `Xong`.
 
@@ -305,7 +309,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.15 | `tuong-tac.json` đủ, mẫu giọng comment đã duyệt, tác vụ `ti-tuong-tac-hang-ngay` chạy thử không kẹt | | |
 | 1.16 | Sáu tác vụ đã cấp quyền trước; bốn phiên làm việc đã tạo; chủ kênh đã nghe lịch hằng ngày | | |
 
-Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" và họ duyệt clip thử.
+Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" (hoặc "Không áp dụng" ở dòng 1.14, 1.15) và họ duyệt clip thử.
 
 ## Lý do hay viện ra
 

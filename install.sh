@@ -179,4 +179,4 @@ if (( PROBLEMS )); then
   echo "Còn $PROBLEMS việc cần xử lý (xem ở trên)."
   exit 1
 fi
-echo "Xong. Bước tiếp theo: mở Claude Code và gõ \"chạy ti-setup\"."
+echo "Xong. Bước tiếp theo: trong app Claude (mục Code), nạp skill ti-setup; đang theo BAT-DAU.md thì sang mốc 6."

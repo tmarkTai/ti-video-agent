@@ -1,10 +1,12 @@
 # Lịch hằng ngày của bạn
 
-Sau khi cài xong, đây là toàn bộ việc của bạn. Giờ dưới đây theo lịch mặc định; đổi giờ thì nói với trợ lý ở phiên Điều hành.
+Sau khi cài xong, đây là toàn bộ việc của bạn. Giờ dưới đây theo lịch mặc định; đổi giờ thì nói với trợ lý ở phiên "Cài đặt".
 
 ## Mỗi ngày
 
 Mở dashboard chung. Mục nào có chữ "Chờ anh" là việc của bạn ("anh" là tên cố định trên bảng, luôn chỉ chủ kênh).
+
+Bấm duyệt ở đâu: comment thì duyệt hoặc sửa ngay trên dashboard, phần Chăm sóc kênh (sửa chữ xong thì bấm duyệt, trợ lý đăng đúng chữ bạn để lại). Câu hỏi về clip thì dashboard hiện câu hỏi kèm link, bạn trả lời `Duyệt`, `Sửa` hoặc `Bỏ` ở cột `Anh quyết` trong Google Sheet.
 
 | Lúc | Bạn làm gì | Phút |
 |---|---|---|

@@ -38,6 +38,7 @@ Chưa tính trong bảng:
 
 - **Giá mua bộ cài này:** người bán báo riêng.
 - **Máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB,** và một điện thoại quay được video dọc. Hệ thống chưa chạy trên Windows.
+- **Dashboard:** dashboard chung và phần Chăm sóc kênh cần tài khoản Claude tạo được Artifact loại Dashboard. Tài khoản chưa có loại này vẫn dùng được phần Dựng và đăng clip, theo dõi trên Google Sheet.
 - **Gói Claude:** bảng lấy gói Max vì đó là gói đã chạy thật với 5 clip mỗi tuần và hai phiên chăm sóc kênh mỗi ngày. Gói Pro rẻ hơn mở được app, nhưng chưa đo với khối lượng này; hết lượt giữa chừng thì lịch tự chạy dừng tới khi có lượt lại.
 
 ## Thời gian của bạn
@@ -57,8 +58,8 @@ Các con số giờ là ước lượng từ lần cài đầu tiên của bộ 
 | Giai đoạn | Làm gì | Bạn duyệt gì để qua cổng |
 |---|---|---|
 | 0. Chuẩn bị | Mua Claude, đăng ký các tài khoản, cài app | Đủ danh sách chuẩn bị |
-| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách, dashboard | Một clip thử dựng trọn quy trình |
+| 1. Cài đặt | Công cụ, kết nối, hồ sơ nhân vật, bảng phong cách, dashboard, hai phiên chăm sóc kênh (chỉ soạn nháp) | Một clip thử dựng trọn quy trình |
 | 2. Kế hoạch | Kế hoạch tháng đầu, đăng thử | Bảng kế hoạch tháng và một bài đăng thử mỗi kênh |
-| 3. Tự chạy | Bật lịch tự chạy và hai phiên chăm sóc kênh | Báo cáo tuần đầu tiên |
+| 3. Tự chạy | Bật tự đăng clip | Báo cáo tuần đầu tiên |
 
 Chưa duyệt mẫu của giai đoạn nào thì chưa sang giai đoạn sau. Từng bước ở [Chuẩn bị và cài đặt](chuan-bi-va-cai-dat.md).

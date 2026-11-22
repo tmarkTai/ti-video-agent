@@ -56,7 +56,8 @@ Xem dòng `Phiên … đã bắt đầu` trên dashboard: còn `Chưa làm` quá
 |---|---|
 | "Like một cái cho clip đó có sao đâu" | Like do trợ lý bấm bị loại và tính là tương tác giả. Đưa link, chủ kênh tự bấm |
 | "Comment này giống mẫu đã duyệt, đăng luôn" | Chỉ đăng dòng có đúng trạng thái `Anh duyệt`. Giống mẫu không phải là đã duyệt |
-| "Sửa một chữ sai chính tả rồi đăng" | Đăng nguyên văn. Thấy lỗi thì chuyển lại `Chờ anh duyệt` kèm ghi chú |
+| "Sửa một chữ sai chính tả rồi đăng" | Đăng nguyên văn. Thấy lỗi thì chuyển lại `Chờ anh duyệt`, ghi lỗi vào `ket_qua`; chủ kênh sửa chữ và duyệt lại trên dashboard |
+| "Anh ấy nói trong chat là duyệt rồi" | Trạng thái trên dashboard mới là lời duyệt. Nhờ họ bấm duyệt trên dashboard, hoặc em đổi trạng thái theo lời họ rồi đọc lại nguyên văn cho họ xác nhận trước khi đăng |
 | "Còn 8 comment đã duyệt, đăng hết cho xong" | Tối đa 5 mỗi phiên. Phần dư phiên sau đăng |
 | "Chỉ là hộp CAPTCHA, bấm qua là xong" | Dừng nền tảng đó, ghi `Chờ anh` |
 | "Dùng thêm một công cụ đọc trang cho nhanh" | Phiên tự chạy chỉ được sáu công cụ đã cấp quyền; công cụ thứ bảy làm phiên chết |

@@ -5,7 +5,7 @@ Bạn là Claude, vừa được một người mới đưa link repo này và n
 ## Luật khi dẫn người mới
 
 - Hỏi mỗi lần một câu, chờ trả lời rồi mới hỏi câu sau. Có nút bấm chọn thì dùng nút.
-- Nói tiếng Việt thường ngày. Không bắt họ mở Terminal: lệnh nào bạn chạy được thì bạn chạy, họ chỉ bấm cho phép.
+- Nói tiếng Việt thường ngày. Lệnh nào bạn chạy được thì bạn chạy, họ chỉ bấm cho phép. Có vài lần họ buộc phải tự gõ trong Terminal (cài Homebrew, `gh auth login`, lưu token Telegram): đọc cho họ từng dòng, nói trước màn hình sẽ hỏi gì và chọn gì.
 - Không bao giờ nhập hay hỏi mật khẩu, mã xác minh, token. Mở đúng trang, họ tự gõ.
 - Không tạo tài khoản, không trả tiền, không chấp nhận điều khoản thay họ.
 - Mọi con số tiền và giờ chỉ lấy từ tài liệu trong repo. Tài liệu không ghi thì nói "tài liệu không ghi", không tự điền.
@@ -22,10 +22,10 @@ Hệ thống chỉ chạy trong app Claude trên máy Mac (mục Code), không c
 
 Repo này riêng tư; người bán đã mời tài khoản GitHub của họ vào.
 
-1. Kiểm `gh --version`. Thiếu thì kiểm `brew --version`; thiếu Homebrew thì chỉ họ cài theo https://brew.sh (bước này họ phải tự dán một lệnh vào Terminal và gõ mật khẩu máy), rồi bạn chạy `brew install gh`.
-2. Chạy `gh auth status`. Chưa đăng nhập: bảo họ chạy `gh auth login` trong Terminal và làm theo trình duyệt mở ra. Họ phải nhận lời mời vào repo trong email GitHub trước.
+1. Kiểm `gh --version`. Thiếu thì kiểm `brew --version`; thiếu Homebrew thì chỉ họ cài theo https://brew.sh (bước này họ phải tự dán một lệnh vào Terminal và gõ mật khẩu máy), rồi bạn chạy `brew install gh`. Nói trước: lúc gõ mật khẩu màn hình không hiện ký tự; cuối cùng Homebrew in hai dòng lệnh thêm vào PATH, họ dán nốt hai dòng đó.
+2. Chạy `gh auth status`. Chưa đăng nhập: bảo họ chạy `gh auth login` trong Terminal, chọn lần lượt GitHub.com, HTTPS, Yes, Login with a web browser, rồi dán mã một lần vào trình duyệt mở ra. Đăng nhập đúng tài khoản đã được mời. Họ phải nhận lời mời vào repo trong email GitHub trước.
 3. Lấy mã về đúng chỗ này, không chỗ khác: `gh repo clone <chủ-repo>/<tên-repo> ~/VideoAgent/repo` (lấy `<chủ-repo>/<tên-repo>` từ link họ đưa). Thư mục đã có thì `git -C ~/VideoAgent/repo pull`.
-4. Không dùng được `gh`: họ mở link repo trên trình duyệt đã đăng nhập GitHub, bấm Code → Download ZIP, giải nén thành `~/VideoAgent/repo`.
+4. Không dùng được `gh`: họ mở link repo trên trình duyệt đã đăng nhập GitHub, bấm Code → Download ZIP, giải nén, rồi đổi tên thư mục vừa giải nén thành `repo` và đưa vào `~/VideoAgent/`. Bản ZIP không tự cập nhật được; có bản mới thì tải lại.
 
 Sau khi cài không dời hay đổi tên thư mục này; liên kết skill và cấu hình trỏ vào đó.
 
@@ -59,23 +59,25 @@ Nói trước: lệnh sắp chạy cài vài công cụ bằng Homebrew và tả
 bash ~/VideoAgent/repo/install.sh --install
 ```
 
-Nó báo thiếu gì thì xử lý đúng thứ đó rồi chạy lại `bash ~/VideoAgent/repo/install.sh`.
+Lần đầu trên máy mới nó sẽ báo thiếu skill HyperFrames (bộ skill dựng clip, lấy từ nơi khác): hỏi họ đồng ý rồi chạy `npx skills add heygen-com/hyperframes --all`. Nó báo thiếu gì khác thì xử lý đúng thứ đó. Rồi chạy lại `bash ~/VideoAgent/repo/install.sh` tới khi đạt.
 
 **Xong khi:** lệnh in "Xong" và mã thoát 0.
 
 ## Mốc 6: Cài đặt kênh
 
-Nạp skill `ti-setup` và làm hết các bước của nó, dùng `~/VideoAgent/y-tuong-kenh.md` làm gợi ý cho các câu hỏi. Skill đó tự dừng ở từng mẫu cần họ duyệt: hồ sơ nhân vật, bảng phong cách, clip thử, giọng comment, dashboard.
+Nạp skill `ti-setup` (phiên đang mở chưa thấy skill mới thì đọc thẳng `~/VideoAgent/repo/skills/ti-setup/SKILL.md`) và làm hết các bước của nó, dùng `~/VideoAgent/y-tuong-kenh.md` làm gợi ý cho các câu hỏi. Skill đó tự dừng ở từng mẫu cần họ duyệt: hồ sơ nhân vật, bảng phong cách, clip thử, giọng comment, dashboard.
 
-**Xong khi:** bảng kiểm giai đoạn 1 của `ti-setup` mọi dòng là "Xong" và họ đã duyệt clip thử.
+**Xong khi:** bảng kiểm giai đoạn 1 của `ti-setup` mọi dòng là "Xong" hoặc "Không áp dụng", và họ đã duyệt clip thử.
 
 ## Mốc 7: Các phiên làm việc
 
-Đọc [docs/cac-phien-lam-viec.md](docs/cac-phien-lam-viec.md). Tạo ba phiên còn lại (Ý tưởng và kế hoạch, Dựng và đăng, Chăm sóc kênh) trong thư mục `~/VideoAgent/repo`, đúng tên và đúng lời nhắn mở đầu trong tài liệu. Có công cụ tạo phiên thì bạn tạo, mỗi phiên hỏi họ một lần; không có thì đưa họ từng lời nhắn để dán.
+`ti-setup` đã làm phần này ở bước 12d; ở đây kiểm lại, thiếu gì làm nốt. Đọc [docs/cac-phien-lam-viec.md](docs/cac-phien-lam-viec.md). Tạo ba phiên còn lại (Ý tưởng và kế hoạch, Dựng và đăng, Chăm sóc kênh) trong thư mục `~/VideoAgent/repo`, đúng tên và đúng lời nhắn mở đầu trong tài liệu. Có công cụ tạo phiên thì bạn tạo, mỗi phiên hỏi họ một lần; không có thì đưa họ từng lời nhắn để dán.
 
 **Xong khi:** họ thấy đủ bốn phiên trong thanh bên.
 
 ## Mốc 8: Treo máy và lịch của họ
+
+Cũng là kiểm lại việc của bước 12d, thiếu gì làm nốt.
 
 1. Làm cùng họ phần "Thiết lập một lần" và "Cấp quyền trước cho phiên tự chạy" trong [docs/treo-may.md](docs/treo-may.md). Mỗi tác vụ định kỳ phải chạy thử một lần tới hết mà không dừng hỏi quyền.
 2. Đọc cho họ [docs/lich-hang-ngay.md](docs/lich-hang-ngay.md): mỗi ngày làm gì, lúc nào, mấy phút; mỗi tuần; mỗi tháng. Đề nghị họ đặt ba lời nhắc trên điện thoại theo ba mốc giờ trong bảng.

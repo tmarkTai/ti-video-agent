@@ -1,0 +1,27 @@
+# Thư gửi người mua (người bán chép và gửi kèm link repo)
+
+Người mua chưa vào được repo thì chưa đọc được tài liệu nào trong đó. Gửi họ nguyên phần dưới đây qua tin nhắn hoặc email, kèm link repo.
+
+## Làm trước, khoảng 30 phút
+
+1. Tạo tài khoản GitHub tại https://github.com/signup và gửi tên tài khoản cho người bán. Khi có email mời vào repo, bấm nhận lời mời.
+2. Mua Claude gói Max tại https://claude.com/pricing (100 USD mỗi tháng, giá kiểm ngày 22/11/2026).
+3. Cài app Claude cho Mac tại https://claude.com/download và đăng nhập. Hệ thống chỉ chạy trên máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB; không chạy trên Windows, web hay điện thoại.
+4. Dành sẵn một buổi 3 đến 4 giờ liền cho việc cài đặt.
+
+## Bắt đầu
+
+Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link repo và câu này:
+
+```text
+Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
+```
+
+Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có hai lần bạn phải tự gõ trong Terminal (cài Homebrew và đăng nhập GitHub); Claude đọc cho bạn từng dòng. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.
+
+## Điều cần biết trước khi mua
+
+- Tiền hằng tháng bắt buộc chỉ có gói Claude. Các dịch vụ khác dùng gói miễn phí.
+- Phần Chăm sóc kênh và dashboard chung cần tài khoản Claude tạo được Artifact loại Dashboard. Tài khoản chưa có loại này thì vẫn dùng được phần Dựng và đăng clip, theo dõi trên Google Sheet.
+- Trợ lý không bao giờ nhập mật khẩu, không tự like hay follow, không đăng thứ bạn chưa duyệt.
+- Sau buổi cài, việc của bạn khoảng 20 phút mỗi ngày và 1 đến 2 buổi quay mỗi tuần.
