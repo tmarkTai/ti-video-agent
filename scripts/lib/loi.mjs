@@ -85,18 +85,34 @@ const cheHits = (P) => (JSON.parse(readFileSync(join(P, "clip.json"), "utf8")).n
  *  - chưa có `loi.wav`, `loi.wav` trùng bản mới, hay `loi.wav` đúng một sha công cụ đã ghi → `thay`;
  *  - khác sha đã ghi (`sua_tay`), hay dự án cũ không ghi sha mà bản mới khác (`khong_co_dau`) → `dung` (hỏi chủ kênh), trừ khi
  *    `catLai` (ghi chú Sửa cho cắt lại lời): `thay` kèm `canh_bao`. Không ghi file nào.
+ *  - `loi-cat.json.giuTay` (chủ kênh đã trả lời "Giữ", `recordGiuTay`) = sha của `loi.wav` hiện tại → `giu_tay`: bỏ qua bước lời,
+ *    không hỏi (trừ khi `catLai`). File đổi nữa thì sha khác `giuTay` → hỏi lại như trên. `moi` có thể null (kiểm trước khi cắt).
  */
 export function loiWavGuard(P, moi, { catLai = false } = {}) {
   const f = join(P, "media", "loi.wav");
   if (!existsSync(f)) return { hanh_dong: "thay", ly_do: "chua_co" };
   const cu = sha256File(f);
-  if (cu === sha256File(moi)) return { hanh_dong: "thay", ly_do: "trung" };
   const doc = (x) => { try { return JSON.parse(readFileSync(join(P, "data", x), "utf8")); } catch { return null; } };
+  if (!catLai && doc("loi-cat.json")?.giuTay === cu) return { hanh_dong: "giu_tay", ly_do: "chu_kenh_giu", sha256: cu };
+  if (moi && cu === sha256File(moi)) return { hanh_dong: "thay", ly_do: "trung" };
   const ghi = [doc("loi-cat.json")?.loiSha256, doc("loi-che.json")?.sha256].filter((x) => typeof x === "string");
   if (ghi.includes(cu)) return { hanh_dong: "thay", ly_do: "cong_cu_ghi" };
   const ly_do = ghi.length ? "sua_tay" : "khong_co_dau";
   if (catLai) return { hanh_dong: "thay", ly_do, canh_bao: `media/loi.wav cũ (sha ${cu.slice(0, 12)}…) không phải bản công cụ ghi: có thể đã sửa tay; đã cắt lại theo ghi chú Sửa (cat_lai)` };
   return { hanh_dong: "dung", ly_do, sha256: cu };
+}
+
+/** Chủ kênh trả lời "Giữ" cho câu hỏi lời sửa tay: ghi sha của `media/loi.wav` đang có vào `data/loi-cat.json.giuTay` (khoá riêng,
+ * không phải `loiSha256`: công cụ không bao giờ coi file đó là của nó). Giữ mọi khoá khác; chưa có `loi-cat.json` thì tạo. */
+export function recordGiuTay(P) {
+  const f = join(P, "data", "loi-cat.json");
+  let lc = {};
+  if (existsSync(f)) lc = JSON.parse(readFileSync(f, "utf8"));
+  const giuTay = sha256File(join(P, "media", "loi.wav"));
+  const tmp = `${f}.tmp-${process.pid}`;
+  writeFileSync(tmp, JSON.stringify({ ...lc, giuTay }, null, 1));
+  renameSync(tmp, f);
+  return giuTay;
 }
 
 /**

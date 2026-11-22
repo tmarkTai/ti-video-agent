@@ -76,3 +76,11 @@ test("I-6 CLI: tạo thư mục và ghi clip.json.so_clip; chạy lại với s�
   assert.equal(c.status, 3); assert.match(JSON.parse(c.stdout).needs_owner, /9912-07/);
   assert.equal(JSON.parse(readFileSync(w.clipFile, "utf8")).so_clip, undefined);
 });
+
+test("Re-review n-4: câu hỏi trùng số chỉ cách trả lời bằng Ghi chú; chạy lại với số chủ kênh chọn (--nn) thì không dừng nữa", () => {
+  const { xr } = world(["Clip 09 - 9912-07_ten"]);
+  const r = resolvePackageDir({ xuatRa: xr, code: "9912-08", nn: "09", slug: "moi", clip: { code: "9912-08" } });
+  assert.match(r.needs_owner, /Ghi chú/); assert.match(r.needs_owner, /Clip <số>/);
+  const s = resolvePackageDir({ xuatRa: xr, code: "9912-08", nn: "10", slug: "moi", clip: { code: "9912-08" } });
+  assert.equal(s.ok, true); assert.equal(s.NN, "10");
+});

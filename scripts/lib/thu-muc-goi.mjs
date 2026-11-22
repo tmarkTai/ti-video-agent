@@ -36,7 +36,7 @@ export function resolvePackageDir({ xuatRa, code, nn, slug, clip = {} }) {
   const taken = dirs.filter((d) => { const m = d.match(NEW); return m && Number(m[1]) === so && m[2] !== code; });
   if (taken.length) {
     const other = taken.map((d) => d.match(NEW)[2]);
-    return { ok: false, ly_do: "so_clip_da_dung", thu_muc: taken, needs_owner: `Số Clip ${NN} đã là gói của mã ${other.join(", ")} ("${taken.join("; ")}"); mã ${code} cũng tính ra Clip ${NN}. Em không tạo thư mục thứ hai cùng số. Anh chọn số cho mã ${code} (hay đổi tên thư mục cũ) rồi bảo em dựng tiếp.` };
+    return { ok: false, ly_do: "so_clip_da_dung", thu_muc: taken, needs_owner: `Số Clip ${NN} đã là gói của mã ${other.join(", ")} ("${taken.join("; ")}"); mã ${code} cũng tính ra Clip ${NN}. Em không tạo thư mục thứ hai cùng số. Duyệt + Ghi chú 'Clip <số>' = dùng số anh chọn cho mã ${code} (em dựng lại với đúng số đó); hay anh đổi tên thư mục cũ rồi Duyệt.` };
   }
   if (!slug) throw new Error("thiếu tên ngắn (--slug) để đặt thư mục mới");
   return { ok: true, out: join(xuatRa, `Clip ${NN} - ${code}_${slug}`), so_clip: so, NN, moi: true };

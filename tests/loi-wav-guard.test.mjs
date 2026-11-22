@@ -41,3 +41,21 @@ test("m-5 loi.wav khác sha đã ghi (sửa tay), hay dự án cũ không có sh
   assert.equal(c.hanh_dong, "thay"); assert.match(c.canh_bao, /sửa tay/);
   assert.equal(readFileSync(join(b.P, "media/loi.wav"), "utf8"), "CU-KHONG-DAU", "guard không tự ghi file");
 });
+
+// Re-review N-1: chủ kênh trả lời "Giữ" → ghi sha của file đang giữ ở loi-cat.json.giuTay (không phải loiSha256);
+// còn đúng sha đó thì lần dựng sau bỏ qua bước lời, không hỏi; file đổi nữa thì hỏi lại.
+import { recordGiuTay } from "../scripts/lib/loi.mjs";
+test("N-1 giuTay: file giữ tay còn đúng sha → giu_tay (bỏ qua bước lời, không hỏi); đổi nữa → dung; cat_lai → thay", () => {
+  const a = proj("SUA-TAY", { rec: sha("CU") });
+  assert.equal(loiWavGuard(a.P, a.moi).hanh_dong, "dung");
+  recordGiuTay(a.P);
+  const lc = JSON.parse(readFileSync(join(a.P, "data/loi-cat.json"), "utf8"));
+  assert.equal(lc.giuTay, sha("SUA-TAY")); assert.equal(lc.loiSha256, sha("CU"), "loiSha256 không đổi");
+  assert.equal(loiWavGuard(a.P, a.moi).hanh_dong, "giu_tay");
+  assert.equal(loiWavGuard(a.P, a.moi, { catLai: true }).hanh_dong, "thay");
+  writeFileSync(join(a.P, "media/loi.wav"), "SUA-TAY-LAN-2");
+  assert.equal(loiWavGuard(a.P, a.moi).hanh_dong, "dung");
+  const b = proj("CU-KHONG-DAU");   // dự án cũ chưa có loi-cat.json: recordGiuTay vẫn ghi được
+  recordGiuTay(b.P);
+  assert.equal(loiWavGuard(b.P, b.moi).hanh_dong, "giu_tay");
+});

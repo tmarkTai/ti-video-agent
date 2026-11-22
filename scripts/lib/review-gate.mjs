@@ -39,13 +39,16 @@ const str = (x) => (typeof x === "string" && x.trim() ? x.trim().normalize("NFC"
  * Không có `at` (cờ của chữ): cùng số, cùng `source`, cùng `pattern` (hay `match`). Không ghi chỗ → không bao giờ trùng. */
 export function sameFlagInstance(a, b) {
   if (!isObj(a) || !isObj(b) || a.flag !== b.flag) return false;
+  const hasAt = (x) => x.at !== undefined && x.at !== null;
+  if ((hasAt(a) && !Number.isFinite(a.at)) || (hasAt(b) && !Number.isFinite(b.at))) return false;   // `at` sai dạng: không đoán chỗ
   if (Number.isFinite(a.at) || Number.isFinite(b.at)) {
     if (!Number.isFinite(a.at) || !Number.isFinite(b.at) || Math.abs(a.at - b.at) > AT_TOLERANCE) return false;
     const va = str(a.vat), vb = str(b.vat);
     return !(va && vb && va !== vb);
   }
   const ta = str(a.pattern) ?? str(a.match), tb = str(b.pattern) ?? str(b.match);
-  return Boolean(ta && tb && ta === tb && str(a.source) === str(b.source));
+  const sa = str(a.source), sb = str(b.source);
+  return Boolean(ta && tb && ta === tb && sa && sb && sa === sb);
 }
 /** Cờ bản cuối chưa có ở bản nháp. `mode` "nhanh" (bản cuối chép cờ bản nháp): so theo số. Mọi chế độ khác (kiểm đầy đủ, hay
  * không ghi chế độ): so từng lần thấy (số + chỗ/giờ, `sameFlagInstance`); một số trơn không có chỗ là cờ mới. null = sai dạng. */

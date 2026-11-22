@@ -265,3 +265,13 @@ test("I-4 cửa đăng: final day_du có cờ cùng số ở chỗ mới → fin
   const c = await setup((r) => { r.pass = false; r.flags = [draftFlag]; r.final.mode = "day_du"; r.final.flags = [4]; });
   assert.equal((await gate(c.P, c.F, { accepted: { sha256: c.review.sha256, flags: [4] } })).reason, "final_co_moi");
 });
+
+test("Re-review n-2 sameFlagInstance: at có mà không phải số, không có source/pattern, hay thiếu source → không bao giờ trùng", async () => {
+  const { sameFlagInstance } = await import("../scripts/lib/review-gate.mjs");
+  assert.equal(sameFlagInstance({ flag: 1, at: "12", pattern: "vay", source: "text" }, { flag: 1, at: 30, pattern: "vay", source: "text" }), false);
+  assert.equal(sameFlagInstance({ flag: 1, at: "12", pattern: "vay", source: "text" }, { flag: 1, at: "12", pattern: "vay", source: "text" }), false);
+  assert.equal(sameFlagInstance({ flag: 4, at: null }, { flag: 4, at: null }), false);
+  assert.equal(sameFlagInstance({ flag: 4 }, { flag: 4 }), false);
+  assert.equal(sameFlagInstance({ flag: 9, pattern: "vay" }, { flag: 9, pattern: "vay" }), false, "thiếu source ở cả hai");
+  assert.equal(sameFlagInstance({ flag: 9, pattern: "vay", source: "text" }, { flag: 9, pattern: "vay", source: "text" }), true);
+});
