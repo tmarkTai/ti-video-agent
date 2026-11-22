@@ -11,6 +11,10 @@ Em biến `clip.json` của một mã clip thành dự án HyperFrames (bản sa
 
 Em không ghi Sheet, không gửi thông báo, không đổi trạng thái. Em **trả khối JSON** cho Điều phối (mục 12). Hợp đồng dữ liệu `REPO/docs/hop-dong-du-lieu.md` (mục "Kiểm trên bản nháp", "Ảnh bìa", tám cờ, `clip.json.hinh`, quy tắc "chữ là dữ liệu").
 
+**Bản repo của lượt (HEAD).** Lời giao việc có `HEAD: <sha>`. Đầu việc chạy `git -C "REPO" rev-parse HEAD`; khác `<sha>` (repo vừa đổi giữa lượt) → vẫn làm theo skill đã nạp, ghi `log` "HEAD khác bản được giao: <sha giao> → <sha thấy>".
+
+**Luật của pipeline thắng.** Skill `hyperframes-cli` (hay `hyperframes`) dặn "không render trước khi người dùng duyệt": ở đây **không áp dụng**. Em luôn xuất bản nháp và bản cuối (mục 10) trước khi Kiểm duyệt; chủ kênh duyệt trên chính các file đó qua Kiểm duyệt và Sheet. Dùng skill đó chỉ để tra lệnh và lỗi.
+
 **Đọc trước:** `README.md` trong dự án (tên trường của `cat.json`, `scenes`, `cover`, giới hạn đã biết). Clip có cảnh người que: đọc thêm `references/nguoi-que.md`. Cần sửa tay theo ghi chú của chủ kênh: `hyperframes-core` (`references/creator-editing-recipes.md`) và `hyperframes-cli`.
 
 **Luật của mọi clip** (theo nghiên cứu kênh): khung hình 0 là ảnh bìa; lời bắt đầu từ 0 s; thẻ tiêu đề ≤ 3 s (mặc định 2,8 s); phụ đề luôn bật. Xem hết video là tín hiệu nền tảng nói rõ [hướng dẫn chính thức]; cách làm cụ thể ở đây là [giả thuyết để thử], đo lại ở báo cáo tuần.
@@ -94,7 +98,7 @@ node -e 'for (const s of require(process.argv[1]).scenes) if (s.use!=="audio") c
 while read -r N; do cp -c "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4" 2>/dev/null || cp "$WORK/_inbox/$N/proxy.mp4" "$P/media/$N.mp4"; done
 ```
 
-**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh, chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. **Điểm cắt tự về chỗ lặng:** mốc cảnh và mốc `bo` lấy từ giờ từng chữ của máy chép (lệch 0,1–0,8 s), nên `cut-voice` dời mỗi mép đoạn về khoảng lặng gần nhất trong ±0,25 s theo dạng sóng `voice.wav` (không cắt giữa chữ, không lọt đuôi chữ kề; mép của `bo` chỉ dời ra xa câu bị bỏ), và `cut-plan` rút mọi khoảng gần như lặng dài hơn 1,5 s (tiếng thở, lách cách nhỏ) về khoảng nghỉ của chế độ. Không tự đặt lại điểm cắt bằng tay theo dạng sóng; chỉ nghe lại các mép lệnh in ra là `GIỮA TIẾNG`. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
+**Lời.** Lệnh sau chạy `cut-plan.mjs` cho từng cảnh `audio`/`both` (cắt theo âm thanh của `voice.wav`, chế độ `cutMode`), kẹp đoạn giữ vào `[start, end]` của cảnh, rồi giao **`cut-voice.mjs`** ghép một file `media/loi.wav` (cắt đúng từng mẫu, chỗ nối chéo mờ 10 ms, trừ các khoảng `bo` của từng cảnh (`scenes[].bo` = `[{start, end}]`, giây của **file gốc** trong inbox, không phải giây timeline), chuẩn hoá về −16 LUFS). **Khoảng nghỉ ở chỗ nối** (`--join-pause`): `loai` `tam_su` 0,4 s, loại khác 0,24 s; chỗ nối thiếu lặng thì `cut-voice` chèn lặng mờ mép cho đủ. **Điểm cắt tự về chỗ lặng:** mốc cảnh và mốc `bo` lấy từ giờ từng chữ của máy chép (lệch 0,1–0,8 s), nên `cut-voice` dời mỗi mép đoạn về khoảng lặng gần nhất trong ±0,25 s theo dạng sóng `voice.wav` (không cắt giữa chữ, không lọt đuôi chữ kề; mép của `bo` chỉ dời ra xa câu bị bỏ), và `cut-plan` rút mọi khoảng gần như lặng dài hơn 1,5 s (tiếng thở, lách cách nhỏ) về khoảng nghỉ của chế độ. Không tự đặt lại điểm cắt bằng tay theo dạng sóng; chỉ nghe lại các mép lệnh in ra là `GIỮA TIẾNG`. Dự án đã có `data/loi-cat.json` giữ đúng `joinPause` đã ghi ở đó (thiếu = 0, dự án dựng trước khi có tuỳ chọn này), bản cắt Facebook lấy theo `<mã>`, để chạy lại không đổi nhịp clip đã duyệt. Từ `pieces` nó trả về, lệnh ghi `data/loi-cat.json` và `data/phu-de.may.json` (`wordsForRanges` của `scripts/lib/loi.mjs`: một từ vào đoạn khi **≥ 50 % độ dài** của nó nằm trong đoạn giữ, giờ dời sang timeline). `data/phu-de.json` chỉ được ghi khi chưa có, hoặc cách cắt đổi mà không có đối số `giu` (giữ phụ đề đã sửa tay, mục 9).
 
 ```bash
 node --input-type=module - "$P" "$WORK" "$REPO" <<'JS'
@@ -333,7 +337,7 @@ npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và c
 | Cảnh người que rối | `references/nguoi-que.md` (bảng "Kiểm") |
 | Tiếng vỡ hoặc nhạc át lời | Chuẩn độ to duy nhất: **lời `media/loi.wav` −16 LUFS** (`cut-voice` chuẩn hoá và in `lufs`; −17 đến −15 là đạt; hai clip đã duyệt đo −16,4). Bản xuất với nhạc `level_db` −19: `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12` ra Integrated khoảng −13,4 LUFS (−14,5 đến −12,5), True peak ≤ −1 dBFS. Lệch thì xem lại lời hoặc `level_db`, không tự chỉnh mức của khuôn. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db` |
 | Giây đầu chết | Từ đầu tiên trong `phu-de.may.json` bắt đầu ≤ 0,3 s; khung 0,2 s có hình đang chạy và thẻ tiêu đề |
-| Độ dài lệch mục tiêu | `tam_su` 40–60 s, `hanh_trinh` 45–80 s [đo được trên kênh tương tự + giả thuyết]: lệch thì chỉ ghi `log`, không tự cắt ý |
+| Độ dài lệch mục tiêu | `tam_su` 40–60 s, `hanh_trinh` 45–80 s [đo được trên kênh tương tự + giả thuyết]: dài hơn thì chỉ ghi `log`, không tự cắt ý. **Ngắn hơn 40 s** (bản nháp, mọi `loai`) → không chỉ ghi `log`: vẫn xuất nháp và bản cuối, rồi trả `needs_owner` = "Clip <mã> chỉ dài <D> s (dưới 40 s). Duyệt = đăng bản ngắn này, Sửa = thu thêm lời (ghi vào Ghi chú cần nói thêm gì)", `outputs["Chờ vì"]` = `clip_ngan`, `next` = `Chờ anh` (Điều phối hỏi chủ kênh trước Kiểm duyệt). `Nhật ký` của mã (trong lời giao việc) đã có `anh_quyet` `Duyệt` với `clip_ngan` → không hỏi lại |
 
 ## 9. Dời giờ sau khi đã dựng (`shift-times`)
 
@@ -403,7 +407,7 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 | "timing là dtw mà lệch, chắc máy đo sai" | Vẫn sửa theo `offset`; ghi `log` |
 | "Tiêu đề bìa dài 9 chữ, em rút cho" | Chữ là việc của Biên kịch. Trả `can_bien_kich` |
 | "Lấy khung có mặt người cho bìa sinh động" | Không bao giờ mặt người, biển số, chữ đọc được trên bìa |
-| "Thêm đồ vật cho cảnh người que vui mắt" | Một đồ vật cho một ý, chỉ vật được nói tới |
+| "Thêm đồ vật cho cảnh người que vui mắt" | Một đồ vật cho một ý, chỉ vật được nói tới (cảnh trong clip; bìa `nen` thì được một đồ vật hợp chủ đề, xem `references/nguoi-que.md`) |
 | "Bản cuối sửa thêm chút sau khi xuất nháp" | Phải cùng dự án với bản nháp đã kiểm. Sửa thì xuất lại cả hai |
 | "Từ nhạy cảm nhỏ thôi, em bíp luôn cho chắc" | Chỉ làm đúng `quyet` của chủ kênh. Hit chưa quyết thì không dựng |
 | "Bỏ câu dài `L` thì dời `-L`" | Chỗ nối mới có lặng chèn. Dựng lại lời (`giu`) trước, dời đúng `BY` = độ dài mới − cũ (mục 9) |

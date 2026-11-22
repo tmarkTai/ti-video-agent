@@ -43,7 +43,8 @@ Chọn `pose` theo **cảm xúc của cả đoạn**, không theo một chữ tr
 
 - **Ít chuyển động.** Một tư thế cho cả đoạn, giữ yên; người que vào cảnh đầu bằng `fade` hoặc `walk_in`, các cảnh sau `none`. Không đổi tư thế giữa câu.
 - **Một đồ vật cho một ý**, tối đa hai đồ vật mới trong một cảnh. Đồ vật hiện đúng lúc chữ của nó được nói (`at`), không trước.
-- **Chỉ vật được nói tới.** Đồ vật là danh từ cụ thể có trong lời (cái ghế, hoá đơn, điện thoại, cánh cửa). Không vẽ minh hoạ ý trừu tượng bằng đồ vật lạ.
+- **Chỉ vật được nói tới** (cảnh người que **trong** clip). Đồ vật là danh từ cụ thể có trong lời (cái ghế, hoá đơn, điện thoại, cánh cửa). Không vẽ minh hoạ ý trừu tượng bằng đồ vật lạ.
+- **Bìa `nen` khác:** `bia.prop` được là một đồ vật hợp **chủ đề** của clip, kể cả khi lời không nhắc tới (ví dụ clip đi thi → cây bút). Vẫn giữ luật dưới (không hình ảnh thu nhập hay công ty) và luật `gai_dau` không kèm `dau_hoi`.
 - **Không bao giờ hình ảnh thu nhập hay công ty:** không tiền, không mũi tên lên cạnh ví hay hoá đơn, không biểu đồ tăng, không biển hiệu, không chữ tên công ty, sản phẩm. Khó khăn được phép (ví rỗng, mũi tên xuống) khi lời nói đúng điều đó.
 - Mỗi cảnh ≥ 2 s; cảnh ngắn hơn thì gộp vào cảnh trước.
 

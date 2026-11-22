@@ -120,6 +120,11 @@ node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'
 ```
 
 5. Ghi `sheetId` (đoạn giữa `/d/` và `/edit` của link) vào `config.json` bằng lệnh ở bước 3.
+6. **Cập nhật danh sách chọn theo hợp đồng** (chạy lại được, ví dụ sau khi repo thêm một `Chờ vì` mới như `clip_ngan`). Lấy danh sách hiện hành từ repo, không gõ tay:
+   ```bash
+   node --input-type=module -e 'const fs=await import("node:fs");const [repo]=process.argv.slice(1);const s=fs.readFileSync(repo+"/docs/hop-dong-du-lieu.md","utf8");const t=s.slice(s.indexOf("| `Chờ vì` (trước) |")).split("\n");const cho=[];for(const l of t.slice(2)){if(!l.startsWith("|"))break;const m=/^\| `([a-z_]+)`/.exec(l);if(m&&!cho.includes(m[1]))cho.push(m[1])}const {STATUSES}=await import(repo+"/scripts/lib/state.mjs");console.log(JSON.stringify({"Chờ vì":cho,"Trạng thái":STATUSES,"Duyệt":["Duyệt","Sửa","Bỏ"],"Anh quyết":["Duyệt","Sửa","Bỏ"]},null,1))' "REPO"
+   ```
+   Đặt lại danh sách chọn của từng cột bằng đúng các giá trị in ra (`sheets update_spreadsheet`, yêu cầu `setDataValidation` `ONE_OF_LIST` cho cả cột, từ hàng 2; đặt lại thì ghi đè luật cũ, không tạo luật thứ hai). Không đổi giá trị nào đang có trong ô; ô đang mang giá trị không còn trong danh sách → báo chủ kênh, không tự sửa. Đọc lại luật của từng cột để kiểm.
 
 **Kiểm:** đọc lại hàng 1 của cả sáu tab bằng công cụ đọc giá trị: khớp từng chữ với hợp đồng; `loadConfig()` có `sheetId` đúng.
 
@@ -195,6 +200,11 @@ Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `c
    ```bash
    node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(JSON.parse(process.argv[2]), null, 2)+"\n")' "<docsDir>/kenh.json" '{"ten_kenh":"…","nhan_tap":"Ngày {n}","loi_keu_goi":"…","dong_phu_endcard":"…","ten_nhan_vat":"…","mau_nhan":"#ffd23f","mau_chu":"#fff8ea","mau_nen":"#15171c"}'
    ```
+   **Duyệt chữ thẻ kết (một lần).** Đọc lại cho chủ kênh nguyên `loi_keu_goi` và `dong_phu_endcard` như sẽ hiện ở thẻ kết, hỏi "Anh duyệt chữ thẻ kết này không?". Em không tự chọn chữ: chủ kênh chưa duyệt thì sửa theo lời chủ kênh rồi hỏi lại. Duyệt → thêm `"the_ket_duyet": true` vào `kenh.json` (không đụng khoá khác):
+   ```bash
+   node -e 'const f=process.argv[1],fs=require("fs");const k=JSON.parse(fs.readFileSync(f,"utf8"));k.the_ket_duyet=true;fs.writeFileSync(f+".tmp",JSON.stringify(k,null,2)+"\n");fs.renameSync(f+".tmp",f)' "<docsDir>/kenh.json"
+   ```
+   Đổi `loi_keu_goi` hay `dong_phu_endcard` về sau → bỏ `the_ket_duyet` (đặt `false`) và hỏi lại. Chưa duyệt mà giai đoạn `an_danh` thì Kiểm duyệt ra cờ 8 "chữ thẻ kết chưa duyệt" ở mọi clip.
 4. **Xem thử khuôn** với nhận diện đó (ngoài Drive):
    ```bash
    rm -rf "<workDir>/_setup/xem-khuon" && mkdir -p "<workDir>/_setup" && rsync -a --exclude node_modules --exclude renders --exclude .hyperframes --exclude 'media/*' "REPO/template/" "<workDir>/_setup/xem-khuon/"
@@ -212,6 +222,12 @@ Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `c
 Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dùng** vào `<docsDir>/nhac/`: `tam_su.mp3` (êm, cho clip tâm sự) và `gon.mp3` (sáng hơn, cho clip hành trình). Em không tải hay tạo nhạc. Hỏi thêm: hai bài có giấy phép dùng cho nội dung thương mại không (clip mời tham gia công việc của chủ kênh chỉ được dùng nhạc như vậy); ghi câu trả lời vào `bang-phong-cach.md`.
 
 **Kiểm:** `for f in tam_su gon; do ffprobe -v error -show_entries format=duration -of csv=p=0 "<docsDir>/nhac/$f.mp3" || echo "THIẾU $f.mp3"; done` in hai thời lượng.
+
+**Hai bài phải khác nhau.** So `sha256` của mọi file nhạc trong `nhac/` (hai bài cùng một file đổi tên thì clip tâm sự và clip hành trình nghe như nhau):
+```bash
+node -e 'const fs=require("fs"),p=require("path"),c=require("crypto"),d=process.argv[1],m=new Map();for(const f of fs.readdirSync(d).filter((f)=>/\.(mp3|m4a|wav)$/i.test(f))){const h=c.createHash("sha256").update(fs.readFileSync(p.join(d,f))).digest("hex");m.set(h,[...(m.get(h)??[]),f])}const trung=[...m.values()].filter((v)=>v.length>1);for(const v of trung)console.log("TRÙNG: "+v.join(" = "));process.exit(trung.length?3:0)' "<docsDir>/nhac"; echo "mã $?"
+```
+Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là cùng một bài, nhờ đặt bài khác vào đúng tên đó, rồi kiểm lại. Không tự xoá hay đổi tên file của chủ kênh.
 
 ## Bước 11: Clip thử (dòng luồng 2)
 
@@ -256,7 +272,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.8 | `notify.mjs` gửi được, chủ kênh nhận tin | | |
 | 1.9 | Hồ sơ nhân vật đã duyệt | | |
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |
-| 1.11 | Hai file nhạc trong `nhac/` đọc được | | |
+| 1.11 | Hai file nhạc trong `nhac/` đọc được, và khác nhau (lệnh so `sha256` ra mã 0) | | |
 | 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
 | 1.13 | Năm tác vụ định kỳ đã tạo | | |
 
