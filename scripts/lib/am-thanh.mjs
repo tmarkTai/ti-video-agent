@@ -22,12 +22,13 @@ export const PEAK_MAX = -1;
  * (noiSuy; chừa 0,5 dB cho sai số nội suy, mp3 và AAC; tiêu chí vẫn là đỉnh thật trộn thử ≤ PEAK_MAX), nhìn trước 2 ms, nhả 50 ms.
  * Trộn thử còn vượt thì hạ trần bằng phần
  * vượt đo được + 0,1 dB, mỗi lần ít nhất 0,3 dB, tối đa 6 vòng, và không bao giờ xuống dưới sàn = đỉnh của riêng lời + 0,1 dB
- * (dưới sàn đó thì nền bị cắt hẳn quanh mọi đỉnh lời). Nền bị ép quá nhiều = đường bao dưới −6 dB ở quá 5% thời gian có nền
- * (mẫu mà nền danh định lớn hơn −60 dBFS); chỗ không có nền thì không có gì để ép, không đếm.
+ * (dưới sàn đó thì nền bị cắt hẳn quanh mọi đỉnh lời). Nền bị ép quá nhiều = thời gian đường bao dưới −6 dB vượt cả hai: 5% thời
+ * gian có nền (mẫu mà nền danh định lớn hơn −60 dBFS; chỗ không có nền thì không có gì để ép, không đếm) và 0,5 s (clip không
+ * nhạc chỉ có nền ở vài tiếng hiệu ứng, 5% của nó chỉ là vài chục ms).
  */
 export const LIMITER = Object.freeze({
   tran_dau_dbfs: -1.5, them_db: 0.1, buoc_toi_thieu_db: 0.3, san_tren_loi_db: 0.1, so_lan_ha_tran_max: 6, nhin_truoc_ms: 2, nha_ms: 50,
-  ep_sau_db: 6, ep_toi_da_ti_le: 0.05, nen_dang_ke_dbfs: -60,
+  ep_sau_db: 6, ep_toi_da_ti_le: 0.05, ep_toi_thieu_s: 0.5, nen_dang_ke_dbfs: -60,
 });
 /** Tên file hiệu ứng trong <docsDir>/am-thanh/ theo loại tiếng. */
 export const SFX_FILES = Object.freeze({ luot: "luot.wav", bup: "bup.wav", chuong: "chuong.wav", chuong_ket: "chuong-ket.wav" });
@@ -208,9 +209,16 @@ export function sidechainFilter(s = SIDECHAIN) {
   return `[m][k]sidechaincompress=threshold=${s.threshold}:ratio=${s.ratio}:attack=${s.attack}:release=${s.release}:knee=${s.knee}[o]`;
 }
 
-/** Đối số ffmpeg dựng nhạc: nhạc đã lọc (`loc`, dài D) cộng `gain` dB, hạ khi nói theo khoá `loi`. Không mờ đầu cuối (nap-cat làm). */
+/** Đệm thêm ngần này giây cho nhạc và khoá trước sidechaincompress; đầu ra cắt đúng D. */
+const DEM_S = 1;
+/**
+ * Đối số ffmpeg dựng nhạc: nhạc đã lọc (`loc`, dài D) cộng `gain` dB, hạ khi nói theo khoá `loi`. Không mờ đầu cuối (nap-cat làm).
+ * sidechaincompress bỏ một số khung cuối khi hết đầu vào, bỏ bao nhiêu thì mỗi lần chạy một khác (đo được 0–0,47 s): nhạc và khoá
+ * đều được đệm lặng thêm DEM_S giây để phần bị bỏ rơi vào chỗ đệm, rồi `-t D` cắt đúng D — stem dài đúng D và giống từng byte
+ * giữa các lần chạy.
+ */
 const musicArgs = (loc, loi, D, gain) => [...inWav(loc), "-i", loc, ...inWav(loi), "-i", loi, "-filter_complex",
-  `[0:a]volume=${gain.toFixed(2)}dB[m];[1:a]aformat=sample_rates=${SAMPLE_RATE}:channel_layouts=mono,apad,atrim=0:${D}[k];` + sidechainFilter(),
+  `[0:a]volume=${gain.toFixed(2)}dB,apad=pad_dur=${DEM_S}[m];[1:a]aformat=sample_rates=${SAMPLE_RATE}:channel_layouts=mono,apad,atrim=0:${D + DEM_S}[k];` + sidechainFilter(),
   "-map", "[o]", "-t", String(D), "-ac", "2", "-ar", String(SAMPLE_RATE)];
 
 /** Ghi stem nhạc mp3 một bước từ đồ thị (đường không cần giới hạn: giữ y từng byte như trước khi có bộ giới hạn). */
@@ -622,10 +630,10 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
         mix = measure();
         vong.push({ tran_dbfs: r2(tranDb), dinh_dbfs: mix.peak });
         gioi_han = { tran_dbfs: r2(tranDb), san_dbfs: r2(san), so_lan_ha_tran: lan, ...tk, vong };
-        if (tk.co_nen_s > 0 && tk.ep_sau_s > LIMITER.ep_toi_da_ti_le * tk.co_nen_s) {
+        if (tk.ep_sau_s > LIMITER.ep_toi_da_ti_le * tk.co_nen_s && tk.ep_sau_s > LIMITER.ep_toi_thieu_s) {
           // nguyên nhân theo số đo: phần lớn thời gian bị ép nằm ở chỗ có tiếng hiệu ứng (hay clip không nhạc) → mức hiệu ứng; còn lại → nhạc
           const doHieuUng = hasSfx && (!coNhac || ep_sau_hu_s >= tk.ep_sau_s / 2);
-          throw fail(`nền bị ép quá nhiều: ${doHieuUng ? "hạ `am_thanh.hieu_ung.muc_db`" : "nhạc quá sát lời — tăng `am_thanh.nhac.khi_nghi_db`"} (sau ${lan} lần hạ trần tới ${fmtDb(tranDb)} dBFS, nền dưới −${LIMITER.ep_sau_db} dB suốt ${fmtDb(tk.ep_sau_s)} s, quá ${LIMITER.ep_toi_da_ti_le * 100}% của ${fmtDb(tk.co_nen_s)} s có nền${hasSfx && coNhac ? `; ${fmtDb(ep_sau_hu_s)} s trong đó ở chỗ có tiếng hiệu ứng` : ""}). Chưa ghi gì vào dự án.`);
+          throw fail(`nền bị ép quá nhiều: ${doHieuUng ? "hạ `am_thanh.hieu_ung.muc_db`" : "nhạc quá sát lời — tăng `am_thanh.nhac.khi_nghi_db`"} (sau ${lan} lần hạ trần tới ${fmtDb(tranDb)} dBFS, nền dưới −${LIMITER.ep_sau_db} dB suốt ${fmtDb(tk.ep_sau_s)} s, quá ${LIMITER.ep_toi_da_ti_le * 100}% của ${fmtDb(tk.co_nen_s)} s có nền và quá ${fmtDb(LIMITER.ep_toi_thieu_s)} s${hasSfx && coNhac ? `; ${fmtDb(ep_sau_hu_s)} s trong đó ở chỗ có tiếng hiệu ứng` : ""}). Chưa ghi gì vào dự án.`);
         }
         if (mix.peak <= PEAK_MAX) {
           if (hasSfx) suKienGhi = events.map((e) => ({ ...e, ha_db: haTrongCuaSo(sfxBuf, env, cuaSo(e, dinh.luot ?? 0)) }));
@@ -779,28 +787,24 @@ export function kiemIndex({ P } = {}) {
   return lech.length ? { ok: false, lech } : { ok: true };
 }
 
-/** Tiếng hiệu ứng có ở mốc khi năng lượng dải 2–8 kHz của bản xuất cao hơn bản tham chiếu (lời + nhạc, không hiệu ứng) ít nhất ngần này. */
-export const TIENG_DB = 2;
 /**
- * Riêng lướt ở mốc < 0,5 s: ngưỡng 1,5 dB. Ở đầu clip lướt không đặt trước mốc được, lời và nhạc đang mờ vào cùng lúc nên phần
- * nhô lên nhỏ hơn (bản nháp thật đo được +2,3 dB, sát ngưỡng 2 dB) — hạ ngưỡng để khỏi báo thiếu nhầm.
+ * Mức tăng kỳ vọng (dB) ở dải 2–8 kHz của một cửa sổ khi tiếng hiệu ứng có mặt đúng như đã trộn: riêng lớp hiệu ứng thấp hơn tham
+ * chiếu (lời + nhạc) `che` dB thì tổng cao hơn tham chiếu 10·log10(1 + 10^(−che/10)). che 6 → 0,97; 2,33 → 2,0; 0 → 3,01.
  */
-export const TIENG_DB_LUOT_DAU = 1.5;
-/**
- * Sự kiện bị che: ở cửa sổ đo, năng lượng 2–8 kHz của tham chiếu (lời + nhạc) cao hơn của riêng stem hiệu ứng ít nhất ngần này (dB):
- * tiếng có trong bản xuất mà không thể nổi lên, nên không tính là thiếu.
- */
-export const CHE_DB = 6;
-/** Bộ giới hạn hạ một tiếng bắt buộc (luot, chuong) quá ngần này (dB) trong cửa sổ đo thì cảnh báo. */
+export const kyVong = (che) => 10 * Math.log10(1 + 10 ** (-che / 10));
+/** Sự kiện có mức tăng kỳ vọng dưới ngần này (dB) là bị lời + nhạc che: ghi nhận, không bao giờ tính thiếu. */
+export const KY_VONG_DB = 2;
+/** Sự kiện không bị che là có (nổi) khi bản xuất tăng ít nhất ngần này lần mức tăng kỳ vọng. */
+export const TI_LE_NOI = 0.5;
+/** Bộ giới hạn hạ một tiếng bắt buộc quá ngần này (dB) trong cửa sổ đo thì cảnh báo. */
 export const HA_CANH_BAO_DB = 6;
 /**
  * Mất lớp hiệu ứng: gộp các cửa sổ sự kiện không bị che, năng lượng 2–8 kHz của bản xuất cao hơn tham chiếu chưa tới ngần này (dB).
- * Một sự kiện không bị che (stem ≥ tham chiếu − 6 dB) làm cửa sổ của nó tăng ít nhất ≈ 1 dB; bản không có hiệu ứng đo ra 0 ± 0,2.
+ * Một sự kiện không bị che làm cửa sổ của nó tăng ít nhất ≈ 2 dB; bản không có hiệu ứng đo ra 0 ± 0,2.
  */
 export const MAT_LOP_DB = 0.5;
-/** Loại tiếng bắt buộc phải nổi (trừ khi bị che). */
-const BAT_BUOC = new Set(["luot", "chuong"]);
-const nguongTieng = (e) => (e.loai === "luot" && e.moc < 0.5 ? TIENG_DB_LUOT_DAU : TIENG_DB);
+/** Loại tiếng bắt buộc phải nổi (trừ khi bị che). bup chỉ báo. */
+const BAT_BUOC = new Set(["luot", "chuong", "chuong_ket"]);
 const HF = "highpass=f=2000,lowpass=f=8000";
 
 /**
@@ -814,14 +818,15 @@ export const cuaSo = (e, dinhLuot = 0) => (e.loai === "luot" ? { ss: r3(Math.max
  * `file` với bản tham chiếu dựng lại từ media/loi.wav + media/nhac.mp3 (mờ như nap-cat, không hiệu ứng) ở cùng cửa sổ, nên lời hay
  * nhạc đang to ở đó không bị tính nhầm là hiệu ứng, và lướt ở giây 0 cũng đo được. Mọi phép đo chạy trên PCM: bản xuất được giải mã
  * ra wav tạm một lần (tua thẳng trên AAC trong mp4/m4a đọc lệch tới vài dB ở khung đầu sau chỗ tua).
- * Bắt buộc với luot và chuong (ngưỡng TIENG_DB, lướt ở mốc < 0,5 s TIENG_DB_LUOT_DAU), trừ khi bị che: tham chiếu cao hơn riêng lớp
- * hiệu ứng TRƯỚC khi giới hạn ≥ CHE_DB ở cửa sổ đo (mức của media/hieu-ung.wav cộng lại `ha_db` đã ghi lúc trộn; file cũ không có
- * `ha_db` thì dùng mức của stem). bup, chuong_ket chỉ báo. luot/chuong bị bộ giới hạn hạ quá HA_CANH_BAO_DB → `canh_bao` (không
- * được miễn: không bị lời che mà không nổi thì vẫn là thiếu).
- * Mất lớp hiệu ứng (`khong_su_kien_nao_noi`): có sự kiện không bị che, không cái nào nổi, và gộp các cửa sổ đó bản xuất cao hơn
- * tham chiếu chưa tới MAT_LOP_DB (`tang_khong_che_db`). Mọi sự kiện đều bị che thì không kết luận được: `tat_ca_bi_che`, vẫn đạt.
- * Clip không nhạc: tham chiếu chỉ có lời.
- * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, nguong_db, co, che_db, bi_che, ha_boi_gioi_han_db}], thieu:[…], tang_khong_che_db, …}.
+ * Phán quyết theo mức tăng kỳ vọng, không theo ngưỡng cố định: `che_db` = tham chiếu − riêng lớp hiệu ứng TRƯỚC khi giới hạn ở cửa
+ * sổ đo (mức của media/hieu-ung.wav cộng lại `ha_db` đã ghi lúc trộn; file cũ không có `ha_db` thì dùng mức của stem);
+ * `ky_vong_db` = kyVong(che_db). `ky_vong_db` < KY_VONG_DB → bị che: ghi nhận, không bao giờ tính thiếu. Còn lại, sự kiện có (`co`)
+ * khi `tang_db` ≥ TI_LE_NOI × `ky_vong_db` (in ở `nguong_db`); luot, chuong, chuong_ket không bị che mà không có → `thieu`. bup chỉ
+ * báo. Tiếng bắt buộc bị bộ giới hạn hạ quá HA_CANH_BAO_DB → `canh_bao` (không được miễn: `che_db` tính trên mức trước giới hạn).
+ * Mất lớp hiệu ứng (`khong_su_kien_nao_noi`, để bắt cả clip chỉ có bup): có sự kiện không bị che, không cái nào có, và gộp các cửa
+ * sổ đó bản xuất cao hơn tham chiếu chưa tới MAT_LOP_DB (`tang_khong_che_db`). Mọi sự kiện đều bị che thì không kết luận được:
+ * `tat_ca_bi_che`, vẫn đạt. Clip không nhạc: tham chiếu chỉ có lời.
+ * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, ky_vong_db, nguong_db, co, che_db, bi_che, ha_boi_gioi_han_db}], thieu:[…], tang_khong_che_db, …}.
  */
 export function kiemTieng({ P, file } = {}) {
   P = resolve(P);
@@ -853,11 +858,11 @@ export function kiemTieng({ P, file } = {}) {
       const tang = r2(mucXuat - muc);
       const ha = isNum(e.ha_db) ? e.ha_db : null;
       const che = r2(muc - (lv(stem, w) + (ha ?? 0)));
-      const bi_che = che >= CHE_DB;
+      const kv = kyVong(che), bi_che = kv < KY_VONG_DB;
       if (!bi_che) { tongXuat += nl(mucXuat); tongRef += nl(muc); }
-      return { loai: e.loai, moc: e.moc, tang_db: tang, nguong_db: nguongTieng(e), co: tang >= nguongTieng(e), che_db: che, bi_che, ha_boi_gioi_han_db: ha };
+      return { loai: e.loai, moc: e.moc, tang_db: tang, ky_vong_db: r2(kv), nguong_db: r2(TI_LE_NOI * kv), co: tang >= TI_LE_NOI * kv, che_db: che, bi_che, ha_boi_gioi_han_db: ha };
     });
-    // thiếu = luot/chuong không nổi mà cũng không bị lời + nhạc che
+    // thiếu = tiếng bắt buộc không bị che (mức tăng kỳ vọng ≥ KY_VONG_DB) mà bản xuất tăng chưa tới TI_LE_NOI × mức kỳ vọng
     const thieu = su_kien.filter((e) => !e.co && !e.bi_che && BAT_BUOC.has(e.loai)).map((e) => `${e.loai}@${e.moc}`);
     const khongChe = su_kien.filter((e) => !e.bi_che);
     const tang_khong_che_db = khongChe.length ? r2(10 * Math.log10(tongXuat / tongRef)) : null;

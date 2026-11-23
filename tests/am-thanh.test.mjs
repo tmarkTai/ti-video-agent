@@ -518,7 +518,7 @@ test("nền phải ép sâu (dưới −6 dB) quá 5% clip: thoát 1 'nền bị
   const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
   assert.equal(r.status, 1, r.stdout);
   // M4: nguyên nhân ở đây là nhạc (ép cả ở chỗ không có tiếng hiệu ứng) → gợi ý mức nhạc, đường dẫn khoá đầy đủ
-  assert.match(r.stderr, /nền bị ép quá nhiều: nhạc quá sát lời — tăng `am_thanh\.nhac\.khi_nghi_db` \(sau 0 lần hạ trần tới −1,5 dBFS, nền dưới −6 dB suốt \d+,\d s, quá 5% của \d+,\d s có nền/);
+  assert.match(r.stderr, /nền bị ép quá nhiều: nhạc quá sát lời — tăng `am_thanh\.nhac\.khi_nghi_db` \(sau 0 lần hạ trần tới −1,5 dBFS, nền dưới −6 dB suốt \d+,\d s, quá 5% của \d+,\d s có nền và quá 0,5 s/);
   assert.ok(!existsSync(join(a.P, "data", "am-thanh.json")) && !existsSync(join(a.P, "media", "nhac.mp3")));
   assert.deepEqual(readdirSync(join(a.P, "media")).filter((f) => /part|f32/.test(f)), []);
   // clip không có hiệu ứng: thông báo không nhắc tới hiệu ứng
@@ -552,9 +552,11 @@ test("R1 (b): luật 'nền bị ép' chỉ đếm ở mẫu có nền, tỉ l�
   khongNhac(a.P);
   const r = run([a.P, "--hieu-ung-dir", a.dir]);
   assert.equal(r.status, 1, r.stdout);
-  const m = /nền bị ép quá nhiều: hạ `am_thanh\.hieu_ung\.muc_db` \(sau 0 lần hạ trần tới −1,5 dBFS, nền dưới −6 dB suốt (\d+),(\d) s, quá 5% của (\d+),(\d) s có nền/.exec(r.stderr);
+  const m = /nền bị ép quá nhiều: hạ `am_thanh\.hieu_ung\.muc_db` \(sau 0 lần hạ trần tới −1,5 dBFS, nền dưới −6 dB suốt (\d+),(\d) s, quá 5% của (\d+),(\d) s có nền và quá 0,5 s/.exec(r.stderr);
   assert.ok(m, r.stderr);
   assert.ok(Number(`${m[3]}.${m[4]}`) < 2, r.stderr);
+  assert.ok(Number(`${m[1]}.${m[2]}`) > 0.5, r.stderr);
+  assert.equal(LIMITER.ep_toi_thieu_s, 0.5);
   assert.doesNotMatch(r.stderr, /khi_nghi_db/);
 });
 
@@ -584,14 +586,17 @@ test("R1: clip không nhạc, lời có nhịp âm tiết (đỉnh thật −2),
   assert.ok(j.gioi_han.tran_dbfs >= j.gioi_han.san_dbfs, JSON.stringify(j.gioi_han));
   assert.ok(j.gioi_han.ha_sau_nhat_db > 0 && j.gioi_han.ha_sau_nhat_db < 40, JSON.stringify(j.gioi_han)); // có hạ, nhưng không chỗ nào nền bị cắt hẳn (120 dB)
   assert.ok(j.gioi_han.co_nen_s > 1 && j.gioi_han.co_nen_s < 2.5, JSON.stringify(j.gioi_han));         // chỉ có nền ở chỗ có tiếng hiệu ứng (24 s clip)
-  assert.ok(j.gioi_han.ep_sau_s <= 0.05 * j.gioi_han.co_nen_s, JSON.stringify(j.gioi_han));
   assert.deepEqual(j.hieu_ung.chuan_lai, {});
-  // cùng clip với muc_db 0 (hiệu ứng ngang đỉnh lời): hiệu ứng bị ép quá 5% thời gian có nó → thoát 1 đúng nguyên nhân, tỉ lệ trên ≈ 1,5 s có nền
+  // cùng clip với muc_db 0 (hiệu ứng ngang đỉnh lời): ép sâu quá 5% của ≈ 1,5 s có nền nhưng chưa tới 0,5 s → không coi là "nền bị
+  // ép quá nhiều" (clip không nhạc, mẫu số chỉ là vài tiếng hiệu ứng): thoát 0, trộn thử ≤ −1
   const b = makeProject({ duration: 24, amThanh: { duyet: "2026-11-24", hieu_ung: { muc_db: 0 } }, sfxCaoTan: true, sfxChuan: "that", loi: loiNhip(22, 24) });
   khongNhac(b.P);
   const rb = run([b.P, "--hieu-ung-dir", b.dir]);
-  assert.equal(rb.status, 1, rb.stdout);
-  assert.match(rb.stderr, /nền bị ép quá nhiều: hạ `am_thanh\.hieu_ung\.muc_db` \(sau \d lần hạ trần tới −1,\d dBFS, nền dưới −6 dB suốt 0,\d s, quá 5% của 1,\d s có nền\)/);
+  assert.equal(rb.status, 0, rb.stderr);
+  const jb = JSON.parse(readFileSync(join(b.P, "data", "am-thanh.json"), "utf8"));
+  assert.ok(jb.dinh_tron_dbfs <= -1, String(jb.dinh_tron_dbfs));
+  assert.ok(jb.gioi_han.ep_sau_s > 0.05 * jb.gioi_han.co_nen_s && jb.gioi_han.ep_sau_s <= 0.5, JSON.stringify(jb.gioi_han));
+  assert.ok(jb.gioi_han.tran_dbfs >= jb.gioi_han.san_dbfs && jb.gioi_han.ha_sau_nhat_db < 40, JSON.stringify(jb.gioi_han));
 });
 
 test("R1: có nhạc, file hiệu ứng đúng chuẩn đỉnh thật, muc_db −2, lời có nhịp âm tiết → thoát 0, trộn thử ≤ −1, nền không bị cắt hẳn quanh đỉnh lời", () => {
@@ -765,7 +770,7 @@ test("(d) không chỗ nào cần hạ: hai stem y từng byte như dựng thẳ
   const src = join(d, "src.wav");
   ff(["-i", a.nhac, "-vn", "-c:a", "pcm_f32le", src]);
   ff(["-stream_loop", "-1", "-f", "wav", "-i", src, "-t", "8", "-vn", "-af", "aformat=sample_fmts=flt:sample_rates=48000:channel_layouts=stereo,highpass=f=120", "-c:a", "pcm_f32le", loc]);
-  ff(["-f", "wav", "-i", loc, "-f", "wav", "-i", loi, "-filter_complex", `[0:a]volume=${j.nhac.g_db.toFixed(2)}dB[m];[1:a]aformat=sample_rates=48000:channel_layouts=mono,apad,atrim=0:8[k];${sidechainFilter()}`,
+  ff(["-f", "wav", "-i", loc, "-f", "wav", "-i", loi, "-filter_complex", `[0:a]volume=${j.nhac.g_db.toFixed(2)}dB,apad=pad_dur=1[m];[1:a]aformat=sample_rates=48000:channel_layouts=mono,apad,atrim=0:9[k];${sidechainFilter()}`,
     "-map", "[o]", "-t", "8", "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3", m]);
   assert.equal(shaOf(join(a.P, "media", "nhac.mp3")), shaOf(m));
   // hiệu ứng: cộng mẫu f32 từng sự kiện × 10^(−5/20) → wav s16
@@ -834,10 +839,27 @@ test("clip dài 62 s, nền phải hạ: không treo (PCM qua file tạm, không
   const j = JSON.parse(readFileSync(join(a.P, "data", "am-thanh.json"), "utf8"));
   assert.ok(j.gioi_han.ha_sau_nhat_db > 0);
   assert.ok(near(Number(probe(join(a.P, "media", "hieu-ung.wav")).format.duration), 62, 0.001));
-  // sidechaincompress bỏ một số khung cuối khi hết đầu vào (có từ trước, cả đường không giới hạn), và bỏ bao nhiêu thì mỗi lần chạy
-  // một khác: đo 30 lần trên cùng đầu vào ra 62,00 … 61,53 s (bước 4096 mẫu). Nhạc hụt ở đuôi đang mờ ra; ngưỡng 0,2 s cũ làm test
-  // này lúc đỏ lúc xanh. Ở đây chỉ chặn hụt quá 0,6 s; sửa tận gốc (đệm thêm hai đầu vào rồi cắt đúng D) là việc riêng.
-  assert.ok(near(Number(probe(join(a.P, "media", "nhac.mp3")).format.duration), 62, 0.6), probe(join(a.P, "media", "nhac.mp3")).format.duration);
+  // nhạc và khoá được đệm thêm 1 s rồi cắt đúng D: sidechaincompress có bỏ khung cuối thì cũng rơi vào phần đệm
+  assert.ok(near(Number(probe(join(a.P, "media", "nhac.mp3")).format.duration), 62, 0.03), probe(join(a.P, "media", "nhac.mp3")).format.duration);
+});
+
+test("stem nhạc dài đúng D và giống từng byte qua 20 lần chạy cùng đầu vào (clip 62 s, bài nhạc 3 s phải lặp)", () => {
+  const a = makeProject({ duration: 62, sfx: false, loi: loiNhip(60, 62) });
+  const m = join(a.P, "media", "nhac.mp3"), sha = new Set(), dai = new Set();
+  for (let i = 0; i < 20; i++) {
+    const r = run([a.P, "--nhac", a.nhac]);
+    assert.equal(r.status, 0, r.stderr);
+    sha.add(shaOf(m));
+    dai.add(probe(m).format.duration);
+  }
+  assert.equal(sha.size, 1, `độ dài qua 20 lần: ${[...dai].join(", ")}`);
+  assert.ok(near(Number([...dai][0]), 62, 0.03), [...dai].join(", "));
+  // mẫu đã giải mã: đủ D (mp3 có thêm phần đệm của bộ mã, không thiếu), và đuôi clip còn nhạc (trước đây có lần hụt tới 0,47 s)
+  const x = pcm(["-i", m]);
+  assert.ok(x.length / 2 >= 62 * 48000, String(x.length / 2));
+  let e = 0;
+  for (let i = Math.round(61.6 * 48000) * 2; i < 62 * 48000 * 2; i++) e += x[i] * x[i];
+  assert.ok(e > 0, "0,4 s cuối không có nhạc");
 });
 
 test("lib: mọi ffmpeg/ffprobe đi qua một chỗ (-nostdin, stdin bỏ qua, có giờ chót); không bơm dữ liệu qua stdin", () => {
@@ -892,9 +914,20 @@ test("--kiem-tieng: bản xuất có hiệu ứng → ok; bản xuất không c�
   assert.equal(lastJson(k.stdout).su_kien.length, 6);
   k = run([a.P, "--kiem-tieng", khong]);
   assert.equal(k.status, 3, k.stdout);
-  assert.deepEqual(lastJson(k.stdout).thieu, ["luot@0", "chuong@2", "luot@6"]);
-  // lướt ở mốc < 0,5 s: ngưỡng 1,5 dB; còn lại 2 dB
-  assert.deepEqual(lastJson(k.stdout).su_kien.map((e) => e.nguong_db), [1.5, 2, 2, 2, 2, 2]);
+  const kh = lastJson(k.stdout);
+  // thiếu = luot/chuong/chuong_ket không bị che (mức tăng kỳ vọng ≥ 2 dB) mà tăng chưa tới nửa mức kỳ vọng
+  assert.deepEqual(kh.thieu, kh.su_kien.filter((e) => !e.bi_che && e.loai !== "bup").map((e) => `${e.loai}@${e.moc}`));
+  assert.ok(kh.thieu.includes("luot@6") && kh.thieu.includes("chuong_ket@6"), k.stdout); // giây 6 hết lời: không gì che
+  for (const e of kh.su_kien) {
+    assert.ok(near(e.ky_vong_db, 10 * Math.log10(1 + 10 ** (-e.che_db / 10)), 0.011), JSON.stringify(e));
+    assert.equal(e.bi_che, e.ky_vong_db < 2);
+    assert.ok(near(e.nguong_db, e.ky_vong_db / 2, 0.006));
+    assert.equal(e.co, e.tang_db >= 0.5 * e.ky_vong_db);
+  }
+  assert.equal(lib.KY_VONG_DB, 2);
+  assert.equal(lib.TI_LE_NOI, 0.5);
+  assert.ok(near(lib.kyVong(6), 0.97, 0.01) && near(lib.kyVong(2.33), 2, 0.01) && near(lib.kyVong(0), 3.01, 0.01) && near(lib.kyVong(-20), 20.04, 0.01));
+  for (const c of ["TIENG_DB", "TIENG_DB_LUOT_DAU", "CHE_DB"]) assert.equal(lib[c], undefined, `${c} không còn dùng để phán quyết`);
 });
 
 test("đối số đường dẫn bắt đầu bằng ~ được mở thành thư mục nhà", () => {
@@ -1002,22 +1035,22 @@ test("M2 --kiem-tieng: bi_che tính trên stem hiệu ứng trước giới hạ
   assert.ok(k0.su_kien.every((e) => e.ha_boi_gioi_han_db >= 0 && e.ha_boi_gioi_han_db < 0.5), JSON.stringify(k0.su_kien));
   assert.equal(k0.canh_bao, undefined);
   assert.equal(k0.su_kien[0].bi_che, true); // luot@0 bị lời che thật
-  // giả như bộ giới hạn đã hạ luot@0 12 dB và chuong@2 7 dB: stem trước giới hạn to hơn ngần ấy → che_db giảm đúng ngần ấy, luot@0
+  // giả như bộ giới hạn đã hạ luot@0 16 dB và chuong@2 7 dB: stem trước giới hạn to hơn ngần ấy → che_db giảm đúng ngần ấy, luot@0
   // hết được miễn (bị bộ giới hạn hạ chứ không phải bị lời che) → thiếu, và có cảnh báo
   const jp = join(a.P, "data", "am-thanh.json");
   const j = JSON.parse(readFileSync(jp, "utf8"));
-  j.hieu_ung.su_kien[0].ha_db = 12;
+  j.hieu_ung.su_kien[0].ha_db = 16;
   j.hieu_ung.su_kien[1].ha_db = 7;
   j.hieu_ung.su_kien[2].ha_db = 8; // bup: không cảnh báo
   writeFileSync(jp, JSON.stringify(j, null, 2));
   const kr = run([a.P, "--kiem-tieng", co]);
   const k1 = lastJson(kr.stdout);
-  assert.deepEqual(k1.su_kien.map((e) => e.ha_boi_gioi_han_db).slice(0, 3), [12, 7, 8]);
-  assert.ok(near(k1.su_kien[0].che_db, k0.su_kien[0].che_db - 12, 0.011) && near(k1.su_kien[1].che_db, k0.su_kien[1].che_db - 7, 0.011), JSON.stringify([k0.su_kien, k1.su_kien]));
+  assert.deepEqual(k1.su_kien.map((e) => e.ha_boi_gioi_han_db).slice(0, 3), [16, 7, 8]);
+  assert.ok(near(k1.su_kien[0].che_db, k0.su_kien[0].che_db - 16, 0.011) && near(k1.su_kien[1].che_db, k0.su_kien[1].che_db - 7, 0.011), JSON.stringify([k0.su_kien, k1.su_kien]));
   assert.equal(k1.canh_bao.length, 2);
-  assert.match(k1.canh_bao[0], /^luot@0: bộ giới hạn đã hạ 12,0 dB \(quá 6\)/);
+  assert.match(k1.canh_bao[0], /^luot@0: bộ giới hạn đã hạ 16,0 dB \(quá 6\)/);
   assert.match(k1.canh_bao[1], /^chuong@2: bộ giới hạn đã hạ 7,0 dB/);
-  assert.ok(k0.su_kien[0].che_db - 12 < 6, JSON.stringify(k0.su_kien[0]));
+  assert.ok(k0.su_kien[0].che_db - 16 < 2.3, JSON.stringify(k0.su_kien[0])); // mức tăng kỳ vọng ≥ 2 dB
   assert.equal(k1.su_kien[0].bi_che, false);
   assert.deepEqual(k1.thieu, ["luot@0"]);
   assert.equal(kr.status, 3);
@@ -1029,6 +1062,30 @@ test("M2 --kiem-tieng: bi_che tính trên stem hiệu ứng trước giới hạ
   assert.ok(k2.su_kien.every((e) => e.ha_boi_gioi_han_db === null));
   for (const [i, e] of k2.su_kien.entries()) assert.ok(near(e.che_db, k0.su_kien[i].che_db, 0.5), `${e.che_db} vs ${k0.su_kien[i].che_db}`);
   assert.equal(k2.ok, true);
+});
+
+test("--kiem-tieng không còn khoảng hở ngưỡng: tiếng có mặt đúng như đã trộn nhưng thấp hơn lời + nhạc 2,4–6 dB (kỳ vọng tăng < 2 dB) là bị che, không báo thiếu", () => {
+  const a = makeProject({ amThanh: { duyet: "2026-11-24", hieu_ung: { muc_db: -12 } },
+    loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=white:a=0.45:r=48000:s=5", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
+  const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
+  assert.equal(r.status, 0, r.stderr);
+  const co = join(a.root, "co.m4a");
+  xuat(a.P, 8, true, co);
+  const k0 = lastJson(run([a.P, "--kiem-tieng", co]).stdout);
+  // đưa che_db của luot@0 và chuong@2 về 4,5 và 3,0 (qua ha_db ghi lúc trộn): trước đây rơi vào khoảng hở (không nổi ≥ 2 dB mà
+  // cũng không "che ≥ 6") nên bị báo thiếu
+  const jp = join(a.P, "data", "am-thanh.json");
+  const j = JSON.parse(readFileSync(jp, "utf8"));
+  j.hieu_ung.su_kien[0].ha_db = Math.round((k0.su_kien[0].che_db - 4.5) * 100) / 100;
+  j.hieu_ung.su_kien[1].ha_db = Math.round((k0.su_kien[1].che_db - 3) * 100) / 100;
+  writeFileSync(jp, JSON.stringify(j, null, 2));
+  const kr = run([a.P, "--kiem-tieng", co]);
+  const k1 = lastJson(kr.stdout);
+  assert.ok(near(k1.su_kien[0].che_db, 4.5, 0.02) && near(k1.su_kien[1].che_db, 3, 0.02), kr.stdout);
+  assert.ok(near(k1.su_kien[0].ky_vong_db, 1.32, 0.02) && near(k1.su_kien[1].ky_vong_db, 1.76, 0.02), kr.stdout);
+  assert.ok(k1.su_kien[0].bi_che && k1.su_kien[1].bi_che);
+  assert.deepEqual(k1.thieu, []);
+  assert.equal(kr.status, 0, kr.stdout);
 });
 
 test("am-thanh.json phiên bản 1 (có ha_them_db, không gioi_han, không dinh_luot): --kiem, --kiem-index, --kiem-tieng vẫn đọc được, không lệch vì phiên bản", () => {
