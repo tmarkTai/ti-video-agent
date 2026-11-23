@@ -22,6 +22,7 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 | `nhac-duyet` | `0 9 23,24 * *` | Tháng sau chưa đạt điều kiện duyệt thì báo còn bao nhiêu dòng trống/`Sửa`. Đạt rồi thì im lặng |
 | `khoa-ke-hoach` | `0 9 25 * *` | Xét tháng sau (lời gọi ghi tháng `YYYY-MM` thì xét tháng đó, ví dụ tháng đầu lúc cài đặt). Đạt điều kiện duyệt: ghi `khoa_ke_hoach_thang` = tháng đó, chuyển dòng `Duyệt` từ `Chờ duyệt kế hoạch` sang `Đã duyệt`, báo đã khoá. Không đạt: không khoá, báo "tháng sau không tự chạy" và liệt kê dòng thiếu |
 | `bao-cao-tuan` | `0 20 * * 0` | Báo: 7 ngày qua đã đăng gì (link), dòng `Chờ anh`/`Lỗi` kèm `Câu hỏi` (kể cả `tu_dang_tiktok` chưa trả lời, quá 7 ngày ghi rõ), dòng hỏi còn mở ở tab `Nguyên liệu`, dòng `Đã duyệt` có `Ngày đăng` trong 9 ngày tới mà chưa có clip thô, **thiếu nguyên liệu** (mọi dòng `Nguyên liệu` đang mở của clip đã duyệt, quá hạn trước, rồi theo `Hạn`, kèm mã và `Ngày đăng`), dòng giữ lại chờ mẫu, dung lượng lịch sử HyperFrames (mục Dọn đĩa), và **số liệu + đề xuất** theo `references/bao-cao-tuan.md` |
+| `so-lieu-24h` | `0 21 * * *` | Đo clip TikTok lên sóng 20–28 giờ trước, ghi tab `Số liệu`, báo chủ kênh 3 dòng (mục "Chế độ `so-lieu-24h`") |
 
 **Điều kiện duyệt tháng:** mọi dòng luồng 1 của tháng đó trong `Kế hoạch tháng` có `Duyệt` là `Duyệt` hoặc `Bỏ`, và ít nhất một dòng `Duyệt`. Dòng luồng 2 không tính.
 
@@ -223,6 +224,19 @@ Không làm lại được: ghi Dùng luôn hoặc Bỏ ở ô Anh quyết, tab 
 ### 7. Báo cáo cuối lần chạy
 
 Ngắn, đúng các mục: chế độ; clip mới nhập/chép lời; câu trả lời đã xử lý; số dòng theo trạng thái; việc đã giao và kết quả từng mã; dòng giữ lại (tháng chưa khoá, tắt tự đăng, chờ chủ kênh); lỗi; thông báo đã gửi hay `sent:false`. Một dòng `Nhật ký` tổng: `Vai` = `dieu-phoi`, `Việc` = chế độ. Rồi nhả khoá.
+
+## Chế độ `so-lieu-24h`
+
+Chỉ đọc số, không giao vai nào, không đổi `Trạng thái`. Vẫn giữ khoá và ghi `Nhật ký` như mọi chế độ.
+
+1. **Chọn clip:** dòng `Tiến độ` có `Link TikTok` (id video = số cuối của link) và giờ lên sóng (`Hẹn TikTok`, giờ Việt Nam) cách lúc chạy 20–28 giờ, chưa có dòng `Số liệu` cùng `Mã` + `TikTok`. Không có link (chủ kênh chưa dán) → ghi `Nhật ký` "chưa có link TikTok <mã>", không đoán video.
+2. **Đọc trang** `https://www.tiktok.com/tiktokstudio/analytics/<id video>` bằng **Claude in Chrome** như người xem trang: đọc chữ trên trang (get_page_text, ảnh chụp), không gọi API, không script tải hàng loạt, mỗi lượt chỉ các clip của bước 1. Trang đòi đăng nhập hay không mở được → không ghi số, báo chủ kênh "mở TikTok Studio đăng nhập lại", dừng. Đọc: lượt xem, thời gian xem trung bình, % xem hết, **% còn ở giây 2** (di chuột lên đường giữ chân người xem tại giây 2; không đọc được thì để trống, không ước), nguồn lượt xem (% Dành cho bạn, % Hồ sơ, % Tìm kiếm), người theo dõi mới, bình luận, chia sẻ.
+3. **Ghi một dòng `Số liệu`** (`Nền tảng` = `TikTok`, `Ngày lấy` = hôm nay, các cột theo hợp đồng, `% còn ở giây 2` ở cột cuối). Facebook: dòng riêng chỉ khi đọc được số Reel qua Composio (`proxy_execute` GET `/<video_id>/video_insights`); không đọc được thì không ghi dòng Facebook.
+4. **Ngưỡng** (chiến lược 24/11/2026): đạt khi `% còn ở giây 2` ≥ 60 **và** xem trung bình ≥ 50% độ dài clip. Báo chủ kênh đúng **3 dòng** mỗi clip (mục "Báo chủ kênh"):
+   - `Clip N: <lượt xem> xem · giây 2 còn <x>% · xem TB <y> s/<độ dài> s`
+   - `Đạt` hoặc `Chưa đạt: <ngưỡng nào hụt>`
+   - Một điều đổi ở clip sau (lấy theo bảng chẩn đoán của `references/bao-cao-tuan.md`; giây 2 thấp → câu ở giây 0 và hình có chuyển động; xem TB thấp → cắt ngắn, đổi hình dày hơn).
+5. **Hai clip liền nhau chưa đạt cùng một ngưỡng** → nối `Nhật ký` (`Vai` = `dieu-phoi`, `Việc` = `sua_luat`, `Ghi chú` = "sửa luật <ti-bien-kich | ti-dung> vì <ngưỡng> hụt ở Clip N, N+1") và thêm dòng đó vào tin báo. Em không tự sửa skill; người bảo trì repo làm.
 
 ## Dọn đĩa (trong `bao-cao-tuan`)
 

@@ -6,7 +6,7 @@ Mỗi điều dưới đây mang nhãn của nghiên cứu kênh: **[đo đượ
 
 ## 1. Số cần có (tab `Số liệu`, chủ kênh ghi)
 
-Mỗi clip đã lên sóng ≥ 48 giờ mà chưa có dòng ở tab `Số liệu`: liệt kê mã, link, và nhờ chủ kênh ghi, lấy trong TikTok Studio, mục phân tích của video đó (tên mục có thể khác theo bản app):
+Mỗi clip đã lên sóng ≥ 28 giờ mà chưa có dòng ở tab `Số liệu` (chế độ `so-lieu-24h` lỡ hay không đọc được): liệt kê mã, link, và nhờ chủ kênh ghi, lấy trong TikTok Studio, mục phân tích của video đó (tên mục có thể khác theo bản app):
 
 - TikTok: lượt xem, thời gian xem trung bình, % xem hết, % người còn xem ở giây thứ 3 (đọc trên đồ thị giữ chân, nếu có), nguồn lượt xem (Dành cho bạn, hồ sơ, tìm kiếm), người theo dõi mới, lượt xem hồ sơ, bình luận, chia sẻ.
 - Facebook: lượt phát 3 giây, thời gian xem trung bình, người theo dõi Page mới.
