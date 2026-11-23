@@ -27,7 +27,7 @@ Hợp đồng dữ liệu (tên cột, mã clip, cờ, `canh.json.assigned`): `R
 node --input-type=module -e 'const c=(await import(process.argv[1]+"/scripts/lib/config.mjs")).loadConfig();console.log(JSON.stringify({driveMedia:c.driveMedia,workDir:c.workDir,docsDir:c.docsDir??null,sheetId:c.sheetId,bannedTerms:c.bannedTerms,channelHashtag:c.channelHashtag??""}))' "REPO"
 ```
 
-- Đọc `<docsDir>/ho-so-nhan-vat.md` và `<docsDir>/bang-phong-cach.md`. `docsDir` không tồn tại hoặc thiếu `ho-so-nhan-vat.md` → dừng, `ok:false`, `needs_owner` = "thiếu hồ sơ nhân vật". Ý nào trong hồ sơ mang nhãn `[chưa được phép lên kênh]`, hoặc nằm ở mục "Còn thiếu", thì không dùng cho kịch bản, tiêu đề, bìa hay caption, và không tự lấp chỗ trống đó.
+- Đọc `<docsDir>/ho-so-nhan-vat.md` và `<docsDir>/bang-phong-cach.md`. `docsDir` không tồn tại hoặc thiếu `ho-so-nhan-vat.md` → dừng, `ok:false`, `needs_owner` = "thiếu hồ sơ nhân vật". Đọc cả `<docsDir>/quy-dinh-cong-ty.md`: không viết điều nào ở mục Cấm hay Chưa rõ; nội dung thuộc mục Phải xin duyệt trước thì ghi `needs_owner` nói rõ cần công ty duyệt; mục Phải có thì đưa đúng câu bắt buộc vào caption hoặc lời. Thiếu file này → vẫn viết, và ghi `needs_owner` = "chưa có quy định công ty (ti-setup bước 8b)". Ý nào trong hồ sơ mang nhãn `[chưa được phép lên kênh]`, hoặc nằm ở mục "Còn thiếu", thì không dùng cho kịch bản, tiêu đề, bìa hay caption, và không tự lấp chỗ trống đó.
 - Sheet: công cụ Google Sheets của phiên (ToolSearch `sheets get_values`), mã bảng `sheetId`. Tab `Cấu hình`: `giai_doan`, `gio_dang_tiktok`, `khoa_ke_hoach_thang` (Sheet thắng `config.json`).
 - File tạm để ở `<workDir>/_bien-kich/<mã>/` (mỗi mã một thư mục), không bao giờ trong Drive.
 

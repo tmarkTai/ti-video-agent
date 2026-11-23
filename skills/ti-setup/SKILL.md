@@ -183,6 +183,12 @@ Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và đi�
 
 **Kiểm:** file tồn tại, có ô "Không kể" và dòng "Lộ mặt" đã trả lời, và chủ kênh trả lời "duyệt" hồ sơ.
 
+## Bước 8b: Quy định của công ty
+
+Bộ cài không chứa quy định của công ty nào; phải lấy từ chủ kênh. Đọc `references/quy-dinh-cong-ty.md` và làm đúng theo nó: xin văn bản quy định của nơi họ làm (thả vào `<docsDir>/quy-dinh/`), chưa có thì hỏi tám câu, rồi ghi `<docsDir>/quy-dinh-cong-ty.md` với bốn mục Cấm, Phải có, Phải xin duyệt trước, Chưa rõ. Điều chưa rõ coi như cấm. Tên riêng ở mục Cấm thêm vào `bannedTerms`. Em chép đúng điều văn bản hoặc chủ kênh nói, không tự kết luận một việc là được phép.
+
+**Kiểm:** `<docsDir>/quy-dinh-cong-ty.md` tồn tại, đủ bốn mục, mỗi dòng có nguồn, và chủ kênh trả lời "duyệt". Mục Chưa rõ còn dòng nào thì đưa họ danh sách câu cần hỏi công ty.
+
 ## Bước 9: Bảng phong cách và nhận diện kênh
 
 1. Hỏi 3–5 link clip mẫu họ thích (không bắt buộc). Có thì tải vào `<driveMedia>/Video mẫu/`: `yt-dlp -o "<driveMedia>/Video mẫu/%(title).80s.%(ext)s" "<link>"`.
@@ -284,6 +290,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.2 | `install.sh` mã 0; model chép lời có ở `modelPath` | | |
 | 1.3 | Skill `ti-*` và HyperFrames đã có | | |
 | 1.4 | `config.json` đủ khoá, không còn PLACEHOLDER | | |
+| 1.4c | `<docsDir>/quy-dinh-cong-ty.md` đủ bốn mục, chủ kênh đã duyệt; ghi rõ nguồn là văn bản hay tự khai | | |
 | 1.4b | `sensitiveList` trỏ tới file có thật, lệnh kiểm câu 10 mã 0; chủ kênh đã rà danh sách | | |
 | 1.5 | Sheet 6 tab, tiêu đề khớp hợp đồng | | |
 | 1.6 | Fanpage Facebook đã chọn; `facebookPageId`, `composioFacebookAccount` có trong `config.json` | | |
@@ -310,6 +317,8 @@ Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" (hoặc "Không áp d
 | "Họ trả lời chung chung, thế là đủ" | Hỏi thêm đúng một lần cho ra một lần cụ thể; kịch bản cần cảnh, không cần nhận định |
 | "Hỏi gộp mấy câu cho nhanh" | Mỗi lần một câu; hỏi dồn thì trả lời thiếu |
 | "Sheet cũ lỗi tiêu đề, tạo cái mới" | Tìm file cũ trước, sửa hàng 1; không tạo bản thứ hai |
+| "Họ bảo công ty không cấm gì đâu, bỏ qua bước quy định" | Vẫn hỏi đủ tám câu và ghi file. "Chắc là được" ghi vào Chưa rõ, và Chưa rõ coi như cấm |
+| "Điều này văn bản không nói, chắc là được" | Em không kết luận thay công ty. Ghi Chưa rõ, đưa chủ kênh câu cần hỏi |
 | "Từ cấm để trống tạm" | Trống thì không clip nào tự đăng. Hỏi lại tới khi có |
 | "Ghi tên kênh vào README cho tiện" | Thông tin riêng chỉ vào `config.json`, Sheet, `docsDir` |
 | "Bật `trinh_duyet` cho chủ kênh đỡ việc" | Trái Điều khoản của TikTok. Chỉ khi chủ kênh tự chọn sau khi nghe rõ rủi ro |

@@ -1,5 +1,11 @@
 # Ghi chú thay đổi
 
+## 1.2.0 (2026-11-24)
+
+- `ti-setup` thêm bước 8b **Quy định của công ty**: xin văn bản quy định của nơi chủ kênh làm, chưa có thì hỏi tám câu, ghi `<docsDir>/quy-dinh-cong-ty.md` (Cấm, Phải có, Phải xin duyệt trước, Chưa rõ). Điều chưa rõ coi như cấm.
+- Biên kịch đọc file đó trước khi viết; Kiểm duyệt gắn cờ 8 khi thiếu file hoặc clip chạm một điều trong đó.
+- Khai mở câu chuyện hỏi thêm kiểu nội dung chủ kênh muốn, và nói thẳng kiểu nào chưa có khuôn.
+
 ## 1.1.0 (2026-11-24)
 
 - `ti-setup` bước 8 thành **khai mở câu chuyện**: nhận chất liệu chủ kênh có sẵn (bài viết, ghi chú, ghi âm), hỏi gợi mở qua mười hai ô trung tính, gọi tên kiểu câu chuyện. Không còn giả định câu chuyện nào trước.

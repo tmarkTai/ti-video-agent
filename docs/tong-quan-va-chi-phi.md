@@ -17,7 +17,7 @@ Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay f
 
 ## Giới hạn cần biết
 
-- **Không thay quy định của công ty bạn.** Bộ này chặn sẵn con số thu nhập, lời hứa kết quả, tài liệu nội bộ, và những tên bạn khai là cấm. Quy định riêng của công ty thì bạn phải tự hỏi và khai cho trợ lý.
+- **Không thay quy định của công ty bạn.** Bộ này chặn sẵn con số thu nhập, lời hứa kết quả, tài liệu nội bộ, và những tên bạn khai là cấm. Quy định riêng của công ty thì lúc cài trợ lý xin bạn văn bản, hoặc hỏi bạn tám câu; điều nào chưa rõ bị coi như cấm cho tới khi bạn hỏi được công ty.
 - **Không cam kết lượt xem.** Thuật toán của TikTok và Facebook không công khai. Các luật nội dung trong bộ này dựa trên điều nền tảng công bố, số đo trên kênh cùng dạng và giả thuyết để thử; từng luật dựa trên gì ghi ở [Cơ sở của các luật nội dung](co-so-noi-dung.md).
 - **Câu chuyện là của bạn.** Trợ lý hỏi để bạn kể ra, và chỉ viết từ những gì bạn kể; nó không bịa chi tiết đời bạn.
 

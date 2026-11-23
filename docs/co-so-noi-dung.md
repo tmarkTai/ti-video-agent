@@ -46,7 +46,7 @@ Bộ này chặn sẵn những lỗi phổ biến với người làm tư vấn 
 
 - Quy định chung ở Việt Nam yêu cầu đại lý cung cấp thông tin sản phẩm đầy đủ, chính xác và dùng tài liệu do doanh nghiệp bảo hiểm cung cấp. [Bên thứ ba tóm tắt luật]
 - Lúc xây bộ này không tìm được văn bản nhà nước nào nói riêng về việc đại lý đăng mạng xã hội. Các công ty thường có quy định nội bộ riêng.
-- Việc của bạn trước khi đăng clip đầu tiên: hỏi bộ phận tuân thủ hoặc quản lý của mình xem công ty cho và cấm gì khi đại lý làm nội dung trên mạng, rồi khai các điều cấm đó cho trợ lý ở bước cài đặt. Hỏi lại trước khi lộ mặt và trước khi đăng lời mời tuyển người.
+- Việc của bạn trước khi đăng clip đầu tiên: hỏi bộ phận tuân thủ hoặc quản lý của mình xem công ty cho và cấm gì khi đại lý làm nội dung trên mạng, rồi đưa văn bản đó cho trợ lý ở bước cài đặt (bước "Quy định của công ty"). Trợ lý ghi lại thành bốn mục Cấm, Phải có, Phải xin duyệt trước, Chưa rõ; điều chưa rõ bị coi như cấm. Hỏi lại trước khi lộ mặt và trước khi đăng lời mời tuyển người.
 
 ## Nguồn
 

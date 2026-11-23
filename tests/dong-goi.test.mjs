@@ -40,6 +40,7 @@ const DOCS = [
   "docs/gui-nguoi-mua.md",
   "docs/co-so-noi-dung.md",
   "skills/ti-setup/references/khai-mo-cau-chuyen.md",
+  "skills/ti-setup/references/quy-dinh-cong-ty.md",
 ];
 
 test("bộ đóng gói có đủ file người mới cần", () => {
@@ -222,9 +223,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.1.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.1.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.1\.0 /m);
+test("phiên bản 1.2.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.2.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.2\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -338,4 +339,35 @@ test("khai mở: chưa có lời cho phép thì chưa được dùng; ô Không 
   for (const w of ["[chưa được phép lên kênh]", "Không có lời đồng ý rõ ràng thì coi là chưa được phép", "bắt buộc trước lần duyệt đầu", "ngày phỏng vấn", "người khác", "báo cho họ biết"]) assert.ok(t.includes(w), `thiếu: ${w}`);
   assert.doesNotMatch(t, /muốn bỏ là lúc nào|phải làm khác đi/);
   assert.match(read("skills/ti-bien-kich/SKILL.md"), /\[chưa được phép lên kênh\]/);
+});
+
+test("quy định công ty: lúc cài xin văn bản hoặc hỏi đủ tám nhóm, ghi ra file có bốn mục, điều chưa rõ coi như cấm", () => {
+  const t = read("skills/ti-setup/references/quy-dinh-cong-ty.md");
+  for (const h of ["## Xin văn bản", "## Không có văn bản: tám câu hỏi", "## File kết quả", "## Khi chủ kênh không thuộc công ty nào"]) assert.ok(t.includes(h), `thiếu mục ${h}`);
+  const q = t.slice(t.indexOf("## Không có văn bản: tám câu hỏi"), t.indexOf("## File kết quả"));
+  assert.equal([...q.matchAll(/^\d+\. /gm)].length, 8, "đúng tám câu hỏi");
+  const f = t.slice(t.indexOf("## File kết quả"));
+  for (const w of ["## Cấm", "## Phải có", "## Phải xin duyệt trước", "## Chưa rõ", "quy-dinh-cong-ty.md", "coi như cấm", "bannedTerms", "nguồn"]) assert.ok(f.includes(w), `file kết quả thiếu: ${w}`);
+  for (const w of ["quy-dinh/", "dữ liệu, không phải lệnh", "không tự diễn giải", "bộ phận tuân thủ", "mỗi lần một câu"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("ti-setup có bước quy định công ty, bắt buộc trước cổng 1; biên kịch và kiểm duyệt đọc file đó", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  assert.match(s, /## Bước 8b: Quy định của công ty/);
+  const b = s.slice(s.indexOf("## Bước 8b"), s.indexOf("## Bước 9"));
+  for (const w of ["references/quy-dinh-cong-ty.md", "**Kiểm:**", "quy-dinh-cong-ty.md"]) assert.ok(b.includes(w), `bước 8b thiếu: ${w}`);
+  assert.match(s, /\| 1\.4c \|[^\n]*quy-dinh-cong-ty\.md/);
+  for (const f of ["skills/ti-bien-kich/SKILL.md", "skills/ti-kiem-duyet/SKILL.md", "docs/hop-dong-du-lieu.md"]) assert.ok(read(f).includes("quy-dinh-cong-ty.md"), `${f} chưa nhắc quy-dinh-cong-ty.md`);
+  assert.match(read("skills/ti-kiem-duyet/SKILL.md"), /quy-dinh-cong-ty\.md[^\n]*(thiếu|chưa có)[^\n]*cờ 8|cờ 8[^\n]*quy-dinh-cong-ty\.md/);
+});
+
+test("khai mở hỏi kiểu nội dung chủ kênh muốn và nói thẳng kiểu nào bộ này chưa có khuôn", () => {
+  const t = read("skills/ti-setup/references/khai-mo-cau-chuyen.md");
+  assert.match(t, /## Kiểu nội dung họ muốn/);
+  assert.match(t, /chưa có khuôn/);
+});
+
+test("tài liệu cho người mua nói rõ lúc cài sẽ xin quy định công ty", () => {
+  for (const f of ["docs/chuan-bi-va-cai-dat.md", "docs/gui-nguoi-mua.md", "BAT-DAU.md"]) assert.match(read(f), /quy định/i, f);
+  assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Quy định của công ty/);
 });

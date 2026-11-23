@@ -11,7 +11,7 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 - [ ] Hai bài nhạc không lời bạn có quyền dùng: một bài êm, một bài sáng.
 - [ ] Ý tưởng kênh, nói được trong vài câu: kênh kể chuyện của ai, cho ai xem, để làm gì.
 - [ ] Nếu có: bài viết, ghi chú hay ghi âm bạn từng kể về mình. Trợ lý đọc trước rồi chỉ hỏi phần còn thiếu.
-- [ ] Danh sách điều công ty bạn cấm nói trên mạng (tên sản phẩm, cam kết thu nhập, tài liệu nội bộ). Trợ lý sẽ hỏi để lập danh sách từ cấm.
+- [ ] **Quy định của công ty** về việc nhân viên hoặc đại lý đăng bài trên mạng: xin quản lý hoặc bộ phận tuân thủ văn bản đó (bộ quy tắc ứng xử, quy định truyền thông, quy định dùng thương hiệu). Lúc cài trợ lý sẽ xin file này. Chưa có thì trợ lý hỏi bạn tám câu; điều nào bạn không chắc sẽ bị coi như cấm cho tới khi bạn hỏi được.
 
 **Tài khoản (tự đăng ký, tự đặt mật khẩu; trợ lý không bao giờ nhập mật khẩu thay bạn)**
 
@@ -47,7 +47,8 @@ Người chưa vào được repo thì chưa đọc được trang này; phần 
 | 2. `bash install.sh --install`, rồi cài skill HyperFrames khi script nhắc | Trợ lý chạy | 20 đến 40 phút (tải model 1,6 GB) | Script in "Xong" |
 | 3. Kết nối: Google, Composio với Facebook, Telegram | Bạn bấm kết nối và đăng nhập | 30 phút | Tin thử tới Telegram |
 | 4. Cấu hình kênh: thư mục, giờ đăng, từ cấm | Trợ lý hỏi từng câu | 20 phút | `config.json` không còn chỗ trống |
-| 5. Hồ sơ nhân vật | Trợ lý phỏng vấn bạn | 30 đến 45 phút | Bạn duyệt hồ sơ |
+| 5. Hồ sơ nhân vật | Trợ lý hỏi để bạn kể ra câu chuyện của mình | 30 đến 45 phút | Bạn duyệt hồ sơ |
+| 5b. Quy định của công ty | Bạn đưa văn bản hoặc trả lời tám câu | 15 đến 20 phút | Bạn duyệt bản ghi quy định |
 | 6. Bảng phong cách, màu, nhạc | Bạn chọn và duyệt | 20 phút | Bạn duyệt bản xem thử |
 | 7. Clip thử | Bạn thả một clip, trợ lý dựng | 30 đến 45 phút | Bạn duyệt clip thử |
 | 8. Dashboard chung và phần chăm sóc kênh | Trợ lý tạo, bạn duyệt giọng comment | 20 phút | Dashboard mở được, có hai phần |

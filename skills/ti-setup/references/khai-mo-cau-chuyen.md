@@ -76,6 +76,16 @@ Rồi xếp vào một nhịp kể để Biên kịch chọn tỉ lệ clip:
 
 Chuyện của họ không khớp nhịp nào: tả bằng lời, không ép vào bảng.
 
+## Kiểu nội dung họ muốn
+
+Hỏi một câu: "Bạn hình dung clip của mình trông thế nào: kể chuyện mình, ghi lại việc đang làm, giải thích kiến thức, trả lời câu hỏi của người xem, hay kiểu khác?"
+
+Ghi nguyên ý họ vào dòng "Kiểu nội dung muốn làm" của hồ sơ. Rồi nói thẳng bộ này làm được gì:
+
+- Kể chuyện mình và ghi lại việc đang làm: có khuôn sẵn (`tam_su`, `hanh_trinh`).
+- Giải thích kiến thức, hỏi đáp, đánh giá sản phẩm, phỏng vấn người khác: chưa có khuôn riêng. Làm được một phần bằng cách kể kiến thức đó qua một lần cụ thể của chính họ (một clip `tam_su` hoặc `hanh_trinh`). Không hứa hơn thế.
+- Kiểu họ muốn mà chưa có khuôn: ghi vào "Còn thiếu" để người bán bộ này biết khi họ phản hồi.
+
 ## Mẫu hồ sơ
 
 Lưu `<docsDir>/ho-so-nhan-vat.md` theo khung này. Mỗi ý là nguyên lời họ, trong ngoặc kép, kèm nguồn trong ngoặc đơn (tên file chất liệu hoặc "phỏng vấn"); ý chưa được phép thì thêm nhãn `[chưa được phép lên kênh]` ở đầu dòng:
@@ -85,6 +95,7 @@ Lưu `<docsDir>/ho-so-nhan-vat.md` theo khung này. Mỗi ý là nguyên lời h
 
 Kiểu câu chuyện: <một câu họ đã duyệt>
 Nhịp kể: <đang đi trên đường | nhìn lại để kể | vừa đi vừa nhìn lại | lời tả riêng>
+Kiểu nội dung muốn làm: <nguyên ý họ; ghi rõ kiểu nào bộ này chưa có khuôn>
 Lộ mặt: <có | chưa, dự kiến khi nào | không>
 Ngày phỏng vấn: <YYYY-MM-DD, mỗi buổi một ngày>
 

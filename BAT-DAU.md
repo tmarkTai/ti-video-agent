@@ -65,7 +65,7 @@ Lần đầu trên máy mới nó sẽ báo thiếu skill HyperFrames (bộ skil
 
 ## Mốc 6: Cài đặt kênh
 
-Nạp skill `ti-setup` (phiên đang mở chưa thấy skill mới thì đọc thẳng `~/VideoAgent/repo/skills/ti-setup/SKILL.md`) và làm hết các bước của nó, dùng `~/VideoAgent/y-tuong-kenh.md` làm gợi ý cho các câu hỏi. Skill đó tự dừng ở từng mẫu cần họ duyệt: hồ sơ nhân vật, bảng phong cách, clip thử, giọng comment, dashboard.
+Nạp skill `ti-setup` (phiên đang mở chưa thấy skill mới thì đọc thẳng `~/VideoAgent/repo/skills/ti-setup/SKILL.md`) và làm hết các bước của nó, dùng `~/VideoAgent/y-tuong-kenh.md` làm gợi ý cho các câu hỏi. Skill đó xin họ hai thứ chỉ họ có: câu chuyện của họ (bước 8) và quy định của công ty họ về việc đăng bài trên mạng (bước 8b); không bỏ qua bước nào, và không tự điền thay họ. Skill tự dừng ở từng mẫu cần họ duyệt: hồ sơ nhân vật, bản ghi quy định, bảng phong cách, clip thử, giọng comment, dashboard.
 
 **Xong khi:** bảng kiểm giai đoạn 1 của `ti-setup` mọi dòng là "Xong" hoặc "Không áp dụng", và họ đã duyệt clip thử.
 

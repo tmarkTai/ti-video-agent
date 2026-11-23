@@ -7,7 +7,8 @@ Người mua chưa vào được repo thì chưa đọc được tài liệu nà
 1. Tạo tài khoản GitHub tại https://github.com/signup và gửi tên tài khoản cho người bán. Khi có email mời vào repo, bấm nhận lời mời.
 2. Mua Claude gói Max tại https://claude.com/pricing (100 USD mỗi tháng, giá kiểm ngày 22/11/2026).
 3. Cài app Claude cho Mac tại https://claude.com/download và đăng nhập. Hệ thống chỉ chạy trên máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB; không chạy trên Windows, web hay điện thoại.
-4. Dành sẵn một buổi 3 đến 4 giờ liền cho việc cài đặt.
+4. Xin quản lý hoặc bộ phận tuân thủ văn bản quy định việc đại lý, nhân viên đăng bài trên mạng xã hội. Lúc cài trợ lý sẽ xin file này để biết điều gì công ty bạn cấm.
+5. Dành sẵn một buổi 3 đến 4 giờ liền cho việc cài đặt.
 
 ## Bắt đầu
 
