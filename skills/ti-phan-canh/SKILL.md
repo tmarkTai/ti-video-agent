@@ -70,6 +70,8 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
 | Tài liệu đào tạo nội bộ, đề thi, slide lớp học, màn hình phần mềm/hệ thống | 2 |
 | `giai_doan` = `an_danh`: mặt chủ kênh, kể cả nghiêng, nửa mặt, phản chiếu trong gương, kính, màn hình tắt | 3 |
 | Số tài khoản, số thẻ, mã QR, mã vạch, biển số xe đọc được, giấy tờ tuỳ thân; mặt người lạ ở cận cảnh | 4 |
+| Vlog nghề: mặt khách hàng, đồng nghiệp, người trong buổi họp (kể cả xa, nghiêng); giấy tờ, hợp đồng, màn hình có thông tin của khách | 4 (che bằng khối đặc `box`, không làm mờ) |
+| Vlog nghề: logo, tên công ty trên tường, áo đồng phục, phông, màn hình máy tính, tài liệu | 1 (che bằng khối đặc) |
 | Thứ cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm); màn hình điện thoại có tin nhắn, tên, số điện thoại; bất cứ thứ gì em không chắc | 8 |
 
 **Không phải rủi ro:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường. Không ghi chúng vào `risks`.
@@ -87,9 +89,12 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
   "summary": "Đi bộ ra bến xe buổi tối; vỉa hè, tay cầm điện thoại, không thấy mặt",
   "said": "Tóm tắt lời nói, hoặc \"\" nếu clip thật sự không lời",
   "usable": [{"start": 4, "end": 38, "note": "lời rõ, hình ổn"}],
-  "risks": [{"flag": 4, "start": 11.5, "end": 18.7, "box": [690, 1120, 300, 120], "note": "biển số xe máy đỗ bên phải (đã nới 0,5 s)"}]
+  "risks": [{"flag": 4, "start": 11.5, "end": 18.7, "box": [690, 1120, 300, 120], "note": "biển số xe máy đỗ bên phải (đã nới 0,5 s)"}],
+  "loai_chuyen": 7
 }
 ```
+
+- `loai_chuyen` (số 1–7, chiến lược vlog nghề): 1 hợp đồng mới / tư vấn khách, 2 chia sẻ nghề, 3 đi học cho nghề, 4 tiền về, 5 tuyển được tư vấn viên mới, 6 họp team, 7 đời thường. Ghi cho mọi thư mục thô mới; không rõ thì 7. Biên kịch dùng nó để xếp cảnh thô vào ngày đăng (luồng 2).
 
 - Thời gian là giây của file gốc. `usable` bỏ đoạn rung mạnh, tối đen, che ống kính, tiếng gió át lời.
 - Chữ `lowConfidence` ở chỗ ảnh hưởng nghĩa (số, tên, phủ định, động từ chính) → một rủi ro cờ 7, `box: null`, `note` "nghe thành: <chữ>".
@@ -166,7 +171,7 @@ node --input-type=module -e 'const fs=await import("node:fs");const [f,inbox,cod
 
 - `code`, `story`, `flow: 1`, `cutMode` ← `Chế độ cắt`, `voice` ← `Cách thu giọng`, `title` ← `Tiêu đề vàng`, `caption` ← `Caption`, `hashtags` ← `Hashtag` tách theo dấu cách. Không ghi `loai`, `thuong_mai`, `bia`, `hinh`: Biên kịch điền ở `viet_kich_ban`.
 - `script`: `doc_kich_ban` và lời đã thu khớp `Kịch bản` → các dòng của `Kịch bản`. Mọi trường hợp khác (`co_san`, `noi_tu_nhien`, hay lời thu lệch kịch bản) → `[]`; Điều phối sẽ giao Biên kịch `viet_kich_ban`.
-- `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó.
+- `scenes`: mỗi đoạn cần dùng là `{inbox, start, end, use, note, risks}` với `use` = `video`, `audio` hoặc `both`; `risks` chép từ `canh.json` mọi rủi ro chạm vào đoạn đó (mặt khách, đồng nghiệp, giấy tờ khách, logo công ty đều phải có ở đây để Dựng che bằng khối đặc).
 - Đã có `clip.json` → không ghi đè trường đã có (ví dụ `hinh` Biên kịch ghi sau `bo_nguyen_lieu`); điền trường còn thiếu, thêm cảnh mới vào `scenes` (hoặc thay cảnh của file làm lại, trên), nói rõ trong `log`.
 - Trước khi ghi `scenes`, kiểm sổ đoạn đã dùng (`<workDir>/_doan-da-dung.json`): ghi `clip.json` xong thì chạy `node "REPO/scripts/doan-da-dung.mjs" --kiem "<workDir>/<mã>/clip.json"; echo "mã $?"`. Sổ chưa có (`<workDir>/_doan-da-dung.json` không tồn tại) thì trước đó chạy `node "REPO/scripts/doan-da-dung.mjs" --nap --tru <mã>; echo "mã $?"` (chỉ nạp clip đã dựng; `--tru <mã>` chỉ khi mã đang làm chưa dựng, tức chưa có `<workDir>/<mã>/renders/nhap.json` lẫn `cuoi.json`; mã đã dựng đang làm lại thì bỏ `--tru <mã>`, để chồng lời có sẵn của nó được nạp, không thì `--ghi` sau đó bị chặn), không thì `--kiem` trên sổ trống không chặn gì. Mã 3 = có cảnh lời chồng lên lời đã dùng cho mã khác (JSON in `chong`): bỏ hay đổi đoạn đó, trừ khi ghi chú của chủ kênh cho dùng lại; ghi `log`. `canh_bao` (dùng lại hình, `use: video`) không chặn: ưu tiên đoạn hình chưa dùng, còn dùng lại thì ghi `log`. Biên kịch ghi sổ khi chốt `scenes`.
 - Rồi gán **mọi** thư mục đã dùng, mỗi thư mục một lệnh (thêm `<mã>` vào mảng `canh.json.assigned` nguyên tử, giữ các trường khác và các mã đã có):

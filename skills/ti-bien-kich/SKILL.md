@@ -115,12 +115,13 @@ JS
 
 Nhãn cạnh mỗi luật là nguồn của nghiên cứu kênh: **[đo được]** trên các kênh tương tự, **[hướng dẫn chính thức]** của nền tảng, **[giả thuyết]** để thử. Giả thuyết được làm theo nhưng không được viết như sự thật (trong `log`, câu hỏi cho chủ kênh).
 
-- **Câu đầu tiên là câu mạnh nhất**, lấy nguyên lời chủ kênh, không chào hỏi (câu chào dời xuống sau hoặc bỏ). Câu đó và `Tiêu đề vàng` có **một xung đột thật** của người kể (quyết định lớn, lỡ sai, sợ, bị nghi ngờ) **và một con số về chính người kể**: tuổi, ngày thứ mấy, giờ, số lần. **Không bao giờ số tiền thu nhập.** [đo được: clip vượt trội của các kênh đo được đều có quyết định lớn hoặc con số về bản thân]
+- **Câu đầu tiên là câu mạnh nhất**, lấy nguyên lời chủ kênh, không chào hỏi (câu chào dời xuống sau hoặc bỏ). Câu đó và `Tiêu đề vàng` có **một xung đột thật** của người kể (quyết định lớn, lỡ sai, sợ, bị nghi ngờ) **và một con số về chính người kể**: tuổi, ngày thứ mấy, giờ, số lần, hoặc **con số tiến độ nghề** (tháng thứ mấy, số hợp đồng, hoa hồng). Con số tiến độ **chỉ** lấy từ `node "REPO/scripts/tien-do.mjs" <tien-do.json> --ngay <Ngày đăng> --kenh "<docsDir>/kenh.json"` (tab `Tiến độ nghề` chép ra `<workDir>/_bien-kich/<mã>/tien-do.json`), không bao giờ tự suy hay làm tròn lên; lệnh in `text` = null thì clip không có dòng tiến độ. Có `text` → ghi `clip.json.tien_do` = `{"text": <text>}` (Dựng chép vào `cat.json`). [đo được: clip vượt trội của các kênh đo được đều có quyết định lớn hoặc con số về bản thân]
+- **Giây 0 là câu mạnh nhất hoặc con số**, không có câu dẫn. **Trong 3 s đầu có một lời hứa** trả ở cuối clip ("cuối clip Ti nói con số tháng này"); lời đã thu không có câu hứa thì lời hứa là `Tiêu đề vàng` và `clip.json.tien_do.cuoi: true` (con số hiện to 2 s cuối). **Câu cuối nối về câu mở** để vòng lại tự nhiên khi clip lặp. [giả thuyết: chiến lược 24/11/2026, đo bằng `% còn ở giây 2` và xem trung bình]
 - Ưu tiên khoảnh khắc có quyết định hoặc mốc (bỏ việc cũ, đi thi, kết quả) hơn chuyện thường ngày. [đo được]
 - **Một clip một ý.** Ý thứ hai thành clip khác. **Cụ thể hơn trừu tượng:** "4 giờ sáng" thắng "dậy sớm"; "trượt 2 câu" thắng "chưa tốt".
 - **Giọng và từ của chủ kênh** (xưng hô, từ địa phương, câu cửa miệng từ transcript và hồ sơ). Cấm giọng quảng cáo: "bí quyết", "đột phá", "thay đổi cuộc đời", "đừng bỏ lỡ", "bạn có biết…?", "100%", "làm giàu", biểu tượng cảm xúc dồn dập.
 - `Tiêu đề vàng` tối đa khoảng 10 chữ (thẻ chỉ hiện ~2,8 s); `[ ]` quanh đúng một cụm cần nhấn, không lồng.
-- **Độ dài** theo `loai`: `tam_su` 40–60 s, `hanh_trinh` 45–80 s. Ngắn mà xem hết vẫn hơn kéo dài. [đo được + giả thuyết]
+- **Độ dài:** `tam_su`, `hanh_trinh` và vlog 20–35 s; clip mốc (`loai: "moc"`: hợp đồng đầu, hoa hồng đầu, hết tháng) tối đa 45 s. Dài hơn thì cắt câu, không tăng tốc lời quá 1,1×. Ngắn mà xem hết vẫn hơn kéo dài. [đo được: Clip 1–2 dài 45–77 s mất phần lớn người xem trước giây 2]
 - **Kết:** `hanh_trinh` kết bằng một lời hứa cụ thể cho tập sau, bằng lời chủ kênh (không "theo dõi để xem tiếp"); `tam_su` kết bằng một câu hỏi người xem trả lời được trong một dòng. [hướng dẫn chính thức: bình luận là tín hiệu nền tảng nêu tên; cách kết là giả thuyết]
 - **Nhịp tuần:** mỗi tuần khoảng 2 `tam_su` và 3 `hanh_trinh`; không để 2 clip buồn liền nhau [giả thuyết: suy từ việc nền tảng nói hạn chế gợi ý lặp lại nội dung buồn, chưa đo]. Không đưa lời khuyên tâm lý, không khuyên mua sản phẩm.
 - Trong một tháng xoay kiểu mở (cảnh dở, thú nhận, câu hỏi, con số, trích lời); không quá 2 clip liền nhau cùng kiểu; không lặp câu mở của tháng trước.
@@ -138,7 +139,7 @@ Nhãn cạnh mỗi luật là nguồn của nghiên cứu kênh: **[đo được
 
 ## Luật bìa và kế hoạch hình
 
-- **`clip.json.bia.title`:** tối đa 7 chữ, tối đa 3 dòng, tối đa 3 chữ mỗi dòng (`|` ép xuống dòng), đúng **một** cụm nhấn trong `[ ]` (1–2 chữ). Thường là lời mạnh nhất rút gọn, có từ khoá. Không số tiền thu nhập, không tên công ty, sản phẩm, không chữ "tuyển". `bia.pose`: tư thế người que hợp cảm xúc của tiêu đề, tên đúng danh sách 12 tư thế trong `template/README.md`; `bia.prop` chỉ cho clip không có cảnh quay (bìa `nen`): một đồ vật hợp **chủ đề** của clip, được dùng cả khi lời không nhắc tới (luật "chỉ danh từ có trong lời" là của `hinh`, không phải của bìa); không bao giờ đồ vật thu nhập hay công ty. `gai_dau` đã có sẵn dấu hỏi trên đầu: không bao giờ kèm `bia.prop: "dau_hoi"` (`tao-bia` từ chối; muốn dấu hỏi rời thì `bia.pose` `nhin_len`). [đo được: bìa thống nhất, chữ to, ít chữ]
+- **`clip.json.bia.title`:** tối đa 7 chữ, tối đa 3 dòng, tối đa 3 chữ mỗi dòng (`|` ép xuống dòng), đúng **một** cụm nhấn trong `[ ]` (1–2 chữ). Thường là lời mạnh nhất rút gọn, có từ khoá. Có dòng tiến độ thì bìa mang con số đó (rút gọn, vd. "Tháng 1 · [1 hợp đồng]"). Không tên công ty, hãng, sản phẩm, không chữ "tuyển". `bia.pose`: tư thế người que hợp cảm xúc của tiêu đề, tên đúng danh sách 12 tư thế trong `template/README.md`; `bia.prop` chỉ cho clip không có cảnh quay (bìa `nen`): một đồ vật hợp **chủ đề** của clip, được dùng cả khi lời không nhắc tới (luật "chỉ danh từ có trong lời" là của `hinh`, không phải của bìa); không bao giờ đồ vật thu nhập hay công ty. `gai_dau` đã có sẵn dấu hỏi trên đầu: không bao giờ kèm `bia.prop: "dau_hoi"` (`tao-bia` từ chối; muốn dấu hỏi rời thì `bia.pose` `nhin_len`). [đo được: bìa thống nhất, chữ to, ít chữ]
 - **`clip.json.hinh`** (hợp đồng) khi clip có đoạn không có hình sạch, hoặc chỉ có giọng: chia lời thành đoạn, mỗi đoạn `quay` (dùng cảnh quay) hoặc `nguoi_que`. Với `nguoi_que`: `tu` = vài chữ đầu đoạn đúng nguyên văn lời; một `pose` cho cả đoạn, chọn theo cảm xúc của đoạn (bảng trong `skills/ti-dung/references/nguoi-que.md`; đoạn tâm sự là `cui_dau`, không `gai_dau`; `gai_dau` không kèm `dau_hoi`); mỗi đồ vật gắn với một **danh từ cụ thể có trong lời** (`props[].tu` = chữ đó), tối đa hai đồ vật mới một đoạn; tên đồ vật đúng danh sách 20 đồ vật trong `template/README.md`. Ít đoạn, đoạn ≥ 2 s. Không bao giờ hình ảnh thu nhập hay công ty (tiền, mũi tên lên cạnh ví, biểu đồ tăng, biển hiệu). `text` chỉ cho một con số hay cụm then chốt đã nói.
 
 ## Thiếu dữ kiện
@@ -195,7 +196,7 @@ Trước `write_plan` của một tháng mới, chạy `node "$REPO/scripts/kiem
 
 **Nguyên liệu của từng dòng** (mỗi thứ clip cần là một dòng, có rồi cũng ghi): `stt` 1, 2, …; `loai` `Quay` hoặc `Thu âm`; `trang_thai` `Đã có` (kèm `file` = thư mục `_inbox`, `nhan_xet` theo chuẩn), `Nên làm lại` (có mà không đạt chuẩn; `nhan_xet` nói vì sao) hoặc `Thiếu`.
 - **`yeu_cau` của `Quay`** (chủ kênh làm bằng điện thoại trong vài phút): quay gì, ở đâu, dài bao nhiêu (`≥ 10 s dùng được`), khung (dọc, cận/vừa, cầm chắc hoặc tựa vào vật), và luôn: "không quay mặt người, biển số, giấy tờ, màn hình có chữ" (giai đoạn `an_danh`: cả mặt chủ kênh; dùng tay, lưng, bóng, đồ vật). Ví dụ: "Quay tay đặt chìa khoá lên bàn gỗ ở bếp, cận, dọc, 8 giây, cầm máy tựa vào cốc".
-- **`yeu_cau` của `Thu âm`** là một **câu gợi để chủ kênh trả lời bằng lời mình**, không phải lời để đọc: "Kể lại lúc anh cầm tờ kết quả: anh đứng ở đâu, nghĩ gì đầu tiên. Nói 40–60 s, chỗ yên, máy cách miệng một gang tay." Chỉ đưa câu cố định khi thật cần đúng chữ (`doc_kich_ban`: các bước, con số), ghi rõ "đọc đúng câu này".
+- **`yeu_cau` của `Thu âm`** là một **câu gợi để chủ kênh trả lời bằng lời mình**, không phải lời để đọc: "Kể lại lúc anh cầm tờ kết quả: anh đứng ở đâu, nghĩ gì đầu tiên. Nói 30–45 s (dư để cắt còn 20–35 s), chỗ yên, máy cách miệng một gang tay." Chỉ đưa câu cố định khi thật cần đúng chữ (`doc_kich_ban`: các bước, con số), ghi rõ "đọc đúng câu này".
 - **Thiếu hình mà có lời** → ưu tiên cảnh người que (`hinh` `kieu: "nguoi_que"`) thay vì xin thêm cảnh quay. Chỉ xin `Quay` khi hình thật là điểm của clip.
 - **Gom buổi.** Gom mọi dòng thiếu của tháng thành 2–4 buổi ngắn (mỗi buổi ≤ 20 phút, cùng chỗ hoặc cùng việc), mỗi buổi một ngày; `han` = ngày buổi đó, không muộn hơn `Ngày đăng` − 3 ngày của clip sớm nhất cần nó. Ghi các buổi vào `duong-day.md`.
 
@@ -242,7 +243,7 @@ Nhờ luật "chỉ dự án đã dựng" (và `--tru` cho mã chưa dựng), cl
 
 1. Đọc `canh.json` và transcript: chuyện gì xảy ra, chủ kênh nói gì, đoạn nào dùng được, rủi ro gì.
 2. Viết kịch bản đúng như Việc 2.
-3. Tìm chỗ đặt: dòng chưa có clip thô (`Trạng thái` trước `Có clip thô`) cùng chủ đề hoặc ngày gần nhất → đề xuất thay dòng đó; không có → thêm vào khung giờ trống gần nhất.
+3. Tìm chỗ đặt (vlog nghề: cảnh thô hằng ngày là nguyên liệu chính, clip dựng sẵn là dự phòng). Cảnh thô khớp một loại chuyện của chiến lược (`loai_chuyen` 1–7 trong `canh.json`: hợp đồng/tư vấn, chia sẻ nghề, đi học, tiền về, tuyển được người, họp team, đời thường) → đề xuất đặt vào **ngày đăng gần nhất còn trống hoặc đang là clip dự phòng**; clip dự phòng bị đẩy sang ngày trống sau đó; clip gắn ngày (mốc, `Ngày N/90` đã hứa) giữ nguyên. Không khớp loại nào: dòng chưa có clip thô (`Trạng thái` trước `Có clip thô`) cùng chủ đề hoặc ngày gần nhất → đề xuất thay dòng đó; không có → thêm vào khung giờ trống gần nhất. Chuyện tiền về: chỉ nói số đã về thật, không nhắc ngày dự kiến nhận hoa hồng.
 4. Luôn cấp **mã mới** (`NN` nối tiếp trong tháng). Không sửa dòng định thay; Điều phối xử lý sau khi chủ kênh duyệt.
 5. Ghi dòng mới đủ cột (`Cảnh cần quay` = "Đã có: `NN Tên`"). Tạo `<workDir>/<mã mới>/` nếu chưa có và ghi `clip.json` (`flow: 2`, `story`, `loai`, `cutMode`, `voice`, `title`, `script`, `caption`, `hashtags`, `bia`, `thuong_mai`, `hinh` khi cần, `scenes` lấy đoạn dùng được và `risks` từ `canh.json`). Không chép `template/` (việc của Dựng). Quét từ nhạy cảm (mục trên; câu hỏi cờ 9 để sau khi duyệt kế hoạch). Rồi gán **mọi** thư mục inbox của câu chuyện (kể cả thư mục không dùng đoạn nào), để clip thô không bị đề xuất lại, mỗi thư mục một lệnh:
    ```bash
@@ -313,7 +314,7 @@ Dòng nguyên liệu (`write_plan`), ví dụ:
 
 ```json
 "outputs":{"nguyen_lieu":[
- {"code":"2701-03","stt":1,"loai":"Thu âm","can_gi":"Lời kể lúc nhận kết quả","yeu_cau":"Kể lại lúc cầm tờ kết quả: đứng ở đâu, nghĩ gì đầu tiên. 40–60 s, chỗ yên, máy cách miệng một gang tay","han":"2027-01-04","trang_thai":"Thiếu","file":"","nhan_xet":""},
+ {"code":"2701-03","stt":1,"loai":"Thu âm","can_gi":"Lời kể lúc nhận kết quả","yeu_cau":"Kể lại lúc cầm tờ kết quả: đứng ở đâu, nghĩ gì đầu tiên. 30–45 s, chỗ yên, máy cách miệng một gang tay","han":"2027-01-04","trang_thai":"Thiếu","file":"","nhan_xet":""},
  {"code":"2701-03","stt":2,"loai":"Quay","can_gi":"Cảnh bàn học buổi tối","yeu_cau":"…","han":"2027-01-04","trang_thai":"Đã có","file":"04_IMG_0412","nhan_xet":"Đã có: 14 s dùng được, đủ sáng"}]}
 ```
 
@@ -337,7 +338,7 @@ Lời thật trong clip: "Bốn giờ sáng chị nấu xôi xong rồi mới m�
 | "Chi tiết này chắc đúng, ai tuổi này cũng vậy" | Không có trong hồ sơ hay transcript thì hỏi |
 | "Máy quét sạch rồi nên câu này ổn" | Máy chỉ bắt từ. Lời hứa kết quả bằng chữ thường vẫn là cờ 1 |
 | "Tiêu đề kêu một chút mới có view" | Giọng quảng cáo làm mất người xem quen. Dùng xung đột thật và con số về bản thân |
-| "Con số thu nhập là con số mạnh nhất" | Không bao giờ số tiền thu nhập. Tuổi, ngày, giờ, số lần |
+| "Con số thu nhập là con số mạnh nhất" | Chỉ số đã ghi ở tab `Tiến độ nghề`, qua `tien-do.mjs`. Không làm tròn lên, không hứa người xem sẽ được như vậy |
 | "Giả thuyết này chắc đúng, ghi như luật nền tảng" | Giữ nhãn: đo được, hướng dẫn chính thức hay giả thuyết |
 | "Vẽ thêm đồ vật cho sinh động" | Chỉ danh từ có trong lời, một đồ vật một ý |
 | "Ô Duyệt trống, em điền giúp cho đủ" | Cột của chủ kênh. Không bao giờ ghi |
