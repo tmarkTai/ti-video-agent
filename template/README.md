@@ -81,6 +81,7 @@ ghi đè phụ đề.
 | 4 | Phụ đề (một track duy nhất) | `nap-phu-de` | `compositions/captions.html` |
 | 5 | Cảnh người que (nền màu kênh, hoặc đè cảnh quay) | `cat.json → scenes` | `index.html`: `canh-nen-N` (`compositions/canh-nen.html`) |
 | 6 | Ảnh bìa làm khung hình 0 (đúng 1 khung) | `cat.json → cover.asFirstFrame` | `index.html`: `bia` (`compositions/bia.html`) |
+| 7 | Dòng tiến độ nghề (dải nhỏ góc trên, thẻ to 2 s cuối khi `cuoi`) | `cat.json → tien_do` | `index.html`: `tien-do` (`compositions/tien-do.html`) |
 | 10 | Lời đọc `media/loi.wav` | `cat.json → voice` | `index.html`: `<audio id="loi">` |
 | 11 | Nhạc nền `media/nhac.mp3` (tuỳ chọn) | `cat.json → music` | `index.html`: `<audio id="nhac">` |
 | 12 | Tiếng hiệu ứng `media/hieu-ung.wav` (tuỳ chọn) | `cat.json → sfx` (file do `scripts/am-thanh.mjs` của repo ghi) | `index.html`: `<audio id="hieu-ung">` |
@@ -272,6 +273,9 @@ trái là (0, 0).
 | `endcard` | không | Hiện từ `start` tới hết clip; ngắn hơn 2 s thì cảnh báo. Tự thêm người que vẫy tay góc phải (tắt bằng `"stickman": false`). Cảnh cuối (đoạn cảnh quay, hoặc cảnh `scenes` có người que / đồ vật / chữ) phải kéo tới `start`: hở hơn 0.05 s chỉ có nền trống trước thẻ kết thì `nap-cat` báo lỗi |
 | `captions` | không | `day_phu_de`, `co_chu` (xem [Biến](#biến-của-từng-thành-phần)). `data/kenh.json` có `captions` (vị trí chủ kênh đã duyệt) mà khác giá trị này thì cảnh báo — xem [Nhận diện kênh](#nhận-diện-kênh--datakenhjson) |
 | `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa (khi đó lời nên bắt đầu từ 0 s; `voice.start` khác 0 thì cảnh báo) |
+| `tien_do` | không | `{text, cuoi?}` — dòng tiến độ nghề (lấy bằng `scripts/tien-do.mjs` của repo từ tab `Tiến độ nghề`). `text` không rỗng, tối đa 48 ký tự, quét từ cấm như `cover.title`. Lúc thẻ tiêu đề hiện, dòng này ghép vào nhãn nhỏ của thẻ (`Ngày 12 · Tháng 1 nghề mới · 1 hợp đồng`); sau đó là dải nhỏ góc trên (track 7, `compositions/tien-do.html`) tới thẻ kết. `cuoi: true` = 2 s cuối trước thẻ kết hiện to giữa khung (dùng cho clip mốc) |
+
+**Cảnh báo nhịp** (không chặn dựng): khoảng > 2.5 s không đổi hình (đoạn cảnh quay mới, punch-in, người que, cảnh, đồ vật) trước thẻ kết; độ dài ngoài 20–35 s (clip mốc tối đa 45 s).
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
 

@@ -13,7 +13,7 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REPO_HELP, breakTitle, loadScanner, validateCover } from "./bia-chu.mjs";
+import { REPO_HELP, breakTitle, loadScanner, scanTitle, validateCover } from "./bia-chu.mjs";
 import { POSE_NAMES, POSE_TEN, POSE_TOP, PROPS, PROP_NAMES } from "./hinh-nguoi-que.mjs";
 
 export const W = 1080;
@@ -21,7 +21,7 @@ export const H = 1920;
 export const POSES = POSE_NAMES;
 export const SIDES = ["left", "right", "center"];
 export const COVER_KINDS = ["hinh", "dau"];
-export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, voice: 10, music: 11, sfx: 12 };
+export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, progress: 7, voice: 10, music: 11, sfx: 12 };
 // thẻ tiêu đề mở clip: mặc định 2.8 s (nghiên cứu kênh: 2.5–3 s) khi title.end bỏ trống
 export const TITLE_DEFAULT_SECONDS = 2.8;
 // ảnh bìa làm khung đầu: đúng một khung ở 30 fps (render 60 fps thì thành 2 khung)
@@ -36,6 +36,37 @@ export const TRANSITIONS = ["cut", "gat"];
 /** Vùng chữ lớn của cảnh người que (px). */
 export const BIG_TEXT_ZONE = { x0: 120, y0: 300, x1: 888, y1: 620 };
 const SIDE_X = { left: 330, center: 540, right: 750 };
+
+/** Chiến lược 24/11/2026: khoảng tối đa không đổi hình (s), độ dài nên dùng, chữ dòng tiến độ. */
+export const NHIP_TOI_DA = 2.5;
+export const DO_DAI_NEN = [20, 35];
+export const TIEN_DO_MAX_CHARS = 48;
+
+/**
+ * Các khoảng dài hơn NHIP_TOI_DA giây không có mốc đổi hình, tính từ 0 tới thẻ kết (hay duration).
+ * Mốc = đầu mỗi video[], scenes[], punchIn[], stickman[], và lúc hiện của từng đồ vật trong cảnh người que.
+ */
+/** Chữ dòng tiến độ của cat.json (null khi không có). */
+export const tienDoText = (cut) => (cut && cut.tien_do && typeof cut.tien_do.text === "string" && cut.tien_do.text.trim() ? cut.tien_do.text.trim() : null);
+
+export function nhipHinh(cut) {
+  if (!cut || typeof cut !== "object") return [];
+  const end = cut.endcard && isNum(cut.endcard.start) ? cut.endcard.start : cut.duration;
+  if (!isNum(end) || end <= 0) return [];
+  const moc = [0, end];
+  for (const v of Array.isArray(cut.video) ? cut.video : []) if (v && isNum(v.at)) moc.push(v.at);
+  for (const x of [...(Array.isArray(cut.punchIn) ? cut.punchIn : []), ...(Array.isArray(cut.stickman) ? cut.stickman : [])]) if (x && isNum(x.start)) moc.push(x.start);
+  for (const sc of Array.isArray(cut.scenes) ? cut.scenes : []) {
+    if (!sc || !isNum(sc.start)) continue;
+    moc.push(sc.start);
+    const len = isNum(sc.end) ? sc.end - sc.start : 0;
+    (Array.isArray(sc.props) ? sc.props : []).forEach((p, i) => { if (p) moc.push(sc.start + propSpan(p, i, len)[0]); });
+  }
+  const t = [...new Set(moc.filter((x) => x >= 0 && x <= end))].sort((a, b) => a - b);
+  const out = [];
+  for (let k = 1; k < t.length; k++) if (t[k] - t[k - 1] > NHIP_TOI_DA + EPS) out.push({ start: t[k - 1], end: t[k] });
+  return out;
+}
 
 /** Dải phụ đề (px) suy từ captions.day_phu_de / co_chu — giống compositions/captions.html. */
 export function captionBand(cut) {
@@ -298,7 +329,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   const T0 = cut.title;
   const TT =
     T0 && typeof T0 === "object" && typeof T0.text === "string" && isNum(T0.start) && isNum(titleEnd(T0))
-      ? { s: T0.start, e: titleEnd(T0), box: titleBox(T0.text, typeof T0.highlight === "string" ? T0.highlight : "", !!episodeLabel(kenh && typeof kenh === "object" ? kenh : {}, cut.tap)) }
+      ? { s: T0.start, e: titleEnd(T0), box: titleBox(T0.text, typeof T0.highlight === "string" ? T0.highlight : "", !!(episodeLabel(kenh && typeof kenh === "object" ? kenh : {}, cut.tap) || tienDoText(cut))) }
       : null;
   const underTitle = (box) => `nằm dưới thẻ tiêu đề (chữ tới y ${Math.round(TT.box.y1)}, x ${Math.round(TT.box.x0)}–${Math.round(TT.box.x1)}) lúc ${num(TT.s)}–${num(TT.e)}s, hộp y ${Math.round(box.y0)}–${Math.round(box.y1)}`;
 
@@ -535,6 +566,20 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (c.day_phu_de != null && (!isNum(c.day_phu_de) || c.day_phu_de < 692 || c.day_phu_de > 1400)) err("captions.day_phu_de phải trong khoảng 692..1400.");
     if (c.co_chu != null && (!isNum(c.co_chu) || c.co_chu < 56 || c.co_chu > 96)) err("captions.co_chu phải trong khoảng 56..96.");
   }
+  if (cut.tien_do != null) {
+    const td = cut.tien_do;
+    if (typeof td !== "object" || Array.isArray(td) || typeof td.text !== "string" || !td.text.trim()) err("tien_do phải là {text, cuoi?} với text không trống.");
+    else {
+      if (td.text.length > TIEN_DO_MAX_CHARS) err(`tien_do.text dài ${td.text.length} ký tự — tối đa ${TIEN_DO_MAX_CHARS}.`);
+      if (td.cuoi != null && typeof td.cuoi !== "boolean") err("tien_do.cuoi phải là true hoặc false.");
+      if (opt.scanText) {
+        const hits = scanTitle(opt.scanText, td.text, (kenh && kenh.tu_cam) || []);
+        if (hits.length) err(`tien_do.text có cụm cấm: ${hits.join(", ")} — sửa dòng trong tab Tiến độ nghề hay mau_tien_do.`);
+      }
+    }
+  }
+  for (const g of nhipHinh(cut)) warnings.push(`nhịp hình: ${num(g.end - g.start)} s không đổi hình (${num(g.start)}–${num(g.end)} s) — thêm cutaway, punchIn, đổi tư thế hay đồ vật (tối đa ${NHIP_TOI_DA} s).`);
+  if (dur > 0 && (dur < DO_DAI_NEN[0] || dur > DO_DAI_NEN[1])) warnings.push(`độ dài ${num(dur)} s nằm ngoài ${DO_DAI_NEN[0]}–${DO_DAI_NEN[1]} s nên dùng (clip mốc tối đa 45 s).`);
   if (cut.tap != null && !(isNum(cut.tap) || typeof cut.tap === "string")) err("tap phải là số hoặc chữ.");
   // ảnh bìa
   if (cut.cover != null) {
@@ -752,7 +797,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
         end: titleEnd(t),
         track: TRACK.card,
         kind: "graphics",
-        vars: { tieu_de: text, nhan: episodeLabel(kenh, cut.tap) },
+        vars: { tieu_de: text, nhan: [episodeLabel(kenh, cut.tap), tienDoText(cut)].filter(Boolean).join(" · ") },
       }),
     );
   }
@@ -776,6 +821,24 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
           nhan: s.label || "",
           nguon: s.source,
         },
+      }),
+    );
+  }
+  if (cut.tien_do && typeof cut.tien_do.text === "string" && cut.tien_do.text.trim()) {
+    const ket = cut.endcard && isNum(cut.endcard.start) ? cut.endcard.start : D;
+    // thẻ tiêu đề đã mang dòng tiến độ trong nhãn: dải nhỏ chạy tiếp từ lúc thẻ tắt (không chồng chữ)
+    const tu = cut.title && isNum(titleEnd(cut.title)) ? titleEnd(cut.title) : 0;
+    cards.push(
+      host({
+        id: "tien-do",
+        cls: "lop-the",
+        label: "Dòng tiến độ",
+        src: "compositions/tien-do.html",
+        start: tu,
+        end: ket,
+        track: TRACK.progress,
+        kind: "graphics",
+        vars: { text: cut.tien_do.text, cuoi: cut.tien_do.cuoi === true, ket: ket - tu },
       }),
     );
   }
@@ -1043,10 +1106,10 @@ async function main(argv) {
   const exists = (p) => !srcOutside(p, ROOT) && existsSync(resolve(ROOT, p));
   // từ cấm trên bìa: bắt buộc quét bằng bộ quét của repo (như tao-bia)
   let scanText = null;
-  if (cut && cut.cover) {
+  if (cut && (cut.cover || cut.tien_do)) {
     const sc = await loadScanner({ repo: flag("--repo", null), phase: flag("--giai-doan", null) });
     if (!sc.scanText) {
-      console.error("Lỗi: có cover nhưng chưa quét được từ cấm trên bìa — " + sc.error);
+      console.error("Lỗi: có bìa hay dòng tiến độ nhưng chưa quét được từ cấm — " + sc.error);
       return 2;
     }
     scanText = sc.scanText;

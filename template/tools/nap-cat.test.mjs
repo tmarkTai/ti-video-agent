@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyBlocks, buildBlocks, contrast, DEFAULT_COLORS, episodeLabel, validateCut } from "./nap-cat.mjs";
+import { applyBlocks, buildBlocks, contrast, DEFAULT_COLORS, episodeLabel, nhipHinh, validateCut } from "./nap-cat.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKELETON = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -555,4 +555,47 @@ test("T23 kênh đã duyệt am_thanh mà music chưa có tron → cảnh báo (
   const c = base();
   c.music = { src: "media/nhac.mp3", tron: true };
   assert.ok(!validateCut(c, k).warnings.some((x) => /am_thanh/.test(x)));
+});
+
+// ---- chiến lược 24/11: dòng tiến độ, nhịp hình, độ dài ----
+test("tien_do: chữ quá 48 ký tự là lỗi", () => {
+  const c = { ...base(), tien_do: { text: "x".repeat(49) } };
+  assert.ok(ok(c).some((m) => /tien_do\.text/.test(m)));
+});
+
+test("tien_do: chữ có cụm cấm (bộ quét) là lỗi", () => {
+  const scanText = (t) => (t.includes("thu nhập khủng") ? [{ match: "thu nhập khủng" }] : []);
+  const c = { ...base(), tien_do: { text: "Tháng 1 · thu nhập khủng" } };
+  assert.ok(ok(c, { scanText }).some((m) => /tien_do.*thu nhập khủng/.test(m)));
+});
+
+test("tien_do: khi có thẻ tiêu đề, dòng tiến độ nằm trong nhãn của thẻ rồi chạy tiếp từ title.end tới thẻ kết", () => {
+  const c = { ...base(), tien_do: { text: "Tháng 1 · 0 hợp đồng", cuoi: true } };
+  const html = build(c);
+  const blk = html.match(/<div[^>]*compositions\/tien-do\.html[^>]*>/);
+  assert.ok(blk, "thiếu khối tien-do");
+  assert.match(blk[0], /data-start="3"/);
+  assert.match(html, /Tập 3 · Tháng 1 · 0 hợp đồng/);
+});
+
+test("tien_do: không có thẻ tiêu đề thì chạy từ 0", () => {
+  const c = { ...base(), title: null, tien_do: { text: "Tháng 1 · 0 hợp đồng" } };
+  const blk = build(c).match(/<div[^>]*compositions\/tien-do\.html[^>]*>/);
+  assert.match(blk[0], /data-start="0"/);
+});
+
+test("nhipHinh: cảnh người que 0–4 s một tư thế là một khoảng không đổi hình", () => {
+  const c = { duration: 6, scenes: [{ start: 0, end: 4, bg: "nen", figure: { pose: "dung_ke" } }, { start: 4, end: 6, bg: "nen", figure: { pose: "vay" } }], endcard: { start: 6 } };
+  assert.deepEqual(nhipHinh(c), [{ start: 0, end: 4 }]);
+});
+
+test("validateCut: khoảng > 2,5 s không đổi hình thành cảnh báo", () => {
+  const c = { ...base(), video: [{ src: "media/a.mp4", in: 0, out: 9.5, at: 0 }], punchIn: [], stickman: [], stat: null, covers: [] };
+  const w = validateCut(c, KENH).warnings;
+  assert.ok(w.some((m) => /không đổi hình/.test(m)), JSON.stringify(w));
+});
+
+test("validateCut: duration ngoài 20–45 s thì cảnh báo độ dài", () => {
+  const w = validateCut(base(), KENH).warnings;
+  assert.ok(w.some((m) => /20–35 s/.test(m)), JSON.stringify(w));
 });
