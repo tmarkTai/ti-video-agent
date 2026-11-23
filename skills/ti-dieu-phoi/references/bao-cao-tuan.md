@@ -4,7 +4,7 @@ Phần này là **báo cáo cho chủ kênh**, không phải thay đổi tự đ
 
 Mỗi điều dưới đây mang nhãn của nghiên cứu kênh: **[đo được]** (đo trên các kênh tương tự), **[hướng dẫn chính thức]** (nền tảng nói), **[giả thuyết]** (để thử). Giữ nguyên nhãn khi viết báo cáo; không viết giả thuyết như sự thật.
 
-## 1. Số cần có (tab `Số liệu`, chủ kênh ghi)
+## 1. Số cần có (tab `Số liệu`, chế độ `so-lieu-24h` ghi; chủ kênh ghi thay khi lỡ)
 
 Mỗi clip đã lên sóng ≥ 28 giờ mà chưa có dòng ở tab `Số liệu` (chế độ `so-lieu-24h` lỡ hay không đọc được): liệt kê mã, link, và nhờ chủ kênh ghi, lấy trong TikTok Studio, mục phân tích của video đó (tên mục có thể khác theo bản app):
 

@@ -599,3 +599,25 @@ test("validateCut: duration ngoài 20–45 s thì cảnh báo độ dài", () =>
   const w = validateCut(base(), KENH).warnings;
   assert.ok(w.some((m) => /20–35 s/.test(m)), JSON.stringify(w));
 });
+
+// Sửa sau duyệt toàn nhánh: dòng tiến độ phải qua cả bannedTerms của config và danh sách từ nhạy cảm (bộ quét thật).
+test("tien_do: bộ quét thật bắt bannedTerms của config và cụm hứa thu nhập trong danh sách nhạy cảm", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { loadScanner } = await import("./bia-chu.mjs");
+  const d = mkdtempSync(join(tmpdir(), "tdo-"));
+  const list = join(d, "list.json");
+  writeFileSync(list, JSON.stringify([
+    { tier: "A", category: "hua", patterns: ["thu nhập khủng"], note: "", action: "canh_bao" },
+    { tier: "C", category: "nghe", patterns: ["nghề"], note: "", action: "chi_ghi_chu" },
+  ]));
+  const cfg = join(d, "config.json");
+  writeFileSync(cfg, JSON.stringify({ bannedTerms: ["HangA"], sensitiveList: list }));
+  const sc = await loadScanner({ repo: join(ROOT, ".."), config: cfg, phase: "an_danh" });
+  assert.ok(sc.scanText, sc.error);
+  const opt = { scanText: sc.scanText, bannedTerms: sc.bannedTerms, scanSensitive: sc.scanSensitive };
+  const loi = (text) => validateCut({ ...base(), tien_do: { text } }, KENH, opt).errors.filter((m) => /tien_do/.test(m));
+  assert.equal(loi("Tháng 1 · thu nhập khủng").length, 1);
+  assert.equal(loi("Tháng 1 ở HangA").length, 1);
+  assert.deepEqual(loi("Tháng 1 nghề mới · 1 hợp đồng"), []);
+});

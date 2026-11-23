@@ -171,6 +171,8 @@ export async function loadScanner(opt = {}) {
   const m = await import(pathToFileURL(p).href);
   if (typeof m.scanText !== "function") return { scanText: null, error: `${p} không có hàm scanText.` };
   let stage = {};
+  let bannedTerms = [];
+  let scanSensitive = null;
   const cp = join(found.root, "scripts/lib/config.mjs");
   if (existsSync(cp)) {
     try {
@@ -180,13 +182,21 @@ export async function loadScanner(opt = {}) {
         const cfg = c.loadConfig(file);
         stage = { phase: opt.phase || cfg.phase };
         if (cfg.sensitiveList) stage.stageGroups = typeof m.readStageGroups === "function" ? m.readStageGroups(cfg.sensitiveList) : undefined;
+        bannedTerms = Array.isArray(cfg.bannedTerms) ? cfg.bannedTerms.filter((t) => typeof t === "string" && t.trim()) : [];
+        const sp = join(found.root, "scripts/lib/sensitive.mjs");
+        if (cfg.sensitiveList && existsSync(sp)) {
+          const sm = await import(pathToFileURL(sp).href);
+          const list = sm.readList(cfg.sensitiveList);
+          // chữ trên hình: mọi cụm không phải `chi_ghi_chu` là chặn
+          scanSensitive = (text) => sm.scanText(text, list).hits.filter((h) => h.action !== "chi_ghi_chu").map((h) => h.pattern);
+        }
       } else if (opt.phase) stage = { phase: opt.phase };
     } catch (e) {
       return { scanText: null, error: `không nạp được nhóm từ theo giai đoạn: ${e.message}` };
     }
   }
   const scanText = (text, o = {}) => m.scanText(text, { ...stage, ...o });
-  return { scanText, path: p, root: found.root, phase: stage.phase ?? null };
+  return { scanText, bannedTerms, scanSensitive, path: p, root: found.root, phase: stage.phase ?? null };
 }
 
 /** Quét tiêu đề (bỏ dấu [ ] |). Trả về danh sách cụm bị cấm. */

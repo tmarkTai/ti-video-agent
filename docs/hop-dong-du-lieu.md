@@ -76,6 +76,7 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 - `cutMode`: `gon` hoặc `tam_su` (xem `PRESETS` trong `scripts/lib/silence.mjs`).
 - `voice`: `co_san` (lời có trong clip thô), `doc_kich_ban` (chủ kênh thu riêng), `noi_tu_nhien`, `ai` (giọng AI; chưa có vai nào tạo giọng AI, chỉ dùng khi chủ kênh tự đưa file giọng; luôn có cờ 5).
 - `title`: một cụm trong `[ ]` là cụm tô màu. Dựng tách thành `cat.json.title.text` (bỏ `[ ]`) và `cat.json.title.highlight`.
+- `moc` (tuỳ chọn, `true`/`false`): clip mốc nghề (hợp đồng đầu, hoa hồng đầu, hết tháng); Biên kịch ghi. Được dài tới 45 s thay vì 35 s; không đổi `loai`.
 - `tien_do` (tuỳ chọn): `{text, cuoi?}`, Biên kịch ghi từ `scripts/tien-do.mjs` (tab `Tiến độ nghề`); Dựng chép nguyên vào `cat.json.tien_do`. `cuoi: true` = con số hiện to 2 s cuối (lời hứa ở đầu clip trả ở cuối).
 - `tap` (tuỳ chọn): số tập điền vào `{n}` của `kenh.json.nhan_tap`. Biên kịch tính theo `kenh.json.moc_ngay` (mục "Đường dây truyện"); không có `moc_ngay` thì theo cách đánh số trong `bang-phong-cach.md`; không có cả hai thì bỏ, Dựng không tự đánh số.
 - `so_clip` (Dựng ghi, `scripts/thu-muc-goi.mjs`): số Clip đã đóng băng lúc thư mục gói đăng được tạo lần đầu (mục "Khung đếm ngày theo số Clip"). Không ai sửa tay; thư mục gói đã có thì số trong tên thư mục thắng.
@@ -226,7 +227,7 @@ Giờ chạy định kỳ: hằng ngày 08:00 và 20:00; các việc ngày 20, 2
 
 Sheet thắng `config.json` khi hai nơi khác nhau về `giai_doan` (`phase`), `gio_dang_tiktok` (`postTimeTiktok`), `gio_dang_facebook` (`postTimeFacebook`).
 
-**Tab `Số liệu`** (mỗi clip mỗi nền tảng một dòng, lấy sau **24 giờ**; Điều phối chế độ `so-lieu-24h` ghi, chủ kênh có thể ghi thay)
+**Tab `Số liệu`** (mỗi clip mỗi nền tảng một dòng, lấy sau **24 giờ**; Điều phối chế độ `so-lieu-24h` (21:00 hằng ngày) ghi, chủ kênh có thể ghi thay)
 
 `Mã` | `Nền tảng` | `Ngày lấy` | `Lượt xem` | `Xem TB (giây)` | `% xem hết` | `% còn ở giây 3` | `% Dành cho bạn` | `% Hồ sơ` | `% Tìm kiếm` | `Theo dõi mới` | `Xem hồ sơ` | `Bình luận` | `Chia sẻ` | `Ghi chú` | `% còn ở giây 2`
 

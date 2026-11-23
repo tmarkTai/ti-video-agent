@@ -573,7 +573,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
       if (td.text.length > TIEN_DO_MAX_CHARS) err(`tien_do.text dài ${td.text.length} ký tự — tối đa ${TIEN_DO_MAX_CHARS}.`);
       if (td.cuoi != null && typeof td.cuoi !== "boolean") err("tien_do.cuoi phải là true hoặc false.");
       if (opt.scanText) {
-        const hits = scanTitle(opt.scanText, td.text, (kenh && kenh.tu_cam) || []);
+        const hits = scanTitle(opt.scanText, td.text, [...((kenh && kenh.tu_cam) || []), ...(opt.bannedTerms || [])]);
+        if (typeof opt.scanSensitive === "function") hits.push(...opt.scanSensitive(td.text));
         if (hits.length) err(`tien_do.text có cụm cấm: ${hits.join(", ")} — sửa dòng trong tab Tiến độ nghề hay mau_tien_do.`);
       }
     }
@@ -1106,6 +1107,8 @@ async function main(argv) {
   const exists = (p) => !srcOutside(p, ROOT) && existsSync(resolve(ROOT, p));
   // từ cấm trên bìa: bắt buộc quét bằng bộ quét của repo (như tao-bia)
   let scanText = null;
+  let bannedTerms = [];
+  let scanSensitive = null;
   if (cut && (cut.cover || cut.tien_do)) {
     const sc = await loadScanner({ repo: flag("--repo", null), phase: flag("--giai-doan", null) });
     if (!sc.scanText) {
@@ -1113,8 +1116,10 @@ async function main(argv) {
       return 2;
     }
     scanText = sc.scanText;
+    bannedTerms = sc.bannedTerms || [];
+    scanSensitive = sc.scanSensitive || null;
   }
-  const { errors, warnings } = validateCut(cut, kenh, { exists, scanText, root: ROOT });
+  const { errors, warnings } = validateCut(cut, kenh, { exists, scanText, bannedTerms, scanSensitive, root: ROOT });
   warnings.forEach((w) => console.warn("Cảnh báo: " + w));
   if (errors.length) {
     console.error("Dữ liệu cắt chưa đúng, chưa ghi gì:");

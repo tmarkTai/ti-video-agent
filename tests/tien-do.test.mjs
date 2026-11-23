@@ -51,3 +51,12 @@ test("tien-do: ô rỗng thì bỏ cả cụm có chỗ trống đó, không cò
   const r = dongTienDo([{ Ngày: "2026-12-01", Tháng: "1", "Hợp đồng": "1", "Hoa hồng": "" }], "2026-12-02", mau);
   assert.equal(r.text, "Tháng 1 · 1 hợp đồng");
 });
+
+test("dongTienDo: ô Ngày có khoảng trắng vẫn so đúng, dòng mới hơn thắng", () => {
+  const rows = [
+    { "Ngày": " 2026-12-10", "Tháng": "1", "Hợp đồng": "3" },
+    { "Ngày": "2026-12-03", "Tháng": "1", "Hợp đồng": "1" },
+  ];
+  const r = dongTienDo(rows, "2026-12-15", "Tháng {thang} nghề mới · {hop_dong} hợp đồng");
+  assert.equal(r.text, "Tháng 1 nghề mới · 3 hợp đồng");
+});

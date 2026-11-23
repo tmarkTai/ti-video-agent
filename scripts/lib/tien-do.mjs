@@ -26,11 +26,12 @@ export function dienMau(mau, row) {
 export function dongTienDo(rows, ngayDang, mau) {
   const canh_bao = [];
   let chon = null;
+  let ngayChon = null;
   (rows || []).forEach((r, i) => {
     const d = String(r?.["Ngày"] ?? "").trim();
     if (!NGAY.test(d)) { canh_bao.push(`dòng ${i + 1}: Ngày "${d}" không đúng dạng YYYY-MM-DD, bỏ qua`); return; }
     if (d > ngayDang) return;
-    if (!chon || d >= chon["Ngày"]) chon = r;   // cùng ngày: dòng sau thắng
+    if (!chon || d >= ngayChon) { chon = r; ngayChon = d; }   // cùng ngày: dòng sau thắng
   });
   if (!chon || !mau) return { text: null, row: chon, canh_bao };
   const text = dienMau(mau, chon);
