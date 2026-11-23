@@ -240,6 +240,7 @@ TikTok: số trong TikTok Studio, trang phân tích của từng video (`tiktok.
 - `Ngày`: `YYYY-MM-DD`, ngày con số có hiệu lực. `Tháng`: tháng thứ mấy của nghề mới (số). `Hợp đồng`: tổng số hợp đồng tới ngày đó. `Hoa hồng`: chữ ngắn như chủ kênh nói ("2 triệu"), trống khi chưa có hay chủ kênh không muốn nói.
 - Dòng tiến độ của một clip = dòng có `Ngày` lớn nhất ≤ `Ngày đăng` (cùng ngày: dòng sau thắng), điền vào `kenh.json.mau_tien_do` bằng `scripts/tien-do.mjs`; cụm nào ô trống thì bỏ cả cụm. Chưa có dòng nào → không có dòng tiến độ (không tự ghi "0").
 - Không bao giờ ghi ngày dự kiến nhận hoa hồng hay con số chưa về thật.
+- Tab để trống tới khi có tin vui đầu tiên (không ghi dòng "0 hợp đồng"). Dòng tiến độ chỉ hiện ở clip khoe tin đó (`ti-bien-kich`), không hiện mỗi clip.
 
 **Tab `Nguyên liệu`** (danh mục nguyên liệu; mỗi thứ một clip cần là một dòng, dù đã có hay còn thiếu; cộng các dòng hỏi)
 
