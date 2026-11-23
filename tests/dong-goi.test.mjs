@@ -392,3 +392,9 @@ test("clip mẫu làm được khi chưa có clip thô: chỉ cần một đoạ
   const b = s.slice(s.indexOf("## Bước 11"), s.indexOf("## Bước 12"));
   for (const w of ["Chưa có clip thô", "ghi âm", "người que"]) assert.ok(b.includes(w), `bước 11 thiếu: ${w}`);
 });
+
+test("tài liệu nói rõ tên kênh do người dùng tự đặt; tiền tố ti- chỉ là tên bộ công cụ", () => {
+  for (const f of ["README.md", "docs/gui-nguoi-mua.md"]) assert.match(read(f), /Tên kênh do bạn tự đặt/, f);
+  assert.match(read("README.md"), /`ti-`[^\n]*chỉ là tên của bộ công cụ/);
+  assert.match(read("skills/ti-setup/SKILL.md"), /tên kênh[^\n]*chủ kênh tự đặt/i);
+});

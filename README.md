@@ -31,6 +31,8 @@ Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã �
 | 8 | Làm nhiệm vụ trên hai kênh | `ti-tuong-tac` mỗi ngày đọc nhiệm vụ ở TikTok Studio và kế hoạch tuần của fanpage, báo còn thiếu gì và hạn nào, soạn sẵn nội dung cho nhiệm vụ cần đăng | Duyệt nội dung soạn sẵn; tự làm việc cần xác minh, điều khoản hay tiền |
 | 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
 
+Tên kênh do bạn tự đặt lúc cài, cùng tên nhân vật, lời kêu gọi và màu của kênh. Chữ `ti-` ở đầu tên các skill và tác vụ chỉ là tên của bộ công cụ, không xuất hiện trong clip hay trên kênh của bạn; tên trong khuôn mẫu là tên hư cấu để xem thử.
+
 Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.
 
 Về việc 7: TikTok cấm tự động hoá tài khoản bằng script, nên để trợ lý tự hẹn giờ TikTok là bạn tự chọn và tự chịu rủi ro; mặc định là bạn hẹn tay, vài phút mỗi clip. Về việc 9: trợ lý không bấm like hay follow, vì thao tác đó do máy bấm bị nền tảng loại.
