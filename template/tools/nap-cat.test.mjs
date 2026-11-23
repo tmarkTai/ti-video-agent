@@ -550,6 +550,8 @@ test("T23 kênh đã duyệt am_thanh mà music chưa có tron → cảnh báo (
   const w = validateCut(base(), k).warnings;
   assert.ok(w.some((x) => /am_thanh.*am-thanh\.mjs/.test(x)), w.join("\n"));
   assert.ok(!validateCut(base(), KENH).warnings.some((x) => /am_thanh/.test(x)));
+  // cùng cách hiểu với scripts/lib/am-thanh.mjs: duyet rỗng = chưa duyệt
+  assert.ok(!validateCut(base(), { ...KENH, am_thanh: { duyet: "" } }).warnings.some((x) => /am_thanh/.test(x)));
   const c = base();
   c.music = { src: "media/nhac.mp3", tron: true };
   assert.ok(!validateCut(c, k).warnings.some((x) => /am_thanh/.test(x)));

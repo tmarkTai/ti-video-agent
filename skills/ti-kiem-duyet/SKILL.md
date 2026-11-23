@@ -36,22 +36,15 @@ ffmpeg -hide_banner -nostats -i "<X>" -vn -af silencedetect=noise=-45dB:d=1.5 -f
 **Âm thanh đã duyệt (chỉ khi `<P>/data/kenh.json` có `am_thanh.duyet`; hợp đồng mục "Âm thanh").** Kênh chưa có `am_thanh` thì bỏ đoạn này, kiểm như cũ.
 
 ```bash
-node "REPO/scripts/am-thanh.mjs" "<P>" --kiem
+node "REPO/scripts/am-thanh.mjs" "<P>" --kiem; echo "mã $?"
+node "REPO/scripts/am-thanh.mjs" "<P>" --kiem-index; echo "mã $?"
+node "REPO/scripts/am-thanh.mjs" "<P>" --kiem-tieng "<X>"; echo "mã $?"
 ```
 
-- Mã 3 → lỗi kỹ thuật "âm thanh chưa trộn lại sau khi đổi lời/cảnh" (kèm `lech` in ra), `next` = `Đang dựng`. Mã khác 0 và 3 → chưa kiểm được: `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi.
-- Đọc `<P>/data/am-thanh.json`: `dinh_tron_dbfs` ≤ −1 và `nhac.duoi_loi_khi_noi_db` trong 6–11; trên `<X>` (lệnh ebur128 của Dựng, `ti-dung` bảng lỗi "Tiếng vỡ hoặc nhạc át lời") Integrated −14,5 tới −12 LUFS, True peak ≤ −1 dBFS. Lệch → lỗi kỹ thuật "âm thanh lệch chuẩn: <số>". Integrated cao hơn `loi.wav` chừng 3 LU là bình thường.
-- Tại mỗi sự kiện `hieu_ung.su_kien` phải nghe có tiếng: năng lượng dải 2–8 kHz trong 0,1 s ở mốc (lướt: `moc`, loại khác: `bat_dau`) cao hơn 0,1 s ở 0,3 s trước đó:
-
-```bash
-node --input-type=module -e '
-import { spawnSync } from "node:child_process"; import { readFileSync } from "node:fs";
-const [P, X] = process.argv.slice(1); const j = JSON.parse(readFileSync(P + "/data/am-thanh.json", "utf8"));
-const m = (ss) => { const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", "0.1", "-i", X, "-vn", "-af", "highpass=f=2000,lowpass=f=8000,volumedetect", "-f", "null", "-"], { encoding: "utf8" }); const x = /mean_volume: (-?[\d.]+)/.exec(r.stderr); return x ? Number(x[1]) : -120; };
-for (const e of j.hieu_ung.su_kien) { const p = e.loai === "luot" ? e.moc : e.bat_dau; if (p < 0.3) { console.log(e.loai, e.moc, "bo_qua"); continue; } const d = m(p) - m(p - 0.3); console.log(e.loai, e.moc, d.toFixed(1), d >= 1 ? "co" : "KHONG"); }' "<P>" "<X>"
-```
-
-  Mọi sự kiện `luot` và `chuong` (trừ dòng `bo_qua`, ở giây < 0,3) phải ra `co`; dòng nào `KHONG` → lỗi kỹ thuật "thiếu tiếng hiệu ứng <loai> ở giây <moc>". `bup`, `chuong_ket` ra `KHONG` (thường do lời đang to) chỉ ghi `log`.
+- `--kiem` mã 3 → lỗi kỹ thuật "âm thanh chưa trộn lại sau khi đổi lời/cảnh" (kèm `lech` in ra), `next` = `Đang dựng`. **Mã 4** (`chua_kiem_duoc`: không đọc được nhạc nguồn hay thư mục hiệu ứng trong `docsDir`, thường do Drive chưa đồng bộ) → **không** đẩy về `Đang dựng` vì mã này: cờ 8 "chưa kiểm được âm thanh: <dòng in ra>". Mã khác 0, 3, 4 → chưa kiểm được: `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi.
+- `--kiem-index` mã 3 → lỗi kỹ thuật "index.html không phát đúng âm thanh đã trộn: <lech>" (thường là công cụ `nap-cat` cũ phát nhạc ở −19 dB), `next` = `Đang dựng`.
+- Đọc `<P>/data/am-thanh.json`: `dinh_tron_dbfs` ≤ −1 và `nhac.duoi_loi_khi_noi_db` trong 6–11 (`null` = clip ngắn hơn 1,5 s, bỏ qua số này); trên `<X>` (lệnh ebur128 của Dựng, `ti-dung` bảng lỗi "Tiếng vỡ hoặc nhạc át lời") Integrated −14,5 tới −12 LUFS, True peak ≤ −1 dBFS. Lệch → lỗi kỹ thuật "âm thanh lệch chuẩn: <số>". Integrated cao hơn `loi.wav` chừng 3 LU là bình thường.
+- `--kiem-tieng`: có tiếng hiệu ứng ở mỗi sự kiện. Nó so năng lượng dải 2–8 kHz của `<X>` với bản tham chiếu dựng lại từ `media/loi.wav` + `media/nhac.mp3` (không hiệu ứng) **ở cùng cửa sổ**, nên chỗ lời bắt đầu hay nhạc to không bị tính nhầm là hiệu ứng. Lướt đo quanh đỉnh thật của file: `luot` ở giây 0 không đặt được trước 0 nên đỉnh rơi sau mốc (chừng 0,3 s), vẫn đo được, không miễn. Mã 3 (`thieu` liệt kê `luot@…`/`chuong@…`) → lỗi kỹ thuật "thiếu tiếng hiệu ứng <loai> ở giây <moc>". `bup`, `chuong_ket` có `co: false` (thường vì lời đang to) chỉ ghi `log`.
 
 ## Bước 2: Lời trong file đang kiểm
 

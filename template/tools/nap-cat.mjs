@@ -463,7 +463,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     else if (srcOutside(cut.sfx.src, root)) err(OUTSIDE_MSG("sfx", cut.sfx.src));
     else if (!exists(cut.sfx.src)) warnings.push(`sfx: chưa có file ${cut.sfx.src} — bỏ qua tiếng hiệu ứng.`);
   }
-  if (kenh && typeof kenh === "object" && kenh.am_thanh && typeof kenh.am_thanh === "object" && kenh.am_thanh.duyet && cut.music && typeof cut.music === "object" && cut.music.tron !== true)
+  if (kenh && typeof kenh === "object" && kenh.am_thanh && typeof kenh.am_thanh === "object" && kenh.am_thanh.duyet != null && kenh.am_thanh.duyet !== "" && cut.music && typeof cut.music === "object" && cut.music.tron !== true)
     warnings.push("kenh.json có am_thanh.duyet mà music chưa có tron — chạy scripts/am-thanh.mjs rồi ghi khối music/sfx nó in ra (ti-dung mục Nhạc).");
 
   // zoom

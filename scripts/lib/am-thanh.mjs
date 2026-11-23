@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDrivePath } from "./risk-frames.mjs";
@@ -37,13 +37,16 @@ const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const fail = (m) => new Error(m);
 const tail = (s) => String(s).split("\n").filter(Boolean).slice(-3).join(" ");
 
+/** am_thanh có `duyet` là chuỗi không rỗng (cùng một cách hiểu với cảnh báo của nap-cat). Sai dạng ngày thì docAmThanh báo lỗi. */
+export const daDuyet = (a) => !!a && typeof a === "object" && a.duyet != null && a.duyet !== "";
+
 /**
  * Cấu hình âm thanh của kênh: null khi chưa có am_thanh hay chưa có duyet (dùng cách cũ); có thì điền mặc định.
  * Sai dạng hay ngoài khoảng → ném lỗi.
  */
 export function docAmThanh(kenh) {
   const a = kenh && typeof kenh === "object" ? kenh.am_thanh : null;
-  if (a == null || typeof a !== "object" || a.duyet == null) return null;
+  if (a == null || typeof a !== "object" || !daDuyet(a)) return null;
   if (typeof a.duyet !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(a.duyet)) throw fail(`kenh.json: am_thanh.duyet phải là ngày dạng YYYY-MM-DD, đang là ${JSON.stringify(a.duyet)}.`);
   const part = (k) => {
     if (a[k] == null) return {};
@@ -70,9 +73,9 @@ export function catFields(cut) {
   return {
     duration: cut.duration ?? null,
     title_start: cut.title && typeof cut.title === "object" ? cut.title.start ?? null : null,
-    video: Array.isArray(cut.video) ? cut.video : [],
+    video: Array.isArray(cut.video) ? cut.video.map((v) => (v && typeof v === "object" ? [v.at ?? null, v.in ?? null, v.out ?? null] : null)) : [],
     scenes_start: Array.isArray(cut.scenes) ? cut.scenes.map((s) => (s && typeof s === "object" ? s.start ?? null : null)) : [],
-    stat: cut.stat ?? null,
+    stat_start: stats(cut).map((x) => (x && typeof x === "object" ? x.start ?? null : null)),
     endcard_start: cut.endcard && typeof cut.endcard === "object" ? cut.endcard.start ?? null : null,
   };
 }
@@ -127,7 +130,7 @@ export function suKien(cut, { dinh = {} } = {}) {
 
 /** Đọc file thành mẫu f32 48 kHz, `ch` kênh (mono → stereo chép nguyên mức ra hai kênh). */
 function decode(file, ch = 1) {
-  const pr = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", file], { encoding: "utf8" });
+  const pr = spawnSync("ffprobe", ["-v", "error", ...inWav(file), "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", file], { encoding: "utf8" });
   const src = Number(String(pr.stdout).trim()) || 1;
   const af = ch === 2 && src === 1 ? ["-af", "pan=stereo|c0=c0|c1=c0"] : [];
   const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...inWav(file), "-i", file, ...af, "-f", "f32le", "-ac", String(ch), "-ar", String(SAMPLE_RATE), "pipe:1"], { maxBuffer: Infinity });
@@ -166,7 +169,7 @@ const ff = (args, what) => {
   if (r.status !== 0) throw fail(`ffmpeg ${what} lỗi: ${tail(r.stderr)}`);
 };
 const probeDuration = (file) => {
-  const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+  const r = spawnSync("ffprobe", ["-v", "error", ...inWav(file), "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
   return Number(String(r.stdout).trim());
 };
 
@@ -174,12 +177,16 @@ const probeDuration = (file) => {
 export const fades = (D) => ({ fin: Math.min(0.5, D / 4), fout: Math.min(1.5, D / 4) });
 
 /** Ghi stem nhạc: nhạc đã lọc (`loc`, dài D) cộng `gain` dB, hạ khi nói theo khoá `loi`. Không mờ đầu cuối (nap-cat làm). */
+/** Chuỗi lọc hạ nhạc khi nói (đầu vào [m] nhạc, [k] khoá lời; ra [o]). */
+export function sidechainFilter(s = SIDECHAIN) {
+  return `[m][k]sidechaincompress=threshold=${s.threshold}:ratio=${s.ratio}:attack=${s.attack}:release=${s.release}:knee=${s.knee}[o]`;
+}
+
 function writeMusic(loc, loi, D, gain, out) {
-  const s = SIDECHAIN;
   const part = `${out}.part.mp3`;
   try { ff([...inWav(loc), "-i", loc, ...inWav(loi), "-i", loi, "-filter_complex",
     `[0:a]volume=${gain.toFixed(2)}dB[m];[1:a]aformat=sample_rates=${SAMPLE_RATE}:channel_layouts=mono,apad,atrim=0:${D}[k];` +
-    `[m][k]sidechaincompress=threshold=${s.threshold}:ratio=${s.ratio}:attack=${s.attack}:release=${s.release}:knee=${s.knee}[o]`,
+    sidechainFilter(),
     "-map", "[o]", "-t", String(D), "-ac", "2", "-ar", String(SAMPLE_RATE), "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3", part], "ghi nhạc"); } catch (e) { rmSync(part, { force: true }); throw e; }
   renameSync(part, out);
 }
@@ -201,11 +208,8 @@ function writeSfx(events, sources, D, gainDb, out) {
   renameSync(part, out);
 }
 
-/**
- * Trộn thử (không ghi file): lời mono phát cả hai kênh ở mức nguyên + nhạc có đường mờ như nap-cat + hiệu ứng.
- * Trả {peak (true peak dBFS), lufs (Integrated)}.
- */
-export function measureMix({ loi, nhac, sfx, D }) {
+/** Đồ thị trộn thử (lời + nhạc mờ như nap-cat + hiệu ứng) kết ở nhãn [x]; trả {inputs, graph}. */
+function mixGraph({ loi, nhac, sfx, D }) {
   const { fin, fout } = fades(D);
   const inputs = [loi, nhac, ...(sfx ? [sfx] : [])].flatMap((f) => [...inWav(f), "-i", f]);
   const st = `aformat=sample_fmts=flt:sample_rates=${SAMPLE_RATE}`;
@@ -213,8 +217,18 @@ export function measureMix({ loi, nhac, sfx, D }) {
     `[0:a]${st}:channel_layouts=mono,pan=stereo|c0=c0|c1=c0,apad,atrim=0:${D}[v]`,
     `[1:a]${st}:channel_layouts=stereo,atrim=0:${D},afade=t=in:st=0:d=${r3(fin)},afade=t=out:st=${r3(D - fout)}:d=${r3(fout)}[m]`,
     ...(sfx ? [`[2:a]${st}:channel_layouts=stereo,atrim=0:${D}[s]`] : []),
-    `[v][m]${sfx ? "[s]" : ""}amix=inputs=${sfx ? 3 : 2}:normalize=0:duration=first,ebur128=peak=true[o]`,
+    `[v][m]${sfx ? "[s]" : ""}amix=inputs=${sfx ? 3 : 2}:normalize=0:duration=first[x]`,
   ].join(";");
+  return { inputs, graph };
+}
+
+/**
+ * Trộn thử (không ghi file): lời mono phát cả hai kênh ở mức nguyên + nhạc có đường mờ như nap-cat + hiệu ứng.
+ * Trả {peak (true peak dBFS), lufs (Integrated)}.
+ */
+export function measureMix({ loi, nhac, sfx, D }) {
+  const { inputs, graph: g0 } = mixGraph({ loi, nhac, sfx, D });
+  const graph = `${g0};[x]ebur128=peak=true[o]`;
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...inputs, "-filter_complex", graph, "-map", "[o]", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
   const err = String(r.stderr);
   const sum = err.slice(err.lastIndexOf("Summary:"));
@@ -248,9 +262,14 @@ function scanSfx(dir) {
   return { files, thieu };
 }
 
+/** Nhạc ở dải đo thấp tới mức phải cộng quá ngần này (dB) thì coi là nhạc không có tiếng ở dải loa điện thoại. */
+export const GAIN_MAX = 20;
+
 /**
  * Ghi hai stem âm thanh cho dự án P (media/nhac.mp3, media/hieu-ung.wav) và data/am-thanh.json.
- * Kênh chưa có am_thanh.duyet → trả BO_QUA, không ghi gì. Không sửa cat.json: trả `cat_json` = hai khối phải ghi vào cat.json.
+ * Kênh chưa có am_thanh.duyet → trả BO_QUA, không ghi gì. Hai stem được dựng và đo trong thư mục tạm; chỉ khi trộn thử đạt mới
+ * chuyển vào media/ cùng lúc với am-thanh.json, nên lỗi giữa chừng (kể cả thoát 1) để dự án y như trước. Lần chạy không có hiệu ứng
+ * thì xoá media/hieu-ung.wav cũ (file do chính lệnh này ghi). Không sửa cat.json: trả `cat_json` = hai khối phải ghi vào cat.json.
  */
 export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} } = {}) {
   if (!P) throw fail("Thiếu thư mục dự án");
@@ -259,12 +278,13 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} }
   const { kenh, cfg, read } = readProject(P);
   if (!cfg) return BO_QUA;
   if (!nhac || !existsSync(nhac) || !statSync(nhac).isFile()) throw fail(`Không thấy file nhạc: ${nhac}`);
+  const outNhac = join(P, "media", "nhac.mp3"), outSfx = join(P, "media", "hieu-ung.wav");
+  if (resolve(nhac) === outNhac) throw fail(`--nhac không được là ${outNhac} (đó là stem lệnh này ghi ra): dùng file nhạc nguồn trong <docsDir>/nhac/.`);
   const cut = read(join(P, "data", "cat.json"), "file cắt");
   const D = cut.duration;
   if (!isNum(D) || D <= 0) throw fail("cat.json: duration phải là số giây > 0");
   const loi = join(P, "media", "loi.wav");
   if (!existsSync(loi)) throw fail(`Không có lời: ${loi}`);
-  const outNhac = join(P, "media", "nhac.mp3"), outSfx = join(P, "media", "hieu-ung.wav");
 
   const tmp = mkdtempSync(join(tmpdir(), "am-thanh-"));
   try {
@@ -274,6 +294,8 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} }
     // 2–3. mức cộng
     const V = bandMean(loi), M = bandMean(loc);
     const g = r2(V - cfg.nhac.khi_nghi_db - M);
+    if (g > GAIN_MAX)
+      throw fail(`nhạc ${nhac} gần như không có tiếng ở dải loa điện thoại 300 Hz–6 kHz (M = ${M} dB, lời V = ${V} dB, phải cộng ${g} dB > ${GAIN_MAX}): chọn bài nhạc khác, hoặc hạ loc_tram_hz.`);
 
     // hiệu ứng
     const dir = hieuUngDir ? resolve(hieuUngDir) : null;
@@ -285,39 +307,38 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} }
     const sources = Object.fromEntries(Object.entries(files).map(([l, f]) => [l, decode(f, 2)]));
     const hasSfx = events.length > 0;
 
+    // dựng và đo trong thư mục tạm
+    const tNhac = join(tmp, "nhac.mp3"), tSfx = join(tmp, "hieu-ung.wav");
     let sfxCut = 0, musicCut = 0;
-    const write = () => {
-      writeMusic(loc, loi, D, g - musicCut, outNhac);
-      if (hasSfx) writeSfx(events, sources, D, cfg.hieu_ung.muc_db - sfxCut, outSfx);
-    };
-    mkdirSync(join(P, "media"), { recursive: true });
-    write();
-    let mix = measureMix({ loi, nhac: outNhac, sfx: hasSfx ? outSfx : null, D });
+    writeMusic(loc, loi, D, g, tNhac);
+    if (hasSfx) writeSfx(events, sources, D, cfg.hieu_ung.muc_db, tSfx);
+    const measure = () => measureMix({ loi, nhac: tNhac, sfx: hasSfx ? tSfx : null, D });
+    let mix = measure();
     // chống vỡ tiếng: hạ hiệu ứng trước (≤ 6 dB), rồi nhạc (≤ 3 dB)
     while (mix.peak > PEAK_MAX && hasSfx && sfxCut < SFX_CUT_MAX) {
       sfxCut = Math.min(SFX_CUT_MAX, sfxCut + roundUpHalf(mix.peak - PEAK_MAX));
-      writeSfx(events, sources, D, cfg.hieu_ung.muc_db - sfxCut, outSfx);
-      mix = measureMix({ loi, nhac: outNhac, sfx: outSfx, D });
+      writeSfx(events, sources, D, cfg.hieu_ung.muc_db - sfxCut, tSfx);
+      mix = measure();
     }
     while (mix.peak > PEAK_MAX && musicCut < MUSIC_CUT_MAX) {
       musicCut = Math.min(MUSIC_CUT_MAX, musicCut + roundUpHalf(mix.peak - PEAK_MAX));
-      writeMusic(loc, loi, D, g - musicCut, outNhac);
-      mix = measureMix({ loi, nhac: outNhac, sfx: hasSfx ? outSfx : null, D });
+      writeMusic(loc, loi, D, g - musicCut, tNhac);
+      mix = measure();
     }
     if (mix.peak > PEAK_MAX)
-      throw fail(`bản trộn thử vẫn đỉnh ${mix.peak} dBFS (> ${PEAK_MAX}) sau khi hạ hiệu ứng ${sfxCut} dB và nhạc ${musicCut} dB — lời tự nó quá to; kiểm lại media/loi.wav.`);
+      throw fail(`bản trộn thử vẫn đỉnh ${mix.peak} dBFS (> ${PEAK_MAX}) sau khi hạ hiệu ứng ${sfxCut} dB và nhạc ${musicCut} dB — lời tự nó quá to; kiểm lại media/loi.wav. Chưa ghi gì vào dự án.`);
 
-    // nhạc thấp hơn lời bao nhiêu khi đang nói: 0 → hết lời (bỏ 1,5 s cuối clip)
+    // nhạc thấp hơn lời bao nhiêu khi đang nói: 0 → hết lời (bỏ 1,5 s cuối clip); clip quá ngắn → null
     const win = Math.min(probeDuration(loi), D - 1.5);
-    const duoi = win > 0 ? r2(bandMean(loi, { ss: 0, t: win }) - bandMean(outNhac, { ss: 0, t: win })) : null;
+    const duoi = win > 0 ? r2(bandMean(loi, { ss: 0, t: win }) - bandMean(tNhac, { ss: 0, t: win })) : null;
 
     const rec = {
       phien_ban: 1,
-      nhac: { nguon: resolve(nhac), nguonSha256: sha(nhac), g_db: g, V_db: V, M_db: M, duoi_loi_khi_noi_db: duoi, ha_them_db: musicCut, stemSha256: sha(outNhac) },
+      nhac: { nguon: resolve(nhac), nguonSha256: sha(nhac), g_db: g, V_db: V, M_db: M, duoi_loi_khi_noi_db: duoi, ha_them_db: musicCut, stemSha256: sha(tNhac) },
       hieu_ung: {
-        thu_muc: dir, muc_db: cfg.hieu_ung.muc_db, ha_them_db: sfxCut, su_kien: events, thieu,
+        thu_muc: dir, muc_db: cfg.hieu_ung.muc_db, ha_them_db: sfxCut, ...(isNum(dinh.luot) ? { dinh_luot: dinh.luot } : {}), su_kien: events, thieu,
         fileSha256: Object.fromEntries(Object.entries(files).map(([l, f]) => [l, sha(f)])),
-        ...(hasSfx ? { stemSha256: sha(outSfx) } : {}),
+        ...(hasSfx ? { stemSha256: sha(tSfx) } : {}),
       },
       loiSha256: sha(loi),
       catSha256: shaJson(catFields(cut)),
@@ -325,8 +346,14 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} }
       dinh_tron_dbfs: mix.peak,
       lufs_tron: mix.lufs,
     };
+    // đạt: chép vào cạnh đích (cùng ổ) rồi đổi tên, json ghi sau cùng
+    mkdirSync(join(P, "media"), { recursive: true });
     const jp = join(P, "data", "am-thanh.json");
+    const moves = [[tNhac, outNhac], ...(hasSfx ? [[tSfx, outSfx]] : [])];
+    for (const [a, b] of moves) copyFileSync(a, `${b}.part`);
     writeFileSync(`${jp}.part`, `${JSON.stringify(rec, null, 2)}\n`);
+    for (const [, b] of moves) renameSync(`${b}.part`, b);
+    if (!hasSfx) rmSync(outSfx, { force: true });
     renameSync(`${jp}.part`, jp);
     return {
       ok: true,
@@ -338,12 +365,15 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {} }
     };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+    for (const f of [outNhac, outSfx, join(P, "data", "am-thanh.json")]) rmSync(`${f}.part`, { force: true });
   }
 }
 
 /**
  * Kiểm hai stem còn khớp đầu vào: sha của lời, nhạc nguồn, file hiệu ứng, các trường cat.json, cấu hình am_thanh (sau khi điền
- * mặc định) so với data/am-thanh.json; hai stem tồn tại và chưa bị ghi đè. Trả BO_QUA, {ok:true} hoặc {ok:false, lech:[…]}.
+ * mặc định) so với data/am-thanh.json; hai stem tồn tại, chưa bị ghi đè; cat.json khai đúng hai khối (music.tron, sfx có ↔ có stem).
+ * Trả BO_QUA, {ok:true}, {ok:false, lech:[…]} (đã đổi: phải trộn lại) hoặc {ok:false, chua_kiem_duoc:[…]} (không đọc được nhạc
+ * nguồn hay thư mục hiệu ứng, vd. Drive chưa đồng bộ; chỉ khi không có lệch nào khác).
  */
 export function kiemAmThanh({ P } = {}) {
   P = resolve(P);
@@ -352,13 +382,15 @@ export function kiemAmThanh({ P } = {}) {
   const jp = join(P, "data", "am-thanh.json");
   if (!existsSync(jp)) return { ok: false, lech: ["chưa có data/am-thanh.json — chưa chạy am-thanh.mjs"] };
   const rec = read(jp, "data/am-thanh.json");
-  const lech = [];
+  const lech = [], chua = [];
   const same = (file, want, label) => {
     if (!existsSync(file)) lech.push(`${label}: không có file ${file}`);
     else if (sha(file) !== want) lech.push(`${label}: đã đổi (${file})`);
   };
   same(join(P, "media", "loi.wav"), rec.loiSha256, "loi.wav");
-  same(rec.nhac?.nguon ?? "", rec.nhac?.nguonSha256, "nhạc nguồn");
+  const nguon = rec.nhac?.nguon;
+  if (!nguon || !existsSync(nguon)) chua.push(`không đọc được nhạc nguồn ${nguon} (Drive chưa đồng bộ?)`);
+  else if (sha(nguon) !== rec.nhac?.nguonSha256) lech.push(`nhạc nguồn: đã đổi (${nguon})`);
   same(join(P, "media", "nhac.mp3"), rec.nhac?.stemSha256, "media/nhac.mp3");
   const cut = read(join(P, "data", "cat.json"), "file cắt");
   if (shaJson(catFields(cut)) !== rec.catSha256) lech.push("cat.json: mốc hay độ dài đã đổi");
@@ -367,14 +399,103 @@ export function kiemAmThanh({ P } = {}) {
   const strip = (c) => c && { nhac: c.nhac, hieu_ung: c.hieu_ung };
   if (JSON.stringify(strip(old)) !== JSON.stringify(strip(cfg))) lech.push("kenh.json: cấu hình am_thanh đã đổi");
   const hu = rec.hieu_ung ?? {};
-  const { files } = scanSfx(hu.thu_muc && existsSync(hu.thu_muc) ? hu.thu_muc : null);
-  const want = hu.fileSha256 ?? {};
-  for (const l of ORDER) {
-    if (!files[l] && !want[l]) continue;
-    if (!files[l]) lech.push(`hiệu ứng ${l}: không còn file ${join(hu.thu_muc ?? "", SFX_FILES[l])}`);
-    else if (!want[l]) lech.push(`hiệu ứng ${l}: có file mới ${files[l]}`);
-    else if (sha(files[l]) !== want[l]) lech.push(`hiệu ứng ${l}: file đã đổi`);
+  if (hu.thu_muc && !existsSync(hu.thu_muc)) chua.push(`không đọc được thư mục hiệu ứng ${hu.thu_muc} (Drive chưa đồng bộ?)`);
+  else {
+    const { files } = scanSfx(hu.thu_muc || null);
+    const want = hu.fileSha256 ?? {};
+    for (const l of ORDER) {
+      if (!files[l] && !want[l]) continue;
+      if (!files[l]) lech.push(`hiệu ứng ${l}: không còn file ${join(hu.thu_muc ?? "", SFX_FILES[l])}`);
+      else if (!want[l]) lech.push(`hiệu ứng ${l}: có file mới ${files[l]}`);
+      else if (sha(files[l]) !== want[l]) lech.push(`hiệu ứng ${l}: file đã đổi`);
+    }
   }
-  if (hu.stemSha256) same(join(P, "media", "hieu-ung.wav"), hu.stemSha256, "media/hieu-ung.wav");
+  const sfxFile = join(P, "media", "hieu-ung.wav");
+  if (hu.stemSha256) same(sfxFile, hu.stemSha256, "media/hieu-ung.wav");
+  else if (existsSync(sfxFile)) lech.push("media/hieu-ung.wav: còn file cũ mà lần trộn này không có hiệu ứng");
+  // cat.json phải khai đúng hai khối lệnh in ra
+  const music = cut.music && typeof cut.music === "object" ? cut.music : null;
+  if (!music || music.tron !== true || music.src !== "media/nhac.mp3") lech.push(`cat.json: music phải là {"src": "media/nhac.mp3", "tron": true}, đang là ${JSON.stringify(cut.music ?? null)}`);
+  const sfx = cut.sfx && typeof cut.sfx === "object" ? cut.sfx : null;
+  if (hu.stemSha256 && (!sfx || sfx.src !== "media/hieu-ung.wav")) lech.push(`cat.json: thiếu "sfx": {"src": "media/hieu-ung.wav"} (lần trộn có hiệu ứng)`);
+  if (!hu.stemSha256 && cut.sfx != null) lech.push("cat.json: còn khối sfx mà lần trộn này không có hiệu ứng — bỏ khối sfx");
+  if (lech.length) return { ok: false, lech };
+  if (chua.length) return { ok: false, chua_kiem_duoc: chua };
+  return { ok: true };
+}
+
+const unAttr = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+/**
+ * Sau nap-cat: index.html của dự án phát đúng stem đã trộn. Kênh chưa duyệt → BO_QUA. Cần `<audio id="nhac">` có đường âm lượng
+ * lên tới 1 (0 dB; công cụ cũ không biết `tron` phát ở −19 dB), và `<audio id="hieu-ung">` khi và chỉ khi cat.json có sfx.
+ * Trả {ok:true} hoặc {ok:false, lech:[…]}.
+ */
+export function kiemIndex({ P } = {}) {
+  P = resolve(P);
+  const { cfg, read } = readProject(P);
+  if (!cfg) return BO_QUA;
+  const idx = join(P, "index.html");
+  if (!existsSync(idx)) return { ok: false, lech: [`không có ${idx}`] };
+  const html = readFileSync(idx, "utf8");
+  const cut = read(join(P, "data", "cat.json"), "file cắt");
+  const lech = [];
+  const nhac = /<audio\s+id="nhac"[^>]*>/.exec(html);
+  if (!nhac) lech.push('index.html: không có <audio id="nhac">');
+  else {
+    const a = /data-automation='([^']*)'/.exec(nhac[0]);
+    let vmax = null;
+    try { vmax = Math.max(...JSON.parse(unAttr(a[1])).lanes.filter((l) => l.target === "volume").flatMap((l) => l.points.map((x) => x.v))); } catch {}
+    if (!(vmax >= 0.999)) lech.push(`index.html: nhạc phát ở âm lượng đỉnh ${vmax} thay vì 1 — tools/nap-cat.mjs của dự án cũ không biết music.tron: chép lại từ khuôn rồi chạy lại nap-cat`);
+  }
+  const hu = /<audio\s+id="hieu-ung"[^>]*>/.exec(html);
+  if (cut.sfx != null && !hu) lech.push('index.html: cat.json có sfx mà không có <audio id="hieu-ung"> — tools/nap-cat.mjs cũ: chép lại từ khuôn rồi chạy lại nap-cat');
+  if (cut.sfx == null && hu) lech.push('index.html: còn <audio id="hieu-ung"> mà cat.json không có sfx — chạy lại nap-cat');
   return lech.length ? { ok: false, lech } : { ok: true };
+}
+
+/** Tiếng hiệu ứng có ở mốc khi năng lượng dải 2–8 kHz của bản xuất cao hơn bản tham chiếu (lời + nhạc, không hiệu ứng) ít nhất ngần này. */
+export const TIENG_DB = 2;
+const HF = "highpass=f=2000,lowpass=f=8000";
+
+/**
+ * Cửa sổ đo của một sự kiện: lướt quanh đỉnh năng lượng thật của file (bat_dau + dinhLuot ± 0,05 s; ở giây 0 đỉnh rơi sau mốc vì
+ * không đặt được trước 0), loại khác 0,1 s từ lúc bắt đầu.
+ */
+export const cuaSo = (e, dinhLuot = 0) => (e.loai === "luot" ? { ss: r3(Math.max(0, e.bat_dau + dinhLuot - 0.05)), t: 0.1 } : { ss: e.bat_dau, t: 0.1 });
+
+/**
+ * Kiểm duyệt: tại mỗi sự kiện của data/am-thanh.json, bản xuất `file` có tiếng hiệu ứng không. So năng lượng dải 2–8 kHz của
+ * `file` với bản tham chiếu dựng lại từ media/loi.wav + media/nhac.mp3 (mờ như nap-cat, không hiệu ứng) ở cùng cửa sổ, nên lời hay
+ * nhạc đang to ở đó không bị tính nhầm là hiệu ứng, và lướt ở giây 0 cũng đo được. Bắt buộc với luot và chuong; bup, chuong_ket chỉ báo.
+ * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, co}], thieu:[…]}.
+ */
+export function kiemTieng({ P, file } = {}) {
+  P = resolve(P);
+  const { cfg, read } = readProject(P);
+  if (!cfg) return BO_QUA;
+  if (!file || !existsSync(file)) throw fail(`Không có file cần kiểm: ${file}`);
+  const rec = read(join(P, "data", "am-thanh.json"), "data/am-thanh.json");
+  const cut = read(join(P, "data", "cat.json"), "file cắt");
+  const ev = rec.hieu_ung?.su_kien ?? [];
+  const tmp = mkdtempSync(join(tmpdir(), "am-thanh-kiem-"));
+  try {
+    const ref = join(tmp, "tham-chieu.wav");
+    const { inputs, graph } = mixGraph({ loi: join(P, "media", "loi.wav"), nhac: join(P, "media", "nhac.mp3"), sfx: null, D: cut.duration });
+    ff([...inputs, "-filter_complex", graph, "-map", "[x]", "-c:a", "pcm_f32le", ref], "dựng bản tham chiếu");
+    const lv = (f, { ss, t }) => {
+      const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", String(t), ...inWav(f), "-i", f, "-vn", "-af", `${HF},volumedetect`, "-f", "null", "-"], { encoding: "utf8" });
+      const m = /mean_volume:\s*(-?[\d.]+)/.exec(String(r.stderr));
+      return m ? Number(m[1]) : -120;
+    };
+    const su_kien = ev.map((e) => {
+      const w = cuaSo(e, rec.hieu_ung?.dinh_luot ?? 0);
+      const tang = r2(lv(file, w) - lv(ref, w));
+      return { loai: e.loai, moc: e.moc, tang_db: tang, co: tang >= TIENG_DB };
+    });
+    const thieu = su_kien.filter((e) => !e.co && (e.loai === "luot" || e.loai === "chuong")).map((e) => `${e.loai}@${e.moc}`);
+    return { ok: thieu.length === 0, su_kien, thieu };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
