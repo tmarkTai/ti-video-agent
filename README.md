@@ -120,7 +120,7 @@ Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác v�
 | Clip bạn thả vào | `<thư mục media>/Video thô/` trên Google Drive |
 | Clip mẫu để học phong cách | `<thư mục media>/Video mẫu/` |
 | Gói đăng: clip cuối, caption, ảnh bìa, hướng dẫn hẹn giờ TikTok (`dang-tiktok.txt`), bản xem nhanh trên điện thoại (`xem-nhanh.mp4`) | `<thư mục media>/Xuất ra/<ngày>_<mã>_<tên>/` |
-| Hồ sơ nhân vật, bảng phong cách, nhận diện kênh (`kenh.json`), nhạc nền (`nhac/`), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
+| Hồ sơ nhân vật, bảng phong cách, nhận diện kênh (`kenh.json`), nhạc nền (`nhac/`), tiếng hiệu ứng (`am-thanh/`, tuỳ chọn), ảnh mặt để nhận diện (`mat-chu-kenh/`, tuỳ chọn), khuôn dựng riêng (`template/`, tuỳ chọn) | Thư mục tài liệu riêng của bạn (`docsDir`) |
 | Kế hoạch, tiến độ, nguyên liệu, nhật ký, số liệu từng clip | Google Sheet "Kế hoạch video" |
 | Việc và comment của phần Chăm sóc kênh | Dashboard chung (địa chỉ ghi ở `<docsDir>/tuong-tac.json`) |
 | Cấu hình máy | `~/VideoAgent/config.json` (không nằm trong bộ cài) |
@@ -136,7 +136,7 @@ Bộ cài không chứa thông tin riêng của bạn. Mọi thứ riêng nằm 
 - **Đăng TikTok:** mặc định bạn tự hẹn giờ từ gói đăng (xem trên).
 - **Đổi giờ, đổi khuôn theo số liệu:** agent chỉ đề xuất trong báo cáo tuần, mỗi tuần một thay đổi; bạn quyết.
 - **Đăng nhập, mật khẩu, mã xác minh:** agent không bao giờ nhập. Gặp trang đăng nhập thì dừng và báo bạn.
-- **Nhạc nền:** chỉ dùng hai bài của bạn trong `<docsDir>/nhac/`, chèn nhỏ dưới lời lúc dựng. Agent không tự tìm hay tạo nhạc.
+- **Nhạc nền:** chỉ dùng hai bài của bạn trong `<docsDir>/nhac/`, chèn nhỏ dưới lời lúc dựng. Khi bạn đã nghe mẫu và duyệt (`am_thanh` trong `kenh.json`), nhạc được trộn để nghe rõ trên loa điện thoại và có thêm tiếng hiệu ứng từ `<docsDir>/am-thanh/`. Agent không tự tìm hay tạo nhạc, tiếng hiệu ứng.
 - **Giọng AI:** agent không tạo giọng AI. Chỉ dùng khi bạn tự đưa file giọng, clip đó luôn chờ bạn duyệt, và được gắn nhãn nội dung AI khi đăng.
 - **Xoá clip gốc:** không bao giờ. Agent chỉ xếp clip trong `Video thô` vào thư mục câu chuyện.
 - **Đăng dồn:** mỗi lần chạy tối đa 3 clip mỗi nền tảng.

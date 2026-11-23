@@ -21,7 +21,7 @@ export const H = 1920;
 export const POSES = POSE_NAMES;
 export const SIDES = ["left", "right", "center"];
 export const COVER_KINDS = ["hinh", "dau"];
-export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, voice: 10, music: 11 };
+export const TRACK = { video: 0, cover: 1, card: 2, stickman: 3, captions: 4, scene: 5, thumb: 6, voice: 10, music: 11, sfx: 12 };
 // thẻ tiêu đề mở clip: mặc định 2.8 s (nghiên cứu kênh: 2.5–3 s) khi title.end bỏ trống
 export const TITLE_DEFAULT_SECONDS = 2.8;
 // ảnh bìa làm khung đầu: đúng một khung ở 30 fps (render 60 fps thì thành 2 khung)
@@ -451,10 +451,20 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (typeof cut.music !== "object" || typeof cut.music.src !== "string") err("music: phải là {\"src\": \"media/nhac.mp3\"} hoặc null.");
     else {
       if (cut.music.level_db != null && (!isNum(cut.music.level_db) || cut.music.level_db < -30 || cut.music.level_db > -12)) err("music.level_db phải trong khoảng -30..-12 (dB).");
+      // tron: nhạc là stem đã trộn sẵn mức (scripts/am-thanh.mjs) → phát ở 0 dB, không được kèm level_db
+      if (cut.music.tron != null && typeof cut.music.tron !== "boolean") err(`music.tron phải là true hoặc false, đang là ${JSON.stringify(cut.music.tron)}.`);
+      else if (cut.music.tron === true && cut.music.level_db != null) err("music: có tron (nhạc đã trộn sẵn mức) thì không được có level_db — bỏ level_db.");
       if (srcOutside(cut.music.src, root)) err(OUTSIDE_MSG("music", cut.music.src));
       else if (!exists(cut.music.src)) warnings.push(`music: chưa có file ${cut.music.src} — bỏ qua nhạc nền.`);
     }
   }
+  if (cut.sfx != null) {
+    if (typeof cut.sfx !== "object" || typeof cut.sfx.src !== "string") err("sfx: phải là {\"src\": \"media/hieu-ung.wav\"} hoặc null.");
+    else if (srcOutside(cut.sfx.src, root)) err(OUTSIDE_MSG("sfx", cut.sfx.src));
+    else if (!exists(cut.sfx.src)) warnings.push(`sfx: chưa có file ${cut.sfx.src} — bỏ qua tiếng hiệu ứng.`);
+  }
+  if (kenh && typeof kenh === "object" && kenh.am_thanh && typeof kenh.am_thanh === "object" && kenh.am_thanh.duyet && cut.music && typeof cut.music === "object" && cut.music.tron !== true)
+    warnings.push("kenh.json có am_thanh.duyet mà music chưa có tron — chạy scripts/am-thanh.mjs rồi ghi khối music/sfx nó in ra (ti-dung mục Nhạc).");
 
   // zoom
   const punch = Array.isArray(cut.punchIn) ? cut.punchIn : cut.punchIn == null ? [] : (err("punchIn phải là mảng."), []);
@@ -884,7 +894,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
     );
   }
   if (cut.music && exists(cut.music.src)) {
-    const db = cut.music.level_db != null ? cut.music.level_db : -19;
+    const db = cut.music.tron === true ? 0 : cut.music.level_db != null ? cut.music.level_db : -19;
     const v = Math.round(Math.pow(10, db / 20) * 1000) / 1000;
     const fin = Math.min(0.5, D / 4);
     const fout = Math.min(1.5, D / 4);
@@ -914,6 +924,24 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
           `  data-media-start="0"`,
           `  data-track-index="${TRACK.music}"`,
           `  data-automation='${attrJson(auto)}'`,
+          `></audio>`,
+        ],
+        6,
+      ),
+    );
+  }
+  if (cut.sfx && exists(cut.sfx.src)) {
+    audio.push(
+      indent(
+        [
+          `<audio`,
+          `  id="hieu-ung"`,
+          `  data-timeline-label="Hiệu ứng"`,
+          `  src="${escAttr(cut.sfx.src)}"`,
+          `  data-start="0"`,
+          `  data-duration="${num(D)}"`,
+          `  data-track-index="${TRACK.sfx}"`,
+          `  data-volume="1"`,
           `></audio>`,
         ],
         6,

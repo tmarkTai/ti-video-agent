@@ -83,6 +83,7 @@ ghi đè phụ đề.
 | 6 | Ảnh bìa làm khung hình 0 (đúng 1 khung) | `cat.json → cover.asFirstFrame` | `index.html`: `bia` (`compositions/bia.html`) |
 | 10 | Lời đọc `media/loi.wav` | `cat.json → voice` | `index.html`: `<audio id="loi">` |
 | 11 | Nhạc nền `media/nhac.mp3` (tuỳ chọn) | `cat.json → music` | `index.html`: `<audio id="nhac">` |
+| 12 | Tiếng hiệu ứng `media/hieu-ung.wav` (tuỳ chọn) | `cat.json → sfx` (file do `scripts/am-thanh.mjs` của repo ghi) | `index.html`: `<audio id="hieu-ung">` |
 
 **Lớp trên/dưới** (đặt bằng CSS, không theo số track), từ dưới lên:
 
@@ -97,7 +98,7 @@ ghi đè phụ đề.
 Cảnh quay và khối che nằm chung trong khung `#khung-quay` (khung này không có thời gian) nên zoom
 cùng nhau.
 
-**Tiếng:** chỉ có lời (track 10) và nhạc (track 11). Thẻ `<video>` luôn `muted`, và không có thẻ
+**Tiếng:** chỉ có lời (track 10), nhạc (track 11) và tiếng hiệu ứng (track 12, tuỳ chọn). Thẻ `<video>` luôn `muted`, và không có thẻ
 `<audio>` nào lấy tiếng máy quay.
 
 ## Công cụ
@@ -147,7 +148,7 @@ Công cụ:
 - Chạy hai lần cho cùng một kết quả.
 - Chữ người dùng (tiêu đề, nhãn, tên file) được mã hoá trong thuộc tính, nên không phá được dấu khối.
   Trước khi ghi, công cụ so lại các dấu `CAT:BAT-DAU/KET-THUC`: lệch (thiếu, trùng) thì thoát mã 2, không ghi.
-- Thiếu file lời hoặc nhạc: chỉ cảnh báo và bỏ thẻ `<audio>` đó, dự án vẫn lint và render được.
+- Thiếu file lời, nhạc hoặc hiệu ứng: chỉ cảnh báo và bỏ thẻ `<audio>` đó, dự án vẫn lint và render được.
 - Thiếu file cảnh quay, hoặc `src` nằm ngoài thư mục dự án: báo lỗi.
 - Có `cover`: quét từ cấm trong `cover.title` bằng bộ quét của repo; không tìm được repo thì thoát mã 2.
 
@@ -251,7 +252,8 @@ trái là (0, 0).
 | --- | --- | --- |
 | `video[]` | có, ≥ 1 (trừ khi đã có cảnh `scenes` nền `nen` phủ kín) | `src` phải có file, nằm trong thư mục dự án (đường tương đối, vd. `media/canh-1.mp4`). `0 ≤ in < out` (giây trong file gốc). `at` = giây đặt lên timeline. `at + (out − in) ≤ duration`. Các đoạn **không chồng nhau** và phải **phủ kín 0..duration**, không hở chỗ nào (chỗ hở sẽ ra màn hình đen; `nap-cat` báo lỗi và chỉ ra chỗ hở). **Luật phủ kín:** mỗi thời điểm phải có một đoạn cảnh quay **hoặc** một cảnh `scenes` nền `nen` — đoạn chỉ có tiếng thì dùng cảnh người que (xem [Clip chỉ có giọng kể](#clip-chỉ-có-giọng-kể)) |
 | `voice` | không | `{src, start?}`, hoặc `null`. `src` trong thư mục dự án. Phát từ 0 (hoặc `voice.start`) tới hết clip, âm lượng 1 |
-| `music` | không | `{src, level_db?}`, hoặc `null`. `src` trong thư mục dự án. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào |
+| `music` | không | `{src, level_db?}`, hoặc `null`. `src` trong thư mục dự án. `level_db` từ −30 tới −12, mặc định **−19** (thấp hơn lời ~19 dB). Lên dần 0.5 s ở đầu, xuống dần 1.5 s ở cuối, cắt đúng độ dài clip. **Khuôn không lặp nhạc**: bên gọi phải tự nối/lặp file nhạc cho đủ dài trước khi đưa vào. `tron: true` = file là stem đã trộn sẵn mức (`scripts/am-thanh.mjs` của repo): phát ở 0 dB, vẫn lên/xuống dần như trên; `tron` đi kèm `level_db` là lỗi |
+| `sfx` | không | `{src}`, hoặc `null`. `src` trong thư mục dự án (vd. `media/hieu-ung.wav`, file dài đúng clip do `scripts/am-thanh.mjs` ghi). Phát từ 0 tới hết clip, âm lượng 1, track 12. Thiếu file thì cảnh báo và bỏ |
 | `punchIn[]` | không | `scale` 1–2, tâm zoom `x` 0–1080, `y` 0–1920. Các lần zoom không chồng nhau. Vào/ra 0.15 s |
 
 **Che và người que**

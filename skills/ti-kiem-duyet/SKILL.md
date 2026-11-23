@@ -33,6 +33,26 @@ ffmpeg -hide_banner -nostats -i "<X>" -vn -af silencedetect=noise=-45dB:d=1.5 -f
 
 - JSON của `verify-output` là `technical`. Thêm vào `technical.errors` (và đặt `technical.ok` = `false`) khi: `max_volume` ≥ −0,1 dB (có thể vỡ tiếng); `mean_volume` < −30 dB (quá nhỏ); có khoảng lặng bắt đầu trước giây 2 hoặc dài quá 3 giây trước thẻ kết; phụ đề lệch lời (Bước 5); chữ ra ngoài vùng an toàn (Bước 5).
 
+**Âm thanh đã duyệt (chỉ khi `<P>/data/kenh.json` có `am_thanh.duyet`; hợp đồng mục "Âm thanh").** Kênh chưa có `am_thanh` thì bỏ đoạn này, kiểm như cũ.
+
+```bash
+node "REPO/scripts/am-thanh.mjs" "<P>" --kiem
+```
+
+- Mã 3 → lỗi kỹ thuật "âm thanh chưa trộn lại sau khi đổi lời/cảnh" (kèm `lech` in ra), `next` = `Đang dựng`. Mã khác 0 và 3 → chưa kiểm được: `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi.
+- Đọc `<P>/data/am-thanh.json`: `dinh_tron_dbfs` ≤ −1 và `nhac.duoi_loi_khi_noi_db` trong 6–11; trên `<X>` (lệnh ebur128 của Dựng, `ti-dung` bảng lỗi "Tiếng vỡ hoặc nhạc át lời") Integrated −14,5 tới −12 LUFS, True peak ≤ −1 dBFS. Lệch → lỗi kỹ thuật "âm thanh lệch chuẩn: <số>". Integrated cao hơn `loi.wav` chừng 3 LU là bình thường.
+- Tại mỗi sự kiện `hieu_ung.su_kien` phải nghe có tiếng: năng lượng dải 2–8 kHz trong 0,1 s ở mốc (lướt: `moc`, loại khác: `bat_dau`) cao hơn 0,1 s ở 0,3 s trước đó:
+
+```bash
+node --input-type=module -e '
+import { spawnSync } from "node:child_process"; import { readFileSync } from "node:fs";
+const [P, X] = process.argv.slice(1); const j = JSON.parse(readFileSync(P + "/data/am-thanh.json", "utf8"));
+const m = (ss) => { const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", "0.1", "-i", X, "-vn", "-af", "highpass=f=2000,lowpass=f=8000,volumedetect", "-f", "null", "-"], { encoding: "utf8" }); const x = /mean_volume: (-?[\d.]+)/.exec(r.stderr); return x ? Number(x[1]) : -120; };
+for (const e of j.hieu_ung.su_kien) { const p = e.loai === "luot" ? e.moc : e.bat_dau; if (p < 0.3) { console.log(e.loai, e.moc, "bo_qua"); continue; } const d = m(p) - m(p - 0.3); console.log(e.loai, e.moc, d.toFixed(1), d >= 1 ? "co" : "KHONG"); }' "<P>" "<X>"
+```
+
+  Mọi sự kiện `luot` và `chuong` (trừ dòng `bo_qua`, ở giây < 0,3) phải ra `co`; dòng nào `KHONG` → lỗi kỹ thuật "thiếu tiếng hiệu ứng <loai> ở giây <moc>". `bup`, `chuong_ket` ra `KHONG` (thường do lời đang to) chỉ ghi `log`.
+
 ## Bước 2: Lời trong file đang kiểm
 
 Chép lời chính file đó (cả file, không cắt đoạn ngắn: whisper chạy trên đoạn ngắn hay sinh chữ ảo), không tin bản chép lời của clip thô:

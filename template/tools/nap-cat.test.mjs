@@ -491,3 +491,66 @@ test("Fix E6: tap đã lưu dạng chuỗi \"4/90\" không thành \"4/90/90\" kh
   assert.equal(episodeLabel({ nhan_tap: "Ngày {n}/90" }, 4), "Ngày 4/90");
   assert.equal(episodeLabel({ nhan_tap: "Ngày {n}" }, 0), "Ngày 0");
 });
+
+// ---- Task 23: nhạc đã trộn sẵn mức (music.tron) và tiếng hiệu ứng (sfx) ----
+test("T23 khoá: cat.json không có tron/sfx → đầu ra nap-cat y như trước (băm cả index.html)", async () => {
+  const { createHash } = await import("node:crypto");
+  const sample = JSON.parse(readFileSync(join(ROOT, "data/cat.json"), "utf8"));
+  const h = (c) => createHash("sha256").update(applyBlocks(SKELETON, buildBlocks(c, KENH, {}))).digest("hex");
+  // băm lấy từ khuôn trước Task 23; chỉ đổi khi cố ý sửa index.html khuôn
+  assert.equal(h(sample), "98f924ef63870e552210a803da6a084fd65a04409336ecce7f49dee8025c9ec4");
+  assert.equal(h({ ...sample, music: { src: "media/nhac.mp3", level_db: -22 } }), "eef9320edff0eb1802f7cd572f165902d7b47c6deafec46f981e6526335603d8");
+  // kenh.json có am_thanh.duyet cũng không đổi gì khi cat.json chưa có tron/sfx
+  assert.equal(createHash("sha256").update(applyBlocks(SKELETON, buildBlocks(sample, { ...KENH, am_thanh: { duyet: "2026-11-24" } }, {}))).digest("hex"), h(sample));
+});
+
+test("T23 music.tron: âm lượng 1 (0 dB), giữ mờ đầu/cuối; tron đi kèm level_db hay không phải boolean → lỗi", async () => {
+  const { TRACK } = await import("./nap-cat.mjs");
+  const c = base();
+  c.music = { src: "media/nhac.mp3", tron: true };
+  assert.deepEqual(ok(c), []);
+  const m = build(c).match(/<audio\s+id="nhac"[\s\S]*?data-automation='([^']+)'/);
+  const pts = JSON.parse(m[1].replace(/&#39;/g, "'").replace(/&amp;/g, "&")).lanes[0].points;
+  assert.deepEqual(pts, [{ t: 0, v: 0 }, { t: 0.5, v: 1 }, { t: 10.5, v: 1 }, { t: 12, v: 0 }]);
+  c.music = { src: "media/nhac.mp3", tron: true, level_db: -19 };
+  assert.ok(ok(c).some((e) => /tron.*level_db|level_db.*tron/.test(e)), ok(c).join("\n"));
+  c.music = { src: "media/nhac.mp3", tron: "co" };
+  assert.ok(ok(c).some((e) => /music\.tron/.test(e)));
+  c.music = { src: "media/nhac.mp3", tron: false };
+  assert.deepEqual(ok(c), []);
+  assert.ok(Math.abs(20 * Math.log10(JSON.parse(build(c).match(/data-automation='([^']+)'/)[1]).lanes[0].points[1].v) + 19) < 0.1);
+  assert.equal(TRACK.sfx, 12);
+});
+
+test("T23 sfx: track 12, phát từ 0 hết clip, âm lượng 1; src ngoài dự án → lỗi; thiếu file → cảnh báo và bỏ", () => {
+  const c = base();
+  c.sfx = { src: "media/hieu-ung.wav" };
+  assert.deepEqual(ok(c), []);
+  const html = build(c);
+  assert.match(html, /<audio\s+id="hieu-ung"\s+data-timeline-label="Hiệu ứng"\s+src="media\/hieu-ung\.wav"\s+data-start="0"\s+data-duration="12"\s+data-track-index="12"\s+data-volume="1"\s*><\/audio>/);
+  assert.equal((html.match(/<audio\b/g) || []).length, 3);
+  assert.equal(applyBlocks(html, buildBlocks(c, KENH)), html);
+  const miss = validateCut(c, KENH, { exists: (p) => p !== "media/hieu-ung.wav" });
+  assert.deepEqual(miss.errors, []);
+  assert.ok(miss.warnings.some((w) => /sfx.*hieu-ung\.wav/.test(w)));
+  assert.doesNotMatch(build(c, { exists: (p) => p !== "media/hieu-ung.wav" }), /id="hieu-ung"/);
+  for (const bad of [{ src: "/tmp/x.wav" }, { src: "../x.wav" }]) {
+    c.sfx = bad;
+    assert.ok(ok(c).some((e) => /sfx.*ngoài thư mục dự án/.test(e)), JSON.stringify(bad));
+  }
+  c.sfx = { file: "x" };
+  assert.ok(ok(c).some((e) => /sfx/.test(e)));
+  c.sfx = null;
+  assert.deepEqual(ok(c), []);
+  assert.doesNotMatch(build(c), /id="hieu-ung"/);
+});
+
+test("T23 kênh đã duyệt am_thanh mà music chưa có tron → cảnh báo (không chặn)", () => {
+  const k = { ...KENH, am_thanh: { duyet: "2026-11-24" } };
+  const w = validateCut(base(), k).warnings;
+  assert.ok(w.some((x) => /am_thanh.*am-thanh\.mjs/.test(x)), w.join("\n"));
+  assert.ok(!validateCut(base(), KENH).warnings.some((x) => /am_thanh/.test(x)));
+  const c = base();
+  c.music = { src: "media/nhac.mp3", tron: true };
+  assert.ok(!validateCut(c, k).warnings.some((x) => /am_thanh/.test(x)));
+});

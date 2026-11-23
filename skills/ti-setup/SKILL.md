@@ -66,7 +66,7 @@ Hỏi lần lượt, mỗi câu một tin:
 
 1. Tên tài khoản TikTok (không có `@`, ví dụ `tenkenh`).
 2. Tên fanpage Facebook (để chọn trang ở bước 5).
-3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Drive tìm ở bước 2. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `kenh.json`, `nhac/`, và tuỳ chọn `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
+3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Drive tìm ở bước 2. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `kenh.json`, `nhac/`, và tuỳ chọn `am-thanh/` (tiếng hiệu ứng, Bước 10), `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
 4. Thư mục media trên Drive (`driveMedia`): nơi chứa `Video thô`, `Video mẫu`, `Xuất ra`.
 5. Giai đoạn hiện tại: `an_danh` (chưa lộ mặt: mọi khung có mặt chủ kênh bị che hoặc bị gắn cờ) hay `lo_dien`.
 6. Giờ đăng TikTok (`postTimeTiktok`, mặc định `20:00`), giờ đăng Facebook (`postTimeFacebook`, mặc định `12:00`), Facebook đăng sau TikTok mấy ngày (`fbDelayDays`, mặc định `1`), và các ngày đăng trong tuần (mặc định thứ Hai–Sáu = `[1,2,3,4,5]`). Nói rõ: các giờ mặc định là giả thuyết khởi đầu của nghiên cứu kênh (các kênh đo được không cho thấy giờ nào thắng rõ), xem lại sau 15 clip ở báo cáo tuần.
@@ -232,6 +232,8 @@ Nhờ chủ kênh đặt hai bài nhạc **không lời mà họ có quyền dù
 node -e 'const fs=require("fs"),p=require("path"),c=require("crypto"),d=process.argv[1],m=new Map();for(const f of fs.readdirSync(d).filter((f)=>/\.(mp3|m4a|wav)$/i.test(f))){const h=c.createHash("sha256").update(fs.readFileSync(p.join(d,f))).digest("hex");m.set(h,[...(m.get(h)??[]),f])}const trung=[...m.values()].filter((v)=>v.length>1);for(const v of trung)console.log("TRÙNG: "+v.join(" = "));process.exit(trung.length?3:0)' "<docsDir>/nhac"; echo "mã $?"
 ```
 Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là cùng một bài, nhờ đặt bài khác vào đúng tên đó, rồi kiểm lại. Không tự xoá hay đổi tên file của chủ kênh.
+
+**Âm thanh đã duyệt (tuỳ chọn).** Muốn nhạc nghe rõ trên loa điện thoại và có tiếng hiệu ứng ở điểm nhấn (lướt khi đổi cảnh, bụp, chuông ở thẻ số liệu và thẻ kết), chủ kênh đặt thêm bốn file của họ vào `<docsDir>/am-thanh/`: `luot.wav`, `bup.wav`, `chuong.wav`, `chuong-ket.wav` (ngắn, đỉnh −1 dBFS; em không tải hay tạo). Khoá `am_thanh` trong `kenh.json` (hợp đồng mục "Âm thanh") **chỉ ghi khi chủ kênh đã nghe một mẫu và duyệt**: `{"duyet": "<ngày duyệt>"}`, các mức để mặc định trừ khi chủ kênh muốn khác. Chưa duyệt thì không ghi; Dựng dùng cách cũ (nhạc thấp hơn lời chừng 19 dB, không hiệu ứng).
 
 ## Bước 11: Clip thử (dòng luồng 2)
 
