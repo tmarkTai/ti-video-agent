@@ -181,7 +181,7 @@ Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và đi�
 
 Ô "Không kể": mọi tên riêng, thương hiệu, sản phẩm họ nêu đưa vào `bannedTerms` và cập nhật `config.json`. Đưa bản tóm tắt cho chủ kênh đọc. Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-kenh/` không (không bắt buộc; không có thì mọi mặt người lớn kiểu tự quay đều bị gắn cờ).
 
-**Kiểm:** file tồn tại và chủ kênh trả lời "duyệt" hồ sơ.
+**Kiểm:** file tồn tại, có ô "Không kể" và dòng "Lộ mặt" đã trả lời, và chủ kênh trả lời "duyệt" hồ sơ.
 
 ## Bước 9: Bảng phong cách và nhận diện kênh
 

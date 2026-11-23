@@ -332,3 +332,10 @@ test("thư gửi người mua nói thẳng hai giới hạn: không thay quy đ�
   assert.match(t, /quy định của công ty/);
   assert.match(t, /không cam kết lượt xem/);
 });
+
+test("khai mở: chưa có lời cho phép thì chưa được dùng; ô Không kể và câu lộ mặt bắt buộc trước lần duyệt đầu; câu gợi không cài sẵn đáp án", () => {
+  const t = read("skills/ti-setup/references/khai-mo-cau-chuyen.md");
+  for (const w of ["[chưa được phép lên kênh]", "Không có lời đồng ý rõ ràng thì coi là chưa được phép", "bắt buộc trước lần duyệt đầu", "ngày phỏng vấn", "người khác", "báo cho họ biết"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+  assert.doesNotMatch(t, /muốn bỏ là lúc nào|phải làm khác đi/);
+  assert.match(read("skills/ti-bien-kich/SKILL.md"), /\[chưa được phép lên kênh\]/);
+});
