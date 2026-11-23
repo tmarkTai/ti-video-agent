@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { docAmThanh, suKien, dinhNangLuong, catFields, sidechainFilter, heSoCan, duongBao, DEFAULTS, SIDECHAIN, LIMITER, SAMPLE_RATE, FF_TIMEOUT } from "../scripts/lib/am-thanh.mjs";
+import { docAmThanh, suKien, dinhNangLuong, catFields, sidechainFilter, heSoCan, duongBao, nenDanhDinh, measureMix, thongBaoVo, ghiAmThanh, DEFAULTS, SIDECHAIN, LIMITER, SAMPLE_RATE, FF_TIMEOUT } from "../scripts/lib/am-thanh.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(REPO, "scripts", "am-thanh.mjs");
@@ -119,7 +119,7 @@ test("dinhNangLuong: giây đầu cửa sổ RMS 50 ms lớn nhất", () => {
 
 // ---------- dòng lệnh, chạy thật với ffmpeg ----------
 /** Dự án D = 8 s: lời (tiếng ồn hồng 0–4 s rồi lặng tới 6 s), nhạc 3 s (sẽ phải lặp), bốn file hiệu ứng. */
-function makeProject({ duyet = "2026-11-24", amThanh, loi, sfx = true, sfxFiles, nhacTone, duration = 8 } = {}) {
+function makeProject({ duyet = "2026-11-24", amThanh, loi, sfx = true, sfxFiles, nhacTone, duration = 8, sfxCaoTan = false } = {}) {
   const root = tmp();
   const P = join(root, "du-an");
   mkdirSync(join(P, "data"), { recursive: true });
@@ -138,7 +138,7 @@ function makeProject({ duyet = "2026-11-24", amThanh, loi, sfx = true, sfxFiles,
   writeFileSync(join(P, "data", "kenh.json"), JSON.stringify(kenh));
   const loiWav = join(P, "media", "loi.wav");
   if (loi) loi(loiWav);
-  else ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.25:r=48000", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", loiWav]);
+  else ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.25:r=48000:s=5", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", loiWav]);
   const nhac = join(root, "nhac-nguon.mp3");
   if (nhacTone) ff(["-f", "lavfi", "-i", `sine=f=${nhacTone}:d=3:r=48000`, "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", nhac]);
   else ff(["-f", "lavfi", "-i", "sine=f=80:d=3:r=48000", "-f", "lavfi", "-i", "sine=f=900:d=3:r=48000", "-filter_complex", "[0:a]volume=0.5[a];[1:a]volume=0.3[b];[a][b]amix=inputs=2:normalize=0", "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", nhac]);
@@ -146,7 +146,14 @@ function makeProject({ duyet = "2026-11-24", amThanh, loi, sfx = true, sfxFiles,
   if (sfx) {
     mkdirSync(dir);
     const files = sfxFiles ?? { luot: 0.3, bup: 0.08, chuong: 0.4, "chuong-ket": 0.5 };
-    for (const [name, len] of Object.entries(files)) ff(["-f", "lavfi", "-i", `anoisesrc=d=${len}:c=white:a=0.5:r=48000`, "-af", "afade=t=out:st=0:d=" + len, "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(dir, `${name}.wav`)]);
+    for (const [name, len] of Object.entries(files)) {
+      if (!sfxCaoTan) { ff(["-f", "lavfi", "-i", `anoisesrc=d=${len}:c=white:a=0.5:r=48000:s=11`, "-af", "afade=t=out:st=0:d=" + len, "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", join(dir, `${name}.wav`)]); continue; }
+      // kịch bản (B) của người rà soát: ồn trắng qua highpass 300 Hz, chuẩn ĐỈNH MẪU −1 dBFS (đỉnh thật cao hơn vài dB)
+      const raw = join(root, `${name}-tho.wav`);
+      ff(["-f", "lavfi", "-i", `anoisesrc=d=${len}:c=white:a=1:r=48000:s=7`, "-af", "highpass=f=300", "-ac", "2", "-ar", "48000", "-c:a", "pcm_f32le", raw]);
+      const mx = Number(/max_volume: (-?[\d.]+)/.exec(spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-i", raw, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr)[1]);
+      ff(["-i", raw, "-af", `volume=${(-1 - mx).toFixed(3)}dB`, "-c:a", "pcm_s16le", join(dir, `${name}.wav`)]);
+    }
   }
   return { root, P, nhac, dir, cut };
 }
@@ -191,7 +198,7 @@ test("ghi stem nhạc + hiệu ứng, am-thanh.json, in khối music/sfx; --kiem
   assert.equal(JSON.parse(readFileSync(join(P, "data", "cat.json"), "utf8")).music, undefined);
 
   const j = JSON.parse(readFileSync(join(P, "data", "am-thanh.json"), "utf8"));
-  assert.equal(j.phien_ban, 1);
+  assert.equal(j.phien_ban, 2);
   assert.equal(j.nhac.nguon, nhac);
   assert.match(j.nhac.nguonSha256, /^[0-9a-f]{64}$/);
   assert.match(j.loiSha256, /^[0-9a-f]{64}$/);
@@ -206,7 +213,7 @@ test("ghi stem nhạc + hiệu ứng, am-thanh.json, in khối music/sfx; --kiem
   assert.ok(Number.isFinite(j.lufs_tron));
   assert.equal(j.nhac.ha_them_db, undefined);
   assert.equal(j.hieu_ung.ha_them_db, undefined);
-  assert.deepEqual(j.gioi_han, { tran_dbfs: -1, so_lan_ha_tran: 0, ha_sau_nhat_db: 0, thoi_gian_bi_ha_s: 0 });
+  assert.deepEqual(j.gioi_han, { tran_dbfs: -1.5, so_lan_ha_tran: 0, ha_sau_nhat_db: 0, thoi_gian_bi_ha_s: 0 });
   assert.deepEqual(out.gioi_han, j.gioi_han);
   // chỗ không có lời (6,5–7,5 s): nhạc ở dải loa điện thoại thấp hơn lời đúng khi_nghi_db (±1)
   assert.ok(Math.abs(band(m, 6.5, 1) - (j.nhac.V_db - 2)) <= 1, `${band(m, 6.5, 1)} vs ${j.nhac.V_db - 2}`);
@@ -374,7 +381,7 @@ test("lọc trầm theo loc_tram_hz: phần 80 Hz của stem ở 300 Hz thấp h
 
 test("hạ khi nói: ở đoạn có lời, nhạc (dải loa điện thoại) thấp hơn đoạn không lời 4–14 dB", () => {
   // lời to cỡ lời thật (−16 LUFS ≈ RMS 0,15): tiếng ồn hồng 0–4 s rồi lặng tới 6 s
-  const a = makeProject({ sfx: false, loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.6:r=48000", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
+  const a = makeProject({ sfx: false, loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.6:r=48000:s=5", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
   const r = run([a.P, "--nhac", a.nhac]);
   assert.equal(r.status, 0, r.stderr);
   const m = join(a.P, "media", "nhac.mp3");
@@ -457,15 +464,25 @@ function truePeak(args) {
 }
 const sineLoi = (amp, d) => (f) => ff(["-f", "lavfi", "-i", `sine=f=1000:d=${d}:r=48000`, "-af", `volume=${amp * 8}`, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]);
 
-test("(a) lời đỉnh 0,79 suốt clip + nền to: trộn thử ≤ −1 dBFS, nền bị hạ (gioi_han), lời trong bản trộn y nguyên loi.wav", () => {
+test("nền phải ép sâu (dưới −6 dB) quá 5% clip: thoát 1 'nền bị ép quá nhiều', dự án y như trước", () => {
+  // lời sine 0,79 suốt clip, nhạc ngang lời: nền phải hạ sâu gần như cả clip
   const a = makeProject({ amThanh: { duyet: "2026-11-24", nhac: { khi_nghi_db: 0 }, hieu_ung: { muc_db: 0 } }, nhacTone: 700, loi: sineLoi(0.79, 8) });
+  const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /nền bị ép quá nhiều: hạ `hieu_ung\.muc_db` hoặc chuẩn lại file hiệu ứng theo đỉnh thật/);
+  assert.ok(!existsSync(join(a.P, "data", "am-thanh.json")) && !existsSync(join(a.P, "media", "nhac.mp3")));
+  assert.deepEqual(readdirSync(join(a.P, "media")).filter((f) => /part|f32/.test(f)), []);
+});
+
+test("(B) hiệu ứng ồn trắng chuẩn đỉnh mẫu −1 dBFS, cấu hình mặc định: thoát 0 sau khi hạ trần (so_lan_ha_tran > 0), trộn thử ≤ −1, lời y nguyên", () => {
+  const a = makeProject({ sfxCaoTan: true, loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=7:c=pink:a=0.5:r=48000:s=3", "-af", "apad=whole_dur=8", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
   const loi = join(a.P, "media", "loi.wav"), m = join(a.P, "media", "nhac.mp3"), s = join(a.P, "media", "hieu-ung.wav");
   const shaLoi = shaOf(loi);
   const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(readFileSync(join(a.P, "data", "am-thanh.json"), "utf8"));
-  assert.ok(j.gioi_han.ha_sau_nhat_db > 3, JSON.stringify(j.gioi_han));
-  assert.ok(j.gioi_han.thoi_gian_bi_ha_s > 1, JSON.stringify(j.gioi_han));
+  assert.ok(j.gioi_han.so_lan_ha_tran > 0, JSON.stringify(j.gioi_han));
+  assert.ok(j.gioi_han.tran_dbfs < -1.5 && j.gioi_han.ha_sau_nhat_db > 0, JSON.stringify(j.gioi_han));
   assert.ok(j.dinh_tron_dbfs <= -1, String(j.dinh_tron_dbfs));
   assert.equal(shaOf(loi), shaLoi);
   // đo lại độc lập: lời + nhạc (mờ như khuôn) + hiệu ứng
@@ -482,11 +499,41 @@ test("(a) lời đỉnh 0,79 suốt clip + nền to: trộn thử ≤ −1 dBFS,
   assert.ok(maxd < 1e-4, String(maxd));
 });
 
+test("hết vòng hạ trần mà còn vượt: thoát 1; đỉnh thật riêng stem hiệu ứng cao → thông báo nêu số và cách sửa; dự án y như trước", () => {
+  const a = makeProject({ sfxCaoTan: true, loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=7:c=pink:a=0.5:r=48000:s=3", "-af", "apad=whole_dur=8", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
+  assert.throws(() => ghiAmThanh({ P: a.P, nhac: a.nhac, hieuUngDir: a.dir, toiDaVong: 0 }),
+    /đỉnh thật của riêng stem hiệu ứng là [−+]?\d+,\d dBFS \(đỉnh mẫu [−+]?\d+,\d\).*hạ `am_thanh\.hieu_ung\.muc_db` hoặc chuẩn file hiệu ứng theo đỉnh thật \(true peak\) −1 dBFS.*sau 0 lần hạ trần/);
+  assert.ok(!existsSync(join(a.P, "data", "am-thanh.json")));
+  // nguyên nhân khác (hiệu ứng không có đỉnh giữa mẫu): thông báo chung, không đổ cho hiệu ứng
+  assert.match(thongBaoVo({ peak: -0.6, lan: 6, tranDb: -4, dinhRieng: -2, dinhSfx: { that: -6, mau: -6.2 } }), /^bản trộn thử vẫn vỡ tiếng sau khi giới hạn nền \(trộn thử đỉnh thật −0,6 dBFS > −1,0 sau 6 lần hạ trần tới −4,0 dBFS; đỉnh của riêng lời −2,0 dBFS\)/);
+  assert.match(thongBaoVo({ peak: -0.6, lan: 6, tranDb: -4, dinhRieng: -2, dinhSfx: null }), /^bản trộn thử vẫn vỡ tiếng/);
+  assert.match(thongBaoVo({ peak: -0.6, lan: 6, tranDb: -4, dinhRieng: -2, dinhSfx: { that: -3, mau: -6 } }), /^đỉnh thật của riêng stem hiệu ứng là −3,0 dBFS \(đỉnh mẫu −6,0\)/);
+});
+
+test("nền danh định nhân đường mờ nap-cat (mờ vào 0,5 s, mờ ra 1,5 s); trộn thử cũng mờ", () => {
+  const D = 8, n = D * SAMPLE_RATE;
+  const nhac = new Float32Array(2 * n).fill(0.5), hu = new Float32Array(2 * n).fill(0.1);
+  const b = nenDanhDinh({ nhac, hieuUng: hu, D });
+  assert.ok(near(b[0], 0.1, 1e-6));                               // giây 0: nhạc 0, chỉ còn hiệu ứng
+  assert.ok(near(b[2 * Math.round(0.25 * SAMPLE_RATE)], 0.35, 1e-3)); // giữa mờ vào: 0,5·0,5 + 0,1
+  assert.ok(near(b[2 * 4 * SAMPLE_RATE], 0.6, 1e-6));            // giữa clip: nguyên mức
+  assert.ok(near(b[2 * Math.round(7.25 * SAMPLE_RATE)], 0.35, 1e-3)); // giữa mờ ra
+  assert.ok(near(nenDanhDinh({ nhac, D })[2 * (n - 1)], 0, 1e-3));
+  // trộn thử: lời lặng + tông đều 8 s → LUFS bằng tông có mờ, thấp hơn rõ tông không mờ
+  const d = tmp(), loi = join(d, "lang.wav"), ton = join(d, "ton.wav");
+  ff(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "8", "-c:a", "pcm_s16le", loi]);
+  ff(["-f", "lavfi", "-i", "sine=f=1000:d=8:r=48000", "-af", "volume=2,pan=stereo|c0=c0|c1=c0", "-c:a", "pcm_f32le", ton]);
+  const lufs = (af) => Number(/I:\s*(-?[\d.]+) LUFS/.exec(spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", ton, "-af", `${af}ebur128`, "-f", "null", "-"], { encoding: "utf8" }).stderr.split("Summary:").pop())[1]);
+  const m = measureMix({ loi, nhac: ton, sfx: null, D: 8 });
+  assert.ok(Math.abs(m.lufs - lufs("afade=t=in:d=0.5,afade=t=out:st=6.5:d=1.5,")) <= 0.1, `${m.lufs}`);
+  assert.ok(lufs("") - m.lufs >= 0.3, `${lufs("")} vs ${m.lufs}`);
+});
+
 test("(b) chỉ một đoạn ngắn vượt: nền bị hạ ở đó, chỗ khác nhạc giữ đúng mức (V − khi_nghi_db)", () => {
-  // lời: tiếng ồn hồng nhỏ 0–4 s + sine 0,7 ở 1,9–2,5 s; chuông (mốc 2) to (muc_db 0) đè lên → vượt rõ ở 2,05–2,45 s
+  // lời: tiếng ồn hồng nhỏ 0–4 s + sine 0,7 ở 1,9–2,5 s; chuông (mốc 2, muc_db −5) đè lên → vượt rõ ở 2,05–2,45 s
   const a = makeProject({
-    amThanh: { duyet: "2026-11-24", nhac: { khi_nghi_db: 0 }, hieu_ung: { muc_db: 0 } }, nhacTone: 700,
-    loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.1:r=48000", "-f", "lavfi", "-i", "sine=f=1000:d=0.6:r=48000",
+    amThanh: { duyet: "2026-11-24", nhac: { khi_nghi_db: 0 }, hieu_ung: { muc_db: -5 } }, nhacTone: 700,
+    loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:a=0.1:r=48000:s=5", "-f", "lavfi", "-i", "sine=f=1000:d=0.6:r=48000",
       "-filter_complex", "[1:a]volume=5.6,adelay=1900:all=1[b];[0:a][b]amix=inputs=2:normalize=0:duration=first,apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]),
   });
   const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
@@ -573,7 +620,7 @@ test("clip không nhạc (cat.json music null, không --nhac): chỉ lớp hiệ
 });
 
 test("clip dài 62 s, nền phải hạ: không treo (PCM qua file tạm, không qua stdin), stem dài đúng", () => {
-  const a = makeProject({ duration: 62, amThanh: { duyet: "2026-11-24", nhac: { khi_nghi_db: 0 }, hieu_ung: { muc_db: 0 } }, nhacTone: 700, loi: sineLoi(0.79, 62) });
+  const a = makeProject({ duration: 62, sfxCaoTan: true, loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=60:c=pink:a=0.5:r=48000:s=3", "-af", "apad=whole_dur=62", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
   const t0 = Date.now();
   const r = spawnSync(process.execPath, [CLI, a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir], { encoding: "utf8", timeout: 240000, stdio: ["pipe", "pipe", "pipe"] });
   assert.equal(r.status, 0, `${r.stderr} ${r.error ?? ""} ${Date.now() - t0} ms`);
@@ -648,4 +695,55 @@ test("đối số đường dẫn bắt đầu bằng ~ được mở thành th�
   assert.equal(r.status, 0, r.stderr);
   assert.ok(existsSync(join(a.P, "data", "am-thanh.json")));
   assert.equal(JSON.parse(readFileSync(join(a.P, "data", "am-thanh.json"), "utf8")).hieu_ung.thu_muc, join(a.root, "am-thanh"));
+});
+
+/** Bản xuất thử (aac) như khuôn: lời + nhạc mờ (+ hiệu ứng). */
+function xuat(P, D, withSfx, out, { coNhac = true } = {}) {
+  const ins = ["-f", "wav", "-i", join(P, "media", "loi.wav"), ...(coNhac ? ["-i", join(P, "media", "nhac.mp3")] : []), ...(withSfx ? ["-f", "wav", "-i", join(P, "media", "hieu-ung.wav")] : [])];
+  const lab = ["[v]", ...(coNhac ? ["[m]"] : []), ...(withSfx ? [`[${coNhac ? 2 : 1}:a]`] : [])];
+  ff([...ins, "-filter_complex", `[0:a]pan=stereo|c0=c0|c1=c0,apad,atrim=0:${D}[v];${coNhac ? `[1:a]atrim=0:${D},afade=t=in:d=0.5,afade=t=out:st=${D - 1.5}:d=1.5[m];` : ""}${lab.join("")}amix=inputs=${lab.length}:normalize=0:duration=first`, "-c:a", "aac", "-b:a", "192k", out]);
+}
+
+test("--kiem-tieng: tiếng hiệu ứng bị lời che (bi_che) không tính là thiếu; không sự kiện nào nổi thì vẫn thoát 3", () => {
+  // lời ồn trắng to ngay từ giây 0 (che lướt@0), hiệu ứng nhỏ (muc_db −12); ở giây 6 hết lời nên tiếng ở đó nổi
+  const a = makeProject({ amThanh: { duyet: "2026-11-24", hieu_ung: { muc_db: -12 } },
+    loi: (f) => ff(["-f", "lavfi", "-i", "anoisesrc=d=4:c=white:a=0.45:r=48000:s=5", "-af", "apad=whole_dur=6", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", f]) });
+  const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
+  assert.equal(r.status, 0, r.stderr);
+  const co = join(a.root, "co.m4a"), khong = join(a.root, "khong.m4a");
+  xuat(a.P, 8, true, co);
+  xuat(a.P, 8, false, khong);
+  let k = run([a.P, "--kiem-tieng", co]);
+  assert.equal(k.status, 0, k.stdout);
+  const ev = lastJson(k.stdout).su_kien;
+  assert.equal(ev[0].loai, "luot");
+  assert.equal(ev[0].bi_che, true, JSON.stringify(ev[0]));
+  assert.ok(ev.every((e) => typeof e.bi_che === "boolean"));
+  assert.ok(ev.some((e) => e.co && !e.bi_che), k.stdout);
+  k = run([a.P, "--kiem-tieng", khong]);
+  assert.equal(k.status, 3, k.stdout);
+  assert.equal(lastJson(k.stdout).khong_su_kien_nao_noi, true);
+});
+
+test("am-thanh.json phiên bản 1 (có ha_them_db, không gioi_han, không dinh_luot): --kiem, --kiem-index, --kiem-tieng vẫn đọc được, không lệch vì phiên bản", () => {
+  const a = makeProject();
+  const r = run([a.P, "--nhac", a.nhac, "--hieu-ung-dir", a.dir]);
+  assert.equal(r.status, 0, r.stderr);
+  applyCat(a.P, lastJson(r.stdout).cat_json);
+  const jp = join(a.P, "data", "am-thanh.json");
+  const j = JSON.parse(readFileSync(jp, "utf8"));
+  const { gioi_han, dinh_loi_dbfs, ...v1 } = j;
+  v1.phien_ban = 1;
+  v1.nhac = { ...j.nhac, ha_them_db: 0 };
+  const { dinh_luot, ...hu } = j.hieu_ung;
+  v1.hieu_ung = { ...hu, ha_them_db: 0 };
+  writeFileSync(jp, JSON.stringify(v1, null, 2));
+  assert.equal(run([a.P, "--kiem"]).status, 0);
+  writeFileSync(join(a.P, "index.html"), `<audio\n  id="nhac"\n  src="media/nhac.mp3"\n  data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.5,"v":1}]}]}'\n></audio><audio\n  id="hieu-ung"\n  src="media/hieu-ung.wav"\n></audio>`);
+  assert.equal(run([a.P, "--kiem-index"]).status, 0);
+  const co = join(a.root, "co.m4a");
+  xuat(a.P, 8, true, co);
+  const k = run([a.P, "--kiem-tieng", co]);
+  assert.equal(k.status, 0, k.stdout);
+  assert.equal(lastJson(k.stdout).su_kien.length, 6);
 });
