@@ -31,6 +31,8 @@ Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã �
 | 8 | Làm nhiệm vụ trên hai kênh | `ti-tuong-tac` mỗi ngày đọc nhiệm vụ ở TikTok Studio và kế hoạch tuần của fanpage, báo còn thiếu gì và hạn nào, soạn sẵn nội dung cho nhiệm vụ cần đăng | Duyệt nội dung soạn sẵn; tự làm việc cần xác minh, điều khoản hay tiền |
 | 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
 
+Trước khi lên kế hoạch, trợ lý chạy một lệnh kiểm đầu vào (`scripts/kiem-dau-vao.mjs`) soát hết những gì bạn cần khai: tên kênh, lộ mặt hay chưa, câu chuyện, quy định công ty, từ cấm, nhạc, nơi đăng, các kết nối và bộ skill lấy từ nơi khác. Còn thiếu mục nào thì nó hỏi bạn đúng mục đó, và chưa soạn kế hoạch tháng.
+
 Tên kênh do bạn tự đặt lúc cài, cùng tên nhân vật, lời kêu gọi và màu của kênh. Chữ `ti-` ở đầu tên các skill và tác vụ chỉ là tên của bộ công cụ, không xuất hiện trong clip hay trên kênh của bạn; tên trong khuôn mẫu là tên hư cấu để xem thử.
 
 Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.

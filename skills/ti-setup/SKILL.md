@@ -15,6 +15,8 @@ Em nói với chủ kênh. Hỏi **mỗi lần một câu**, chờ trả lời r
 
 Không nhập mật khẩu, mã xác minh, token thay chủ kênh: chỉ chỗ để họ tự nhập. Không in token ra màn hình.
 
+**Tên của chủ kênh đi trước.** Mọi thứ chủ kênh nhìn thấy mang tên kênh họ đặt (`kenh.json.ten_kenh`): tên bảng điều hành, tên hiển thị của Google Sheet, tiêu đề tác vụ định kỳ (ví dụ "<tên kênh>: quét hằng ngày"), tên phiên làm việc, câu mở của tin nhắn Telegram. Không dùng tên mẫu của khuôn, và không lấy chữ `ti-` làm tên kênh; `ti-` chỉ nằm trong tên skill và mã tác vụ. Chưa có tên kênh thì hỏi trước khi tạo bất cứ thứ gì có tên.
+
 **Mẫu trước, hàng loạt sau.** Mỗi kiểu mới chủ kênh sẽ thấy hay nghe được làm **một mẫu** để chủ kênh duyệt trước khi làm hàng loạt (hợp đồng, mục "Mẫu đầu tiên"): phong cách và nhận diện (bước 9), cách cắt lời và mức nhạc (bước 10–11), clip đầu tiên (bước 11), bìa đầu tiên của mỗi kiểu, clip chỉ có giọng đầu tiên (người que). Mỗi lần chủ kênh duyệt một mẫu trong lúc cài đặt, nối một dòng tab `Nhật ký`: `Vai` = `ti-setup`, `Việc` = `mau_duyet`, `Ghi chú` = khoá của kiểu đó. Mẫu nào chưa duyệt lúc cài đặt thì Điều phối sẽ dừng clip đầu tiên mang kiểu đó để chủ kênh duyệt.
 
 ## Bước 0: Bảng tài khoản và quyền (đọc cho chủ kênh trước khi bắt đầu)
@@ -281,6 +283,23 @@ Nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm 
 
 **Kiểm:** sáu tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
 
+## Bước 12e: Kiểm đầu vào
+
+Trước khi sang lên kế hoạch, soát lại một lượt mọi thứ chủ kênh phải khai, kể cả bộ skill lấy từ nơi khác:
+
+```bash
+node "REPO/scripts/kiem-dau-vao.mjs"
+```
+
+Lệnh chỉ đọc. Nó in từng mục là Có, THIẾU hay Trợ lý tự kiểm, kèm câu hỏi để hỏi chủ kênh và bước của skill này lo mục đó.
+
+1. Mục THIẾU: hỏi chủ kênh đúng câu hỏi lệnh in ra, mỗi lần một câu, rồi quay lại bước ghi bên cạnh để làm cho xong. Không tự điền thay họ.
+2. Mục Trợ lý tự kiểm (connector, Composio, Claude in Chrome, tác vụ định kỳ, bảng điều hành): máy không tự kiểm được, em kiểm bằng công cụ của phiên rồi mới coi là có. Chưa kiểm được thì nói rõ là chưa.
+3. Ghi kết quả vào tab `Việc đã giao` của Sheet (mỗi mục chưa có một dòng, cột `Cần anh làm` là câu hỏi), để bảng điều hành hiện cho chủ kênh thấy còn thiếu gì.
+4. Chạy lại tới khi lệnh thoát mã 0. Mục không bắt buộc còn thiếu thì nói rõ hệ quả (ví dụ chưa có phần chăm sóc kênh, chưa có tin Telegram) và để chủ kênh quyết.
+
+**Kiểm:** lệnh thoát mã 0, và mọi mục Trợ lý tự kiểm em đã kiểm bằng công cụ, có bằng chứng.
+
 ## Bước 13: Bảng kiểm giai đoạn 1
 
 Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (lệnh đã chạy và kết quả), không có bằng chứng thì ghi "Chưa".
@@ -302,6 +321,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.11 | Hai file nhạc trong `nhac/` đọc được, và khác nhau (lệnh so `sha256` ra mã 0) | | |
 | 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
 | 1.13 | Năm tác vụ định kỳ đã tạo | | |
+| 1.13b | `kiem-dau-vao.mjs` thoát mã 0; các mục Trợ lý tự kiểm đã kiểm có bằng chứng | | |
 | 1.14 | Dashboard chung mở được, hai phần, `check` là `passed` | | |
 | 1.15 | `tuong-tac.json` đủ, mẫu giọng comment đã duyệt, tác vụ `ti-tuong-tac-hang-ngay` chạy thử không kẹt | | |
 | 1.16 | Sáu tác vụ đã cấp quyền trước; bốn phiên làm việc đã tạo; chủ kênh đã nghe lịch hằng ngày | | |

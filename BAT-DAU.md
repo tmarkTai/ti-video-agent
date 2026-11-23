@@ -67,7 +67,9 @@ Lần đầu trên máy mới nó sẽ báo thiếu skill HyperFrames (bộ skil
 
 Nạp skill `ti-setup` (phiên đang mở chưa thấy skill mới thì đọc thẳng `~/VideoAgent/repo/skills/ti-setup/SKILL.md`) và làm hết các bước của nó, dùng `~/VideoAgent/y-tuong-kenh.md` làm gợi ý cho các câu hỏi. Skill đó xin họ hai thứ chỉ họ có: câu chuyện của họ (bước 8) và quy định của công ty họ về việc đăng bài trên mạng (bước 8b); không bỏ qua bước nào, và không tự điền thay họ. Skill tự dừng ở từng mẫu cần họ duyệt: hồ sơ nhân vật, bản ghi quy định, bảng phong cách, clip thử, giọng comment, dashboard.
 
-**Xong khi:** bảng kiểm giai đoạn 1 của `ti-setup` mọi dòng là "Xong" hoặc "Không áp dụng", và họ đã duyệt clip thử.
+Cuối mốc này chạy `node ~/VideoAgent/repo/scripts/kiem-dau-vao.mjs`: lệnh soát hết thông tin họ phải khai trước khi lên kế hoạch và in câu hỏi cho từng mục còn thiếu. Hỏi họ đúng các câu đó, mỗi lần một câu.
+
+**Xong khi:** bảng kiểm giai đoạn 1 của `ti-setup` mọi dòng là "Xong" hoặc "Không áp dụng", lệnh kiểm đầu vào thoát mã 0, và họ đã duyệt clip thử.
 
 ## Mốc 7: Các phiên làm việc
 

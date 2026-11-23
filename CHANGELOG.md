@@ -1,5 +1,12 @@
 # Ghi chú thay đổi
 
+## 1.4.0 (2026-11-24)
+
+- Thêm lệnh **kiểm đầu vào** `scripts/kiem-dau-vao.mjs` (chỉ đọc): soát mọi thứ chủ kênh phải khai trước khi lên kế hoạch, kể cả bộ skill lấy từ nơi khác; in câu hỏi cho từng mục thiếu; mã 0 khi đủ.
+- `ti-setup` bước 12e chạy lệnh đó và ghi mục thiếu lên bảng điều hành; Biên kịch không soạn kế hoạch tháng mới khi còn thiếu mục bắt buộc.
+- Luật "tên của chủ kênh đi trước": mọi thứ chủ kênh nhìn thấy mang tên kênh họ đặt.
+- Tài liệu: tên kênh do người dùng tự đặt; tiền tố `ti-` chỉ là tên bộ công cụ.
+
 ## 1.3.0 (2026-11-24)
 
 - README và trang tổng quan mở đầu bằng bảng **chín việc bộ này làm**, mỗi việc ghi skill lo và phần của chủ kênh.

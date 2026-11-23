@@ -54,7 +54,7 @@ Người chưa vào được repo thì chưa đọc được trang này; phần 
 | 8. Dashboard chung và phần chăm sóc kênh | Trợ lý tạo, bạn duyệt giọng comment | 20 phút | Dashboard mở được, có hai phần |
 | 9. Lịch tự chạy và các phiên làm việc | Trợ lý tạo, bạn bấm cho phép lần đầu | 20 phút | Mỗi tác vụ chạy thử một lần không kẹt |
 
-Bước 3 trở đi do skill `ti-setup` dẫn. Bước nào chưa đạt thì dừng ở đó; không nhảy bước.
+Bước 3 trở đi do skill `ti-setup` dẫn. Cuối buổi, trợ lý chạy lệnh kiểm đầu vào (`scripts/kiem-dau-vao.mjs`): nó soát lại mọi thông tin bạn cần khai, hỏi bạn những mục còn thiếu, và ghi các mục đó lên bảng điều hành. Mọi thứ bạn nhìn thấy (bảng điều hành, bảng kế hoạch, tin nhắn) mang tên kênh bạn đặt. Bước nào chưa đạt thì dừng ở đó; không nhảy bước.
 
 ## Sau buổi cài
 

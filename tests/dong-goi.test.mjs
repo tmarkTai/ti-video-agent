@@ -223,9 +223,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.3.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.3.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.3\.0 /m);
+test("phiên bản 1.4.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.4.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.4\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -397,4 +397,19 @@ test("tài liệu nói rõ tên kênh do người dùng tự đặt; tiền tố
   for (const f of ["README.md", "docs/gui-nguoi-mua.md"]) assert.match(read(f), /Tên kênh do bạn tự đặt/, f);
   assert.match(read("README.md"), /`ti-`[^\n]*chỉ là tên của bộ công cụ/);
   assert.match(read("skills/ti-setup/SKILL.md"), /tên kênh[^\n]*chủ kênh tự đặt/i);
+});
+
+test("kiểm đầu vào được nối vào cài đặt, lối vào cho Claude mới và biên kịch: thiếu mục bắt buộc thì chưa lên kế hoạch tháng", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  assert.match(s, /## Bước 12e: Kiểm đầu vào/);
+  const b = s.slice(s.indexOf("## Bước 12e"), s.indexOf("## Bước 13"));
+  for (const w of ["scripts/kiem-dau-vao.mjs", "Trợ lý tự kiểm", "mã 0", "**Kiểm:**", "Việc đã giao"]) assert.ok(b.includes(w), `bước 12e thiếu: ${w}`);
+  assert.match(read("skills/ti-bien-kich/SKILL.md"), /kiem-dau-vao\.mjs[^\n]*write_plan|write_plan[^\n]*kiem-dau-vao\.mjs/);
+  for (const f of ["BAT-DAU.md", "README.md", "docs/chuan-bi-va-cai-dat.md"]) assert.ok(read(f).includes("kiem-dau-vao.mjs"), `${f} chưa nhắc lệnh kiểm đầu vào`);
+});
+
+test("thứ chủ kênh nhìn thấy mang tên kênh họ đặt, không mang tên mẫu hay tên bộ công cụ", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  assert.match(s, /\*\*Tên của chủ kênh đi trước\.\*\*/);
+  for (const w of ["tiêu đề tác vụ định kỳ", "tên phiên", "bảng điều hành", "tin nhắn"]) assert.ok(s.includes(w), `luật tên thiếu: ${w}`);
 });
