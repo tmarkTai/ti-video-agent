@@ -15,6 +15,24 @@ Tám vai trợ lý (mỗi vai một skill): Cài đặt, Điều phối, Biên k
 
 Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay follow, đăng comment chưa duyệt, chạy quảng cáo, tự hẹn giờ TikTok bằng script (trái Điều khoản TikTok, chỉ bật khi bạn tự chọn), tạo giọng AI, xoá clip gốc.
 
+## Chín việc bộ này làm
+
+| # | Việc | Trợ lý (skill) làm | Bạn làm |
+|---|---|---|---|
+| 1 | Lên ý tưởng | `ti-setup` hỏi để bạn kể ra câu chuyện và ý tưởng kênh; `ti-bien-kich` dựng đường dây truyện cho cả tháng | Kể, rồi duyệt |
+| 2 | Tạo khuôn và cách dựng | `ti-setup` lập bảng phong cách, màu, chữ, bìa, người que từ gu của bạn và clip bạn thích | Chọn và duyệt một lần |
+| 3 | Viết kịch bản | `ti-bien-kich` viết kế hoạch tháng, kịch bản, câu mở, caption, danh sách cảnh cần quay | Duyệt kế hoạch |
+| 4 | Clip mẫu khi chưa có clip thô | `ti-setup` cho xem khuôn chạy với hình giả, rồi dựng một clip thật từ một đoạn ghi âm của bạn, hình là người que | Thu 30 đến 60 giây giọng bằng điện thoại |
+| 5 | Nhận clip thô, dựng lại theo khuôn chung | `ti-phan-canh` chép lời và xếp cảnh; `ti-dung` cắt, làm sạch giọng, phụ đề, tiêu đề, che vùng nhạy cảm | Quay và thả clip vào thư mục |
+| 6 | Sản xuất clip cuối | `ti-kiem-duyet` rà bản nháp và bản cuối; ra `clip.mp4`, ảnh bìa, caption | Trả lời khi clip bị dừng hỏi |
+| 7 | Đăng lên hai kênh | `ti-dang-bai` tự hẹn giờ Reels lên fanpage; TikTok theo cách bạn chọn lúc cài: bạn tự hẹn từ gói đăng, hoặc trợ lý tự hẹn qua Chrome | Chọn cách đăng TikTok |
+| 8 | Làm nhiệm vụ trên hai kênh | `ti-tuong-tac` mỗi ngày đọc nhiệm vụ ở TikTok Studio và kế hoạch tuần của fanpage, báo còn thiếu gì và hạn nào, soạn sẵn nội dung cho nhiệm vụ cần đăng | Duyệt nội dung soạn sẵn; tự làm việc cần xác minh, điều khoản hay tiền |
+| 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
+
+Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.
+
+Về việc 7: TikTok cấm tự động hoá tài khoản bằng script, nên để trợ lý tự hẹn giờ TikTok là bạn tự chọn và tự chịu rủi ro; mặc định là bạn hẹn tay, vài phút mỗi clip. Về việc 9: trợ lý không bấm like hay follow, vì thao tác đó do máy bấm bị nền tảng loại.
+
 ## Giới hạn cần biết
 
 - **Không thay quy định của công ty bạn.** Bộ này chặn sẵn con số thu nhập, lời hứa kết quả, tài liệu nội bộ, và những tên bạn khai là cấm. Quy định riêng của công ty thì lúc cài trợ lý xin bạn văn bản, hoặc hỏi bạn tám câu; điều nào chưa rõ bị coi như cấm cho tới khi bạn hỏi được công ty.

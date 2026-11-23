@@ -68,7 +68,7 @@ Hỏi lần lượt, mỗi câu một tin:
 2. Tên fanpage Facebook (để chọn trang ở bước 5).
 3. Thư mục tài liệu riêng của kênh (`docsDir`), nên nằm trong Drive tìm ở bước 2. Nó chứa `ho-so-nhan-vat.md`, `bang-phong-cach.md`, `kenh.json`, `nhac/`, và tuỳ chọn `am-thanh/` (tiếng hiệu ứng, Bước 10), `mat-chu-kenh/` (ảnh mặt chủ kênh để Kiểm duyệt nhận ra), `template/` (khuôn dựng riêng của kênh).
 4. Thư mục media trên Drive (`driveMedia`): nơi chứa `Video thô`, `Video mẫu`, `Xuất ra`.
-5. Giai đoạn hiện tại: `an_danh` (chưa lộ mặt: mọi khung có mặt chủ kênh bị che hoặc bị gắn cờ) hay `lo_dien`.
+5. Lộ mặt hay không (`phase`): chủ kênh chọn theo ý tưởng kênh của họ, bộ cài không đặt luật nào. `lo_dien` = lộ mặt, không che. `an_danh` = chưa lộ mặt: mọi khung có mặt chủ kênh bị che hoặc bị gắn cờ, hình thay bằng người que. Nói rõ đổi lúc nào cũng được. Họ chưa quyết thì ghi `an_danh` (lỡ che thừa sửa được, lỡ lộ mặt thì không).
 6. Giờ đăng TikTok (`postTimeTiktok`, mặc định `20:00`), giờ đăng Facebook (`postTimeFacebook`, mặc định `12:00`), Facebook đăng sau TikTok mấy ngày (`fbDelayDays`, mặc định `1`), và các ngày đăng trong tuần (mặc định thứ Hai–Sáu = `[1,2,3,4,5]`). Nói rõ: các giờ mặc định là giả thuyết khởi đầu của nghiên cứu kênh (các kênh đo được không cho thấy giờ nào thắng rõ), xem lại sau 15 clip ở báo cáo tuần.
 7. Hashtag riêng của kênh (`channelHashtag`, ví dụ `#tenkenh`): có trong mọi clip. Nhờ chủ kênh tìm thử trên TikTok xem đã có ai dùng chưa.
 8. Từ cấm (`bannedTerms`): tên công ty, sản phẩm, thương hiệu không được nhắc. Số tiền, "cam kết", "chắc chắn", "lương" đã bị chặn sẵn. **Không được để trống**: danh sách trống thì Kiểm duyệt gắn cờ 8 cho mọi clip và không clip nào tự đăng. Chủ kênh nói "không có" thì hỏi lại tên nơi làm, sản phẩm, đối tác.
@@ -231,6 +231,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 ## Bước 11: Clip thử (dòng luồng 2)
 
 1. Nhờ chủ kênh thả một clip có lời nói vào `<driveMedia>/Video thô/`. Giữ `tu_dang` = `tắt`.
+   **Chưa có clip thô nào:** nhờ họ thu bằng điện thoại một đoạn ghi âm 30 đến 60 giây, kể một chuyện trong hồ sơ nhân vật bằng lời mình (file `.m4a`, `.mp3` hay `.wav`), rồi thả vào cùng thư mục đó. Clip mẫu sẽ là clip chỉ có giọng, hình do người que kể. Không dùng giọng máy, không lấy cảnh của người khác.
 2. Nạp skill `ti-dieu-phoi`, chạy `hang-ngay`. Clip đi luồng 2: Phân cảnh gom, Biên kịch tạo dòng kế hoạch mới (ô `Duyệt` trống) và dòng `Tiến độ` ở `Chờ anh`, cờ 6, `Chờ vì` = `ke_hoach`.
 3. Chủ kênh đọc dòng đó và ghi `Duyệt` ở cột `Duyệt` của tab `Kế hoạch tháng`. Đây là duyệt riêng từng dòng: Luật cứng 3 của Điều phối cho dòng luồng 2 đã duyệt riêng đi tiếp dù tháng chưa khoá.
 4. Chạy lại `hang-ngay` tới khi có `Bản nháp`, `File cuối`. Đây là mẫu `clip_dau` (và mẫu bìa, cách cắt lời của nó): dòng dừng ở `Chờ anh`, `Chờ vì` = `kiem_duyet` dù không có cờ. Đưa chủ kênh `xem-nhanh.mp4` và `cover.jpg` trong thư mục `Xuất ra` của mã; chủ kênh nghe kỹ cách cắt lời và mức nhạc, rồi trả lời ở `Anh quyết` theo `Câu hỏi`.

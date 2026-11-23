@@ -223,9 +223,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.2.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.2.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.2\.0 /m);
+test("phiên bản 1.3.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.3.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.3\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -370,4 +370,25 @@ test("khai mở hỏi kiểu nội dung chủ kênh muốn và nói thẳng ki�
 test("tài liệu cho người mua nói rõ lúc cài sẽ xin quy định công ty", () => {
   for (const f of ["docs/chuan-bi-va-cai-dat.md", "docs/gui-nguoi-mua.md", "BAT-DAU.md"]) assert.match(read(f), /quy định/i, f);
   assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Quy định của công ty/);
+});
+
+test("README và trang tổng quan liệt kê đủ chín việc bộ này làm, mỗi việc chỉ ra skill lo việc đó", () => {
+  for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md"]) {
+    const t = read(f);
+    const a = t.indexOf("## Chín việc bộ này làm");
+    assert.ok(a >= 0, `${f} thiếu mục Chín việc bộ này làm`);
+    const rows = [...t.slice(a, t.indexOf("\n## ", a + 5)).matchAll(/^\| *(\d) *\|[^\n]*`ti-[a-z-]+`/gm)].map((m) => Number(m[1]));
+    assert.deepEqual(rows, [1, 2, 3, 4, 5, 6, 7, 8, 9], f);
+  }
+});
+
+test("lộ mặt hay không là lựa chọn của chủ kênh, không phải luật của bộ cài", () => {
+  for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md", "docs/gui-nguoi-mua.md"]) assert.match(read(f), /Lộ mặt hay không là (do )?bạn chọn/, f);
+  assert.match(read("skills/ti-setup/SKILL.md"), /5\. Lộ mặt hay không[^\n]*theo ý tưởng kênh của họ/);
+});
+
+test("clip mẫu làm được khi chưa có clip thô: chỉ cần một đoạn ghi âm", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  const b = s.slice(s.indexOf("## Bước 11"), s.indexOf("## Bước 12"));
+  for (const w of ["Chưa có clip thô", "ghi âm", "người que"]) assert.ok(b.includes(w), `bước 11 thiếu: ${w}`);
 });

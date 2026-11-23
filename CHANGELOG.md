@@ -1,5 +1,11 @@
 # Ghi chú thay đổi
 
+## 1.3.0 (2026-11-24)
+
+- README và trang tổng quan mở đầu bằng bảng **chín việc bộ này làm**, mỗi việc ghi skill lo và phần của chủ kênh.
+- Lộ mặt hay không là lựa chọn của chủ kênh theo ý tưởng kênh; bộ cài không đặt luật.
+- Clip mẫu làm được khi chưa có clip thô: chỉ cần một đoạn ghi âm, hình là người que.
+
 ## 1.2.0 (2026-11-24)
 
 - `ti-setup` thêm bước 8b **Quy định của công ty**: xin văn bản quy định của nơi chủ kênh làm, chưa có thì hỏi tám câu, ghi `<docsDir>/quy-dinh-cong-ty.md` (Cấm, Phải có, Phải xin duyệt trước, Chưa rõ). Điều chưa rõ coi như cấm.

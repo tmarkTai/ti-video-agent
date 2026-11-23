@@ -17,6 +17,24 @@ Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code,
 Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
 ```
 
+## Chín việc bộ này làm
+
+| # | Việc | Trợ lý (skill) làm | Bạn làm |
+|---|---|---|---|
+| 1 | Lên ý tưởng | `ti-setup` hỏi để bạn kể ra câu chuyện và ý tưởng kênh; `ti-bien-kich` dựng đường dây truyện cho cả tháng | Kể, rồi duyệt |
+| 2 | Tạo khuôn và cách dựng | `ti-setup` lập bảng phong cách, màu, chữ, bìa, người que từ gu của bạn và clip bạn thích | Chọn và duyệt một lần |
+| 3 | Viết kịch bản | `ti-bien-kich` viết kế hoạch tháng, kịch bản, câu mở, caption, danh sách cảnh cần quay | Duyệt kế hoạch |
+| 4 | Clip mẫu khi chưa có clip thô | `ti-setup` cho xem khuôn chạy với hình giả, rồi dựng một clip thật từ một đoạn ghi âm của bạn, hình là người que | Thu 30 đến 60 giây giọng bằng điện thoại |
+| 5 | Nhận clip thô, dựng lại theo khuôn chung | `ti-phan-canh` chép lời và xếp cảnh; `ti-dung` cắt, làm sạch giọng, phụ đề, tiêu đề, che vùng nhạy cảm | Quay và thả clip vào thư mục |
+| 6 | Sản xuất clip cuối | `ti-kiem-duyet` rà bản nháp và bản cuối; ra `clip.mp4`, ảnh bìa, caption | Trả lời khi clip bị dừng hỏi |
+| 7 | Đăng lên hai kênh | `ti-dang-bai` tự hẹn giờ Reels lên fanpage; TikTok theo cách bạn chọn lúc cài: bạn tự hẹn từ gói đăng, hoặc trợ lý tự hẹn qua Chrome | Chọn cách đăng TikTok |
+| 8 | Làm nhiệm vụ trên hai kênh | `ti-tuong-tac` mỗi ngày đọc nhiệm vụ ở TikTok Studio và kế hoạch tuần của fanpage, báo còn thiếu gì và hạn nào, soạn sẵn nội dung cho nhiệm vụ cần đăng | Duyệt nội dung soạn sẵn; tự làm việc cần xác minh, điều khoản hay tiền |
+| 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
+
+Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.
+
+Về việc 7: TikTok cấm tự động hoá tài khoản bằng script, nên để trợ lý tự hẹn giờ TikTok là bạn tự chọn và tự chịu rủi ro; mặc định là bạn hẹn tay, vài phút mỗi clip. Về việc 9: trợ lý không bấm like hay follow, vì thao tác đó do máy bấm bị nền tảng loại.
+
 ## Hệ thống có gì
 
 | Phần | Trợ lý làm | Bạn làm |
