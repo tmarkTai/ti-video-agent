@@ -15,6 +15,12 @@ Tám vai trợ lý (mỗi vai một skill): Cài đặt, Điều phối, Biên k
 
 Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay follow, đăng comment chưa duyệt, chạy quảng cáo, tự hẹn giờ TikTok bằng script (trái Điều khoản TikTok, chỉ bật khi bạn tự chọn), tạo giọng AI, xoá clip gốc.
 
+## Giới hạn cần biết
+
+- **Không thay quy định của công ty bạn.** Bộ này chặn sẵn con số thu nhập, lời hứa kết quả, tài liệu nội bộ, và những tên bạn khai là cấm. Quy định riêng của công ty thì bạn phải tự hỏi và khai cho trợ lý.
+- **Không cam kết lượt xem.** Thuật toán của TikTok và Facebook không công khai. Các luật nội dung trong bộ này dựa trên điều nền tảng công bố, số đo trên kênh cùng dạng và giả thuyết để thử; từng luật dựa trên gì ghi ở [Cơ sở của các luật nội dung](co-so-noi-dung.md).
+- **Câu chuyện là của bạn.** Trợ lý hỏi để bạn kể ra, và chỉ viết từ những gì bạn kể; nó không bịa chi tiết đời bạn.
+
 ## Chi phí
 
 Giá kiểm ngày 22/11/2026, quy đổi 26.000 đ mỗi USD. Số liệu gốc ở [chi-phi.json](chi-phi.json); giá do các hãng đặt và có thể đổi, mở link từng khoản để xem giá hôm bạn mua.

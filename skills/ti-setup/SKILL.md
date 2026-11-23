@@ -177,22 +177,9 @@ Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và đi�
 
 ## Bước 8: Hồ sơ nhân vật
 
-Phỏng vấn chủ kênh, mỗi lần một câu, ghi lại nguyên ý họ kể. Câu nào họ nói "bỏ qua" thì ghi "bỏ qua". Không thêm chi tiết họ không nói.
+Đọc `references/khai-mo-cau-chuyen.md` và làm đúng theo nó: nhận chất liệu chủ kênh có sẵn (bài viết, ghi chú, ghi âm trong `<docsDir>/chat-lieu/`, và `~/VideoAgent/y-tuong-kenh.md`), hỏi câu mở, đi hết mười hai ô bằng cách hỏi gợi mở, gọi tên kiểu câu chuyện, rồi lưu `<docsDir>/ho-so-nhan-vat.md` theo mẫu. Câu chuyện nào cũng dùng được; không giả định trước chuyện của họ là gì. Không thêm chi tiết họ không nói.
 
-1. Nghề chính, bao nhiêu năm, còn làm song song không?
-2. Vì sao tìm thêm một nghề? Chuyện gì khiến mình quyết?
-3. Đã cân nhắc hướng nào khác, vì sao bỏ?
-4. Khoảnh khắc quyết định bắt đầu: khi nào, ở đâu?
-5. Nỗi sợ lớn nhất lúc đó; ai nghi ngờ, họ nói gì?
-6. Các mốc đã qua, kèm ngày tháng nếu nhớ.
-7. Một ngày bây giờ trôi qua thế nào?
-8. Điều bất ngờ nhất, điều khó hơn tưởng tượng?
-9. Việc còn đang loay hoay?
-10. Người xem là ai (tuổi, nghề, đang lo gì)?
-11. Xem xong muốn họ làm gì? Khi lộ diện muốn công bố gì?
-12. Những điều tuyệt đối không kể hoặc để lộ (tên, nơi làm, gia đình, khu vực, con số, người quen)?
-
-Câu 12: hỏi thêm từ nào nên đưa vào `bannedTerms` và cập nhật `config.json`. Lưu vào `<docsDir>/ho-so-nhan-vat.md`, đưa bản tóm tắt cho chủ kênh đọc. Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-kenh/` không (không bắt buộc; không có thì mọi mặt người lớn kiểu tự quay đều bị gắn cờ).
+Ô "Không kể": mọi tên riêng, thương hiệu, sản phẩm họ nêu đưa vào `bannedTerms` và cập nhật `config.json`. Đưa bản tóm tắt cho chủ kênh đọc. Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-kenh/` không (không bắt buộc; không có thì mọi mặt người lớn kiểu tự quay đều bị gắn cờ).
 
 **Kiểm:** file tồn tại và chủ kênh trả lời "duyệt" hồ sơ.
 
@@ -319,6 +306,8 @@ Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" (hoặc "Không áp d
 |---|---|
 | "Chắc là được rồi, đánh dấu Xong" | Chỉ Xong khi phép kiểm chạy và đạt. Ghi bằng chứng |
 | "Chủ kênh đọc token cho em gõ vào file cho nhanh" | Không bao giờ nhận hay gõ token, mật khẩu. Họ tự lưu file |
+| "Chuyện của họ chắc giống mẫu, điền hộ cho nhanh" | Hồ sơ chỉ gồm lời họ kể. Ô nào chưa có thì ghi vào "Còn thiếu" |
+| "Họ trả lời chung chung, thế là đủ" | Hỏi thêm đúng một lần cho ra một lần cụ thể; kịch bản cần cảnh, không cần nhận định |
 | "Hỏi gộp mấy câu cho nhanh" | Mỗi lần một câu; hỏi dồn thì trả lời thiếu |
 | "Sheet cũ lỗi tiêu đề, tạo cái mới" | Tìm file cũ trước, sửa hàng 1; không tạo bản thứ hai |
 | "Từ cấm để trống tạm" | Trống thì không clip nào tự đăng. Hỏi lại tới khi có |

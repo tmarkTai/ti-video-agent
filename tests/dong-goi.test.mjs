@@ -38,6 +38,8 @@ const DOCS = [
   "dashboard/README.md",
   "uninstall.sh",
   "docs/gui-nguoi-mua.md",
+  "docs/co-so-noi-dung.md",
+  "skills/ti-setup/references/khai-mo-cau-chuyen.md",
 ];
 
 test("bộ đóng gói có đủ file người mới cần", () => {
@@ -220,9 +222,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.0.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.0.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.0\.0 /m);
+test("phiên bản 1.1.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.1.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.1\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -286,4 +288,47 @@ test("không tài liệu nào nhắc phiên không tồn tại", () => {
   for (const f of DOCS.filter((d) => d.endsWith(".md")).concat("README.md")) {
     for (const m of read(f).matchAll(/phiên "?(Điều hành|Cài đặt|Ý tưởng và kế hoạch|Dựng và đăng|Chăm sóc kênh)"?/g)) assert.ok(names.includes(m[1]), `${f}: phiên ${m[1]}`);
   }
+});
+
+test("không skill, tài liệu hay mẫu nào giả định sẵn câu chuyện của người dùng là chuyện đổi nghề", () => {
+  const bad = [];
+  for (const f of tracked()) {
+    if (!/^(skills|docs|examples)\/|^(README|BAT-DAU)\.md$/.test(f) || !/\.(md|json)$/.test(f)) continue;
+    const m = read(f).match(/thêm một nghề|nghề thứ hai|đổi nghề/i);
+    if (m) bad.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("khai mở câu chuyện: nhận chất liệu có sẵn, mười hai ô trung tính, luật hỏi gợi mở, mẫu hồ sơ", () => {
+  const t = read("skills/ti-setup/references/khai-mo-cau-chuyen.md");
+  for (const h of ["## Chất liệu có sẵn", "## Câu mở", "## Mười hai ô", "## Hỏi gợi mở", "## Kiểu câu chuyện", "## Mẫu hồ sơ"]) assert.ok(t.includes(h), `thiếu mục ${h}`);
+  const o = t.slice(t.indexOf("## Mười hai ô"), t.indexOf("## Hỏi gợi mở"));
+  assert.equal([...o.matchAll(/^\| *\d+ *\|/gm)].length, 12, "đúng mười hai ô");
+  for (const w of ["chat-lieu", "transcribe.mjs", "mỗi lần một câu", "Không thêm chi tiết", "bỏ qua", "một lần cụ thể", "nhắc lại", "bannedTerms"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+  const mau = t.slice(t.indexOf("## Mẫu hồ sơ"));
+  for (const w of ["Kiểu câu chuyện", "Người xem", "Không kể", "Còn thiếu"]) assert.ok(mau.includes(w), `mẫu hồ sơ thiếu: ${w}`);
+});
+
+test("ti-setup bước 8 dẫn tới bài khai mở và vẫn kiểm hồ sơ được duyệt", () => {
+  const t = read("skills/ti-setup/SKILL.md");
+  const b = t.slice(t.indexOf("## Bước 8"), t.indexOf("## Bước 9"));
+  for (const w of ["references/khai-mo-cau-chuyen.md", "ho-so-nhan-vat.md", "bannedTerms", "**Kiểm:**", "y-tuong-kenh.md"]) assert.ok(b.includes(w), `bước 8 thiếu: ${w}`);
+});
+
+test("cơ sở nội dung: mỗi luật có nhãn độ tin cậy, có mục chưa kiểm chứng, có nguồn và ngày kiểm, không nêu tên kênh nào", () => {
+  const t = read("docs/co-so-noi-dung.md");
+  const luat = t.slice(t.indexOf("## Các luật"), t.indexOf("## Chưa kiểm chứng")).split("\n").filter((l) => l.startsWith("- "));
+  assert.ok(luat.length >= 10, `có ${luat.length} luật`);
+  for (const l of luat) assert.match(l, /\[(Nền tảng nói|Đo được|Bên thứ ba|Giả thuyết)[^\]]*\]/, `luật thiếu nhãn: ${l.slice(0, 60)}`);
+  assert.match(t, /## Chưa kiểm chứng/);
+  assert.ok([...t.slice(t.indexOf("## Nguồn")).matchAll(/https:\/\//g)].length >= 8, "ít nhất 8 nguồn");
+  assert.match(t, /kiểm ngày \d{2}\/\d{2}\/\d{4}/);
+  assert.doesNotMatch(t, /@[a-z0-9_.]{4,}/i);
+});
+
+test("thư gửi người mua nói thẳng hai giới hạn: không thay quy định công ty, không cam kết lượt xem", () => {
+  const t = read("docs/gui-nguoi-mua.md");
+  assert.match(t, /quy định của công ty/);
+  assert.match(t, /không cam kết lượt xem/);
 });

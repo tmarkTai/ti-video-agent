@@ -1,5 +1,11 @@
 # Ghi chú thay đổi
 
+## 1.1.0 (2026-11-24)
+
+- `ti-setup` bước 8 thành **khai mở câu chuyện**: nhận chất liệu chủ kênh có sẵn (bài viết, ghi chú, ghi âm), hỏi gợi mở qua mười hai ô trung tính, gọi tên kiểu câu chuyện. Không còn giả định câu chuyện nào trước.
+- Thêm `docs/co-so-noi-dung.md`: các luật nội dung đang dùng, mỗi luật ghi rõ là nền tảng nói, đo được, bên thứ ba hay giả thuyết, kèm nguồn.
+- Thư gửi người mua và trang tổng quan nói thẳng hai giới hạn: không thay quy định của công ty người dùng, không cam kết lượt xem.
+
 ## 1.0.0 (2026-11-22)
 
 Bản đóng gói đầu tiên để giao cho người dùng mới.

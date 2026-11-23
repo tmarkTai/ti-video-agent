@@ -1,7 +1,7 @@
 {
   "tiktok": "@PLACEHOLDER_TEN_TIKTOK",
   "facebook_page": "PLACEHOLDER_TEN_FANPAGE",
-  "ngach": "PLACEHOLDER: một câu tả ngách kênh, ví dụ người đi làm tìm thêm một nghề",
+  "ngach": "PLACEHOLDER: một câu tả ngách kênh, ví dụ người đi làm kể chuyện học một việc mới",
   "tu_khoa_tim": ["PLACEHOLDER từ khoá 1", "PLACEHOLDER từ khoá 2", "PLACEHOLDER từ khoá 3"],
   "giong_comment": "Một câu ngắn, vui, tự nhiên như người thật lướt kênh, bám vào một chi tiết cụ thể trong clip, kết thúc bằng một emoji. Không khuyên bảo, không bổ sung kiến thức, không đúc kết bài học, không nhắc sản phẩm hay quyền lợi.",
   "mau_comment_da_duyet": [],

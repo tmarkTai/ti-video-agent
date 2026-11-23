@@ -25,7 +25,7 @@ Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã �
 | Chăm sóc kênh | Đọc trang quản trị, tìm clip cùng ngách, soạn comment, đăng comment đã duyệt | Duyệt comment, tự bấm like |
 | Dashboard chung | Ghi mọi việc đã làm và việc đang chờ bạn | Mở xem, bấm duyệt |
 
-Chi tiết: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md).
+Chi tiết: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md). Câu chuyện nào cũng làm được kênh: lúc cài, trợ lý hỏi để bạn kể ra chuyện của mình, và nhận cả bài viết hay ghi âm bạn có sẵn. Bộ này không thay quy định của công ty bạn và không cam kết lượt xem; các luật nội dung dựa trên gì ghi ở [Cơ sở của các luật nội dung](docs/co-so-noi-dung.md).
 
 ## Chi phí
 

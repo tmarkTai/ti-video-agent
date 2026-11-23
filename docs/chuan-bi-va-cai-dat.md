@@ -10,6 +10,7 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 - [ ] Điện thoại quay video dọc, nên có micro cài áo hoặc tai nghe có mic.
 - [ ] Hai bài nhạc không lời bạn có quyền dùng: một bài êm, một bài sáng.
 - [ ] Ý tưởng kênh, nói được trong vài câu: kênh kể chuyện của ai, cho ai xem, để làm gì.
+- [ ] Nếu có: bài viết, ghi chú hay ghi âm bạn từng kể về mình. Trợ lý đọc trước rồi chỉ hỏi phần còn thiếu.
 - [ ] Danh sách điều công ty bạn cấm nói trên mạng (tên sản phẩm, cam kết thu nhập, tài liệu nội bộ). Trợ lý sẽ hỏi để lập danh sách từ cấm.
 
 **Tài khoản (tự đăng ký, tự đặt mật khẩu; trợ lý không bao giờ nhập mật khẩu thay bạn)**
