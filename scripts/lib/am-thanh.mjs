@@ -18,11 +18,17 @@ export const BAND = "highpass=f=300,lowpass=f=6000";
 /** Chống vỡ tiếng: đỉnh thật của bản trộn thử không quá −1 dBFS. */
 export const PEAK_MAX = -1;
 /**
- * Giới hạn tại chỗ trên nền (nhạc + hiệu ứng; lời không đổi): trần mẫu bắt đầu ở −1,5 dBFS (chừa 0,5 dB cho đỉnh giữa hai mẫu và
- * cho AAC; tiêu chí vẫn là đỉnh thật trộn thử ≤ PEAK_MAX), nhìn trước 2 ms, nhả 50 ms. Trộn thử còn vượt thì hạ trần đúng bằng
- * phần vượt đo được + 0,1 dB, tối đa 6 vòng. Sau khi hạ, đường bao dưới −6 dB quá 5% độ dài clip thì coi là nền bị ép quá nhiều.
+ * Giới hạn tại chỗ trên nền (nhạc + hiệu ứng; lời không đổi): trần bắt đầu ở −1,5 dBFS, áp cho cả mẫu và các điểm giữa hai mẫu
+ * (noiSuy; chừa 0,5 dB cho sai số nội suy, mp3 và AAC; tiêu chí vẫn là đỉnh thật trộn thử ≤ PEAK_MAX), nhìn trước 2 ms, nhả 50 ms.
+ * Trộn thử còn vượt thì hạ trần bằng phần
+ * vượt đo được + 0,1 dB, mỗi lần ít nhất 0,3 dB, tối đa 6 vòng, và không bao giờ xuống dưới sàn = đỉnh của riêng lời + 0,1 dB
+ * (dưới sàn đó thì nền bị cắt hẳn quanh mọi đỉnh lời). Nền bị ép quá nhiều = đường bao dưới −6 dB ở quá 5% thời gian có nền
+ * (mẫu mà nền danh định lớn hơn −60 dBFS); chỗ không có nền thì không có gì để ép, không đếm.
  */
-export const LIMITER = Object.freeze({ tran_dau_dbfs: -1.5, them_db: 0.1, so_lan_ha_tran_max: 6, nhin_truoc_ms: 2, nha_ms: 50, ep_sau_db: 6, ep_toi_da_ti_le: 0.05 });
+export const LIMITER = Object.freeze({
+  tran_dau_dbfs: -1.5, them_db: 0.1, buoc_toi_thieu_db: 0.3, san_tren_loi_db: 0.1, so_lan_ha_tran_max: 6, nhin_truoc_ms: 2, nha_ms: 50,
+  ep_sau_db: 6, ep_toi_da_ti_le: 0.05, nen_dang_ke_dbfs: -60,
+});
 /** Tên file hiệu ứng trong <docsDir>/am-thanh/ theo loại tiếng. */
 export const SFX_FILES = Object.freeze({ luot: "luot.wav", bup: "bup.wav", chuong: "chuong.wav", chuong_ket: "chuong-ket.wav" });
 const ORDER = ["luot", "bup", "chuong", "chuong_ket"];
@@ -55,6 +61,8 @@ function sp(cmd, args, { encoding, what = cmd } = {}) {
   return r;
 }
 const fmtDb = (x) => x.toFixed(1).replace(".", ",").replace("-", "−");
+/** Số dB có dấu, giữ đủ chữ số đã làm tròn (vd. 1,75). */
+const fmtSo = (x) => String(x).replace(".", ",").replace("-", "−");
 
 /** am_thanh có `duyet` là chuỗi không rỗng (cùng một cách hiểu với cảnh báo của nap-cat). Sai dạng ngày thì docAmThanh báo lỗi. */
 export const daDuyet = (a) => !!a && typeof a === "object" && a.duyet != null && a.duyet !== "";
@@ -249,23 +257,79 @@ function buildSfx(events, sources, D, gainDb) {
 }
 
 /**
- * Hệ số cần ở mỗi mẫu (kênh tệ hơn) để |v + k·b| ≤ T: 1 nếu đã ≤ T, 0 nếu riêng lời đã ≥ T, còn lại k lớn nhất trong [0, 1].
- * `v` lời mono (n mẫu), `b` nền stereo xen kẽ (2n mẫu).
+ * Nội suy gấp 4 để thấy đỉnh giữa hai mẫu: sinc cửa sổ Hann, 24 mẫu quanh mỗi điểm (−11…+12), pha 1/4, 2/4, 3/4. Với 24 mẫu, đỉnh
+ * ước lượng của ồn trắng tới sát 24 kHz lệch đỉnh thật ebur128 của ffmpeg dưới 0,1 dB (12 mẫu: thấp hơn 0,7 dB).
  */
-export function heSoCan(v, b, T) {
-  const n = b.length / 2;
-  const need = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const vi = i < v.length ? v[i] : 0;
-    let k = 1;
-    for (let c = 0; c < 2; c++) {
-      const x = b[2 * i + c];
-      if (Math.abs(vi + x) <= T) continue;
-      if (Math.abs(vi) >= T) { k = 0; break; }
-      const kc = x > 0 ? (T - vi) / x : (-T - vi) / x;
-      k = Math.min(k, Math.max(0, kc));
+const NOI = (() => {
+  const A = 12, pha = [];
+  for (let p = 1; p < 4; p++) {
+    const h = new Float64Array(2 * A);
+    for (let k = -A + 1; k <= A; k++) {
+      const x = p / 4 - k;
+      h[k + A - 1] = (Math.sin(Math.PI * x) / (Math.PI * x)) * (0.5 + 0.5 * Math.cos((Math.PI * x) / A));
     }
-    need[i] = k;
+    pha.push(h);
+  }
+  return { A, pha };
+})();
+
+/**
+ * Giá trị giữa hai mẫu của lời `v` (mono, n mẫu) và nền `b` (stereo xen kẽ, 2n mẫu): `vp[3i + p − 1]`, `bp[6i + 2(p − 1) + c]` là
+ * giá trị ở thời điểm i + p/4 (p = 1, 2, 3). Tính một lần cho cả các vòng hạ trần.
+ */
+export function noiSuy(v, b) {
+  const n = b.length / 2, { A, pha } = NOI;
+  const vp = new Float32Array(3 * n), bp = new Float32Array(6 * n);
+  for (let i = 0; i < n; i++) {
+    const lo = Math.max(0, i - A + 1), hi = Math.min(n - 1, i + A);
+    for (let p = 0; p < 3; p++) {
+      const h = pha[p];
+      let sv = 0, sl = 0, sr = 0;
+      for (let j = lo; j <= hi; j++) {
+        const w = h[j - i + A - 1];
+        if (j < v.length) sv += v[j] * w;
+        sl += b[2 * j] * w;
+        sr += b[2 * j + 1] * w;
+      }
+      vp[3 * i + p] = sv; bp[6 * i + 2 * p] = sl; bp[6 * i + 2 * p + 1] = sr;
+    }
+  }
+  return { vp, bp };
+}
+
+/** k lớn nhất trong [0, 1] để |v + k·x| ≤ T ở cả hai kênh (xl, xr); 1 khi không có nền; 0 khi riêng lời đã ≥ T. */
+function heSoDiem(vi, xl, xr, T) {
+  if (xl === 0 && xr === 0) return 1;
+  let k = 1;
+  for (let c = 0; c < 2; c++) {
+    const x = c ? xr : xl;
+    if (Math.abs(vi + x) <= T) continue;
+    if (Math.abs(vi) >= T) return 0;
+    const kc = x > 0 ? (T - vi) / x : (-T - vi) / x;
+    k = Math.min(k, Math.max(0, kc));
+  }
+  return k;
+}
+
+/**
+ * Hệ số cần ở mỗi mẫu (kênh tệ hơn) để |v + k·b| ≤ T: 1 nếu đã ≤ T hoặc mẫu đó không có nền ở cả hai kênh (không có gì để hạ),
+ * 0 nếu riêng lời đã ≥ T, còn lại k lớn nhất trong [0, 1]. `v` lời mono (n mẫu), `b` nền stereo xen kẽ (2n mẫu).
+ * Có `noi` (kết quả noiSuy) thì xét cả ba điểm giữa mẫu i và i + 1: hệ số ở đó áp cho cả hai mẫu kề, để đỉnh giữa hai mẫu (đỉnh
+ * thật) cũng không vượt T — bộ giới hạn theo mẫu không thấy các đỉnh này (tiếng nhiều cao tần cao hơn mẫu của nó vài dB).
+ */
+export function heSoCan(v, b, T, noi = null) {
+  const n = b.length / 2;
+  const need = new Float64Array(n).fill(1);
+  for (let i = 0; i < n; i++) {
+    const k = heSoDiem(i < v.length ? v[i] : 0, b[2 * i], b[2 * i + 1], T);
+    if (k < need[i]) need[i] = k;
+    if (!noi) continue;
+    for (let p = 0; p < 3; p++) {
+      const kp = heSoDiem(noi.vp[3 * i + p], noi.bp[6 * i + 2 * p], noi.bp[6 * i + 2 * p + 1], T);
+      if (kp >= 1) continue;
+      if (kp < need[i]) need[i] = kp;
+      if (i + 1 < n && kp < need[i + 1]) need[i + 1] = kp;
+    }
   }
   return need;
 }
@@ -293,12 +357,54 @@ function fadeGain(i, D) {
   return g;
 }
 
-/** Số đo của đường bao: hạ sâu nhất (dB), tổng thời gian bị hạ quá 0,1 dB và quá `ep_sau_db` (giây). */
-function thongKeBao(env) {
-  let min = 1, cnt = 0, sau = 0;
+/** Mẫu i của đệm stereo xen kẽ có tiếng đáng kể (một trong hai kênh lớn hơn `nen_dang_ke_dbfs`). */
+const NEN_DANG_KE = 10 ** (LIMITER.nen_dang_ke_dbfs / 20);
+const coTieng = (buf, i) => Math.abs(buf[2 * i]) > NEN_DANG_KE || Math.abs(buf[2 * i + 1]) > NEN_DANG_KE;
+
+/**
+ * Số đo của đường bao `env` trên nền danh định `b` (stereo xen kẽ): hạ sâu nhất (dB), tổng thời gian bị hạ quá 0,1 dB, và — chỉ
+ * tính ở mẫu có nền đáng kể — thời gian có nền `co_nen_s`, thời gian đường bao dưới −`ep_sau_db` `ep_sau_s`, phần của nó nằm ở chỗ
+ * lớp hiệu ứng `hu` có tiếng `ep_sau_hu_s` (để thông báo chỉ đúng nguyên nhân: hiệu ứng hay nhạc).
+ */
+export function thongKeBao(env, b, hu = null) {
+  let min = 1, cnt = 0, sau = 0, nen = 0, sauHu = 0;
   const lim = 10 ** (-0.1 / 20), limSau = 10 ** (-LIMITER.ep_sau_db / 20);
-  for (let i = 0; i < env.length; i++) { if (env[i] < min) min = env[i]; if (env[i] < lim) cnt++; if (env[i] < limSau) sau++; }
-  return { ha_sau_nhat_db: min >= 1 ? 0 : r2(Math.min(120, -20 * Math.log10(Math.max(min, 1e-6)))), thoi_gian_bi_ha_s: r3(cnt / SAMPLE_RATE), sau_s: r3(sau / SAMPLE_RATE) };
+  for (let i = 0; i < env.length; i++) {
+    if (env[i] < min) min = env[i];
+    if (env[i] < lim) cnt++;
+    if (!coTieng(b, i)) continue;
+    nen++;
+    if (env[i] < limSau) { sau++; if (hu && coTieng(hu, i)) sauHu++; }
+  }
+  return {
+    ha_sau_nhat_db: min >= 1 ? 0 : r2(Math.min(120, -20 * Math.log10(Math.max(min, 1e-6)))), thoi_gian_bi_ha_s: r3(cnt / SAMPLE_RATE),
+    ep_sau_s: r3(sau / SAMPLE_RATE), co_nen_s: r3(nen / SAMPLE_RATE), ep_sau_hu_s: r3(sauHu / SAMPLE_RATE),
+  };
+}
+
+/**
+ * Sàn của trần (dBFS) = đỉnh của riêng lời `v` + 0,1 dB, làm tròn lên 0,01; lời lặng → −120. Đỉnh lấy trên mẫu, và cả trên các
+ * điểm giữa mẫu `vp` (noiSuy) khi có — nên sàn không bao giờ thấp hơn đỉnh mẫu của lời + 0,1 dB.
+ */
+export function sanTran(v, vp = null) {
+  let m = 0;
+  for (let i = 0; i < v.length; i++) { const a = Math.abs(v[i]); if (a > m) m = a; }
+  if (vp) for (let i = 0; i < vp.length; i++) { const a = Math.abs(vp[i]); if (a > m) m = a; }
+  return m > 0 ? Math.max(-120, Math.ceil((20 * Math.log10(m) + LIMITER.san_tren_loi_db) * 100) / 100) : -120;
+}
+
+/** Trần của vòng kế: hạ bằng phần vượt đo được + 0,1 dB, ít nhất 0,3 dB, không xuống dưới sàn. */
+export function tranKe(tranDb, peak, san) {
+  return Math.max(san, tranDb - Math.max(LIMITER.buoc_toi_thieu_db, peak - PEAK_MAX + LIMITER.them_db));
+}
+
+/** Bộ giới hạn đã hạ lớp hiệu ứng `hu` bao nhiêu dB trong cửa sổ [ss, ss + t) (năng lượng trước / sau khi nhân `env`); lặng → 0. */
+function haTrongCuaSo(hu, env, { ss, t }) {
+  const a = Math.max(0, Math.round(ss * SAMPLE_RATE)), z = Math.min(env.length, Math.round((ss + t) * SAMPLE_RATE));
+  let truoc = 0, sau = 0;
+  for (let i = a; i < z; i++) for (let c = 0; c < 2; c++) { const x = hu[2 * i + c]; truoc += x * x; sau += (x * env[i]) ** 2; }
+  if (!(truoc > 0)) return 0;
+  return r2(Math.max(0, Math.min(120, 10 * Math.log10(truoc / Math.max(sau, truoc * 1e-12)))));
 }
 
 /** Nền danh định ở mỗi mẫu: nhạc (f32 stereo, trước mã hoá) nhân đường mờ nap-cat + hiệu ứng; thiếu phần nào thì coi là 0. */
@@ -316,15 +422,28 @@ export function nenDanhDinh({ nhac = null, hieuUng = null, D }) {
 }
 
 /**
- * Thông báo thoát 1 khi hết vòng hạ trần mà trộn thử còn vượt: đổ cho hiệu ứng khi riêng stem hiệu ứng (danh định) có đỉnh thật
- * > PEAK_MAX hay cao hơn đỉnh mẫu của nó ≥ 1 dB (tiếng nhiều cao tần, đỉnh nằm giữa các mẫu); còn lại là thông báo chung.
- * (Đỉnh của riêng lời đã chặn trước, có thông báo riêng.)
+ * Thông báo thoát 1 khi trộn thử còn vượt PEAK_MAX, theo số đo thật. `nguyenNhan`:
+ *  - "san": trần đã ở sàn (đỉnh của riêng lời + 0,1 dB), không hạ thêm được. Sàn còn cách PEAK_MAX dưới một bước hạ (0,3 dB) thì
+ *    nguyên nhân là lời: đỉnh của lời quá sát mức cho phép. Còn lại, phần vượt nằm ở nền: đỉnh giữa hai mẫu mà bộ giới hạn ước
+ *    lượng thiếu, hay stem nhạc lệch đỉnh khi mã hoá mp3;
+ *  - "het_vong": hết số vòng hạ trần mà trần chưa chạm sàn.
+ * (Đỉnh thật của riêng lời > PEAK_MAX đã chặn trước, có thông báo riêng.) `dinhLoiNoi`: đỉnh của riêng lời dùng để đặt sàn (mẫu và
+ * giữa mẫu); `dinhNhac`, `dinhHieuUng`: đỉnh thật của riêng từng stem đã giới hạn (null = clip không có phần đó); `chuanLai`: file
+ * hiệu ứng đã tự hạ.
  */
-export function thongBaoVo({ peak, lan, tranDb, dinhRieng, dinhSfx }) {
-  const chiTiet = `(trộn thử đỉnh thật ${fmtDb(peak)} dBFS > ${fmtDb(PEAK_MAX)} sau ${lan} lần hạ trần tới ${fmtDb(tranDb)} dBFS; đỉnh của riêng lời ${fmtDb(dinhRieng)} dBFS). Chưa ghi gì vào dự án.`;
-  if (dinhSfx && (dinhSfx.that > PEAK_MAX || dinhSfx.that - dinhSfx.mau >= 1))
-    return `đỉnh thật của riêng stem hiệu ứng là ${fmtDb(dinhSfx.that)} dBFS (đỉnh mẫu ${fmtDb(dinhSfx.mau)}): tiếng hiệu ứng nhiều cao tần có đỉnh nằm giữa các mẫu — hạ \`am_thanh.hieu_ung.muc_db\` hoặc chuẩn file hiệu ứng theo đỉnh thật (true peak) −1 dBFS ${chiTiet}`;
-  return `bản trộn thử vẫn vỡ tiếng sau khi giới hạn nền ${chiTiet} Báo chủ kênh; không tự đổi mức.`;
+export function thongBaoVo({ nguyenNhan, peak, lan, tranDb, san, dinhRieng, dinhLoiNoi, dinhNhac = null, dinhHieuUng = null, chuanLai = {} }) {
+  const stem = [dinhNhac != null ? `riêng stem nhạc ${fmtDb(dinhNhac)}` : null, dinhHieuUng != null ? `riêng stem hiệu ứng ${fmtDb(dinhHieuUng)}` : null].filter(Boolean).join(", ");
+  const suaNen = [dinhHieuUng != null ? "hạ `am_thanh.hieu_ung.muc_db`" : null, dinhNhac != null ? "tăng `am_thanh.nhac.khi_nghi_db`" : null].filter(Boolean).join(", hoặc ");
+  const suaLoi = `chuẩn lại \`media/loi.wav\` cho đỉnh thấp hơn (đỉnh thật của riêng lời ${fmtDb(dinhRieng)} dBFS; \`cut-voice\` chuẩn −2)`;
+  const ha = Object.entries(chuanLai).map(([l, db]) => `${l} ${fmtSo(db)} dB`).join(", ");
+  const duoi = `${ha ? ` (file hiệu ứng đã tự hạ: ${ha})` : ""} Chưa ghi gì vào dự án.`;
+  const con = `mà trộn thử còn đỉnh thật ${fmtDb(peak)} dBFS > ${fmtDb(PEAK_MAX)}`;
+  if (nguyenNhan !== "san")
+    return `hết ${lan} vòng hạ trần (tới ${fmtDb(tranDb)} dBFS, sàn ${fmtDb(san)}) ${con} (đỉnh thật ${stem} dBFS). Cách sửa: ${suaNen}, hoặc ${suaLoi}.${duoi}`;
+  const dau = `trần đã ở sàn ${fmtDb(san)} dBFS (đỉnh của riêng lời ${fmtDb(dinhLoiNoi)} + ${fmtDb(LIMITER.san_tren_loi_db)} dB) sau ${lan} lần hạ ${con}`;
+  if (san > PEAK_MAX - LIMITER.buoc_toi_thieu_db)
+    return `${dau}: đỉnh của riêng lời quá sát ${fmtDb(PEAK_MAX)} dBFS, trần không còn chỗ để giữ nền dưới mức đó (đỉnh thật ${stem} dBFS). Cách sửa: ${suaLoi}, hoặc ${suaNen}.${duoi}`;
+  return `${dau}: phần vượt là đỉnh giữa hai mẫu của nền (đỉnh thật ${stem} dBFS; stem nhạc mã hoá mp3 cũng có thể lệch đỉnh), hạ trần thêm thì nền bị cắt hẳn quanh mọi đỉnh lời. Cách sửa: ${suaNen}, hoặc ${suaLoi} để trần có chỗ hạ.${duoi}`;
 }
 
 /** Đồ thị trộn thử (lời + nhạc mờ như nap-cat nếu có + hiệu ứng nếu có) kết ở nhãn [x]; trả {inputs, graph}. */
@@ -397,7 +516,8 @@ export const GAIN_MAX = 20;
  * Ghi hai stem âm thanh cho dự án P (media/nhac.mp3, media/hieu-ung.wav) và data/am-thanh.json.
  * Kênh chưa có am_thanh.duyet → trả BO_QUA, không ghi gì. Clip không nhạc (không có `nhac` và cat.json có `"music": null`) → chỉ
  * lớp hiệu ứng (hoặc không gì), am-thanh.json có `nhac: null`.
- * Chống vỡ tiếng: riêng lời phải có đỉnh thật ≤ −1 dBFS; nền (nhạc + hiệu ứng) được giới hạn tại chỗ (LIMITER) để trộn thử ≤ −1.
+ * Chống vỡ tiếng: riêng lời phải có đỉnh thật ≤ −1 dBFS; file hiệu ứng nào có đỉnh thật > −1 dBFS thì tự hạ riêng file đó về −1
+ * trước khi cộng muc_db (cảnh báo, ghi `hieu_ung.chuan_lai`); nền (nhạc + hiệu ứng) được giới hạn tại chỗ (LIMITER) để trộn thử ≤ −1.
  * Không mẫu nào cần hạ thì hai stem y từng byte như dựng thẳng.
  * Hai stem được dựng và đo trong thư mục tạm; chỉ khi trộn thử đạt mới chuyển vào media/ cùng lúc với am-thanh.json, nên lỗi giữa
  * chừng (kể cả thoát 1) để dự án y như trước. Lần chạy không có hiệu ứng thì xoá media/hieu-ung.wav cũ (file do chính lệnh này ghi).
@@ -449,6 +569,16 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
     const dinh = files.luot ? { luot: dinhNangLuong(files.luot) } : {};
     const events = suKien(cut, { dinh }).filter((e) => files[e.loai] && e.bat_dau < D);
     const sources = Object.fromEntries(Object.entries(files).map(([l, f]) => [l, decode(f, 2)]));
+    // file hiệu ứng phải chuẩn đỉnh thật ≤ −1 dBFS: file nào vượt thì tự hạ riêng file đó về −1 (chỉ trong lần trộn này), ghi lại và cảnh báo
+    const chuan_lai = {};
+    for (const [l, f] of Object.entries(files)) {
+      const tp = dinhLoi(f);
+      if (!(tp > PEAK_MAX)) continue;
+      chuan_lai[l] = r2(PEAK_MAX - tp);
+      const k = 10 ** (chuan_lai[l] / 20), src = sources[l];
+      for (let i = 0; i < src.length; i++) src[i] *= k;
+      warn(`file hiệu ứng ${f} có đỉnh thật ${fmtDb(tp)} dBFS > ${fmtDb(PEAK_MAX)}: đã tự hạ ${fmtSo(-chuan_lai[l])} dB cho lần trộn này — nên chuẩn lại file theo đỉnh thật (true peak) −1 dBFS.`);
+    }
     const hasSfx = events.length > 0;
 
     // dựng ở mức danh định
@@ -461,17 +591,19 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
 
     // giới hạn tại chỗ trên nền: b = nhạc·mờ + hiệu ứng; lời v giữ nguyên
     let gioi_han = { tran_dbfs: LIMITER.tran_dau_dbfs, so_lan_ha_tran: 0, ha_sau_nhat_db: 0, thoi_gian_bi_ha_s: 0 };
-    let mix = null;
+    let mix = null, suKienGhi = events;
     if (coNhac || hasSfx) {
       const musBuf = coNhac ? renderMusic(loc, loi, D, g, tmp) : null;
       const v = decode(loi, 1);
       const b = nenDanhDinh({ nhac: musBuf, hieuUng: sfxBuf, D });
-      // đỉnh của riêng stem hiệu ứng (danh định) để thông báo đúng nguyên nhân khi thoát 1
-      const dinhSfx = hasSfx ? { that: dinhLoi(tSfx), mau: r2(20 * Math.log10(Math.max(1e-6, sfxBuf.reduce((m, x) => Math.max(m, Math.abs(x)), 0)))) } : null;
-      let tranDb = LIMITER.tran_dau_dbfs;
+      // trần không bao giờ xuống dưới sàn (đỉnh của riêng lời, cả giữa mẫu, + 0,1 dB): dưới đó nền bị cắt hẳn quanh mọi đỉnh lời
+      const noi = noiSuy(v, b);
+      const san = sanTran(v, noi.vp);
+      let tranDb = Math.max(LIMITER.tran_dau_dbfs, san);
+      const vong = [];
       for (let lan = 0; ; lan++) {
-        const env = duongBao(heSoCan(v, b, 10 ** (tranDb / 20)));
-        const { sau_s, ...tk } = thongKeBao(env);
+        const env = duongBao(heSoCan(v, b, 10 ** (tranDb / 20), noi));
+        const { ep_sau_hu_s, ...tk } = thongKeBao(env, b, sfxBuf);
         let ha = false;
         for (let i = 0; i < n; i++) if (env[i] < 1) { ha = true; break; }
         if (ha || lan > 0) {
@@ -488,13 +620,27 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
           }
         }
         mix = measure();
-        gioi_han = { tran_dbfs: r2(tranDb), so_lan_ha_tran: lan, ...tk };
-        if (sau_s > LIMITER.ep_toi_da_ti_le * D)
-          throw fail(`nền bị ép quá nhiều: hạ \`hieu_ung.muc_db\` hoặc chuẩn lại file hiệu ứng theo đỉnh thật (true peak) −1 dBFS (sau ${lan} lần hạ trần tới ${fmtDb(tranDb)} dBFS, nền dưới −${LIMITER.ep_sau_db} dB suốt ${fmtDb(sau_s)} s, quá ${LIMITER.ep_toi_da_ti_le * 100}% độ dài clip). Chưa ghi gì vào dự án.`);
-        if (mix.peak <= PEAK_MAX) break;
-        if (lan >= toiDaVong) throw fail(thongBaoVo({ peak: mix.peak, lan, tranDb, dinhRieng, dinhSfx }));
-        tranDb -= mix.peak - PEAK_MAX + LIMITER.them_db;
+        vong.push({ tran_dbfs: r2(tranDb), dinh_dbfs: mix.peak });
+        gioi_han = { tran_dbfs: r2(tranDb), san_dbfs: r2(san), so_lan_ha_tran: lan, ...tk, vong };
+        if (tk.co_nen_s > 0 && tk.ep_sau_s > LIMITER.ep_toi_da_ti_le * tk.co_nen_s) {
+          // nguyên nhân theo số đo: phần lớn thời gian bị ép nằm ở chỗ có tiếng hiệu ứng (hay clip không nhạc) → mức hiệu ứng; còn lại → nhạc
+          const doHieuUng = hasSfx && (!coNhac || ep_sau_hu_s >= tk.ep_sau_s / 2);
+          throw fail(`nền bị ép quá nhiều: ${doHieuUng ? "hạ `am_thanh.hieu_ung.muc_db`" : "nhạc quá sát lời — tăng `am_thanh.nhac.khi_nghi_db`"} (sau ${lan} lần hạ trần tới ${fmtDb(tranDb)} dBFS, nền dưới −${LIMITER.ep_sau_db} dB suốt ${fmtDb(tk.ep_sau_s)} s, quá ${LIMITER.ep_toi_da_ti_le * 100}% của ${fmtDb(tk.co_nen_s)} s có nền${hasSfx && coNhac ? `; ${fmtDb(ep_sau_hu_s)} s trong đó ở chỗ có tiếng hiệu ứng` : ""}). Chưa ghi gì vào dự án.`);
+        }
+        if (mix.peak <= PEAK_MAX) {
+          if (hasSfx) suKienGhi = events.map((e) => ({ ...e, ha_db: haTrongCuaSo(sfxBuf, env, cuaSo(e, dinh.luot ?? 0)) }));
+          break;
+        }
+        const chamSan = tranDb <= san + 1e-9;
+        if (chamSan || lan >= toiDaVong)
+          throw fail(thongBaoVo({
+            nguyenNhan: chamSan ? "san" : "het_vong", peak: mix.peak, lan, tranDb, san, dinhRieng, dinhLoiNoi: san - LIMITER.san_tren_loi_db,
+            dinhNhac: coNhac ? dinhLoi(tNhac) : null, dinhHieuUng: hasSfx ? dinhLoi(tSfx) : null, chuanLai: chuan_lai,
+          }));
+        tranDb = tranKe(tranDb, mix.peak, san);
       }
+      for (const e of suKienGhi) if (BAT_BUOC.has(e.loai) && e.ha_db > HA_CANH_BAO_DB)
+        warn(`bộ giới hạn đã hạ ${e.loai}@${e.moc} ${fmtDb(e.ha_db)} dB (quá ${HA_CANH_BAO_DB}) vì lời + nền chạm trần ở đó: tiếng này có thể không nổi trong bản xuất.`);
     } else mix = measure();
 
     // nhạc thấp hơn lời bao nhiêu khi đang nói: 0 → hết lời (bỏ 1,5 s cuối clip); clip quá ngắn hay không nhạc → null
@@ -505,7 +651,7 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
       phien_ban: 2,
       nhac: coNhac ? { nguon: resolve(nhac), nguonSha256: sha(nhac), g_db: g, V_db: V, M_db: M, duoi_loi_khi_noi_db: duoi, stemSha256: sha(tNhac) } : null,
       hieu_ung: {
-        thu_muc: dir, muc_db: cfg.hieu_ung.muc_db, ...(isNum(dinh.luot) ? { dinh_luot: dinh.luot } : {}), su_kien: events, thieu,
+        thu_muc: dir, muc_db: cfg.hieu_ung.muc_db, ...(isNum(dinh.luot) ? { dinh_luot: dinh.luot } : {}), su_kien: suKienGhi, thieu, chuan_lai,
         fileSha256: Object.fromEntries(Object.entries(files).map(([l, f]) => [l, sha(f)])),
         ...(hasSfx ? { stemSha256: sha(tSfx) } : {}),
       },
@@ -530,7 +676,7 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
       ok: true,
       cat_json: { music: coNhac ? { src: "media/nhac.mp3", tron: true } : null, sfx: hasSfx ? { src: "media/hieu-ung.wav" } : null },
       nhac: coNhac ? { g_db: g, duoi_loi_khi_noi_db: duoi } : null,
-      hieu_ung: { so_su_kien: events.length, thieu },
+      hieu_ung: { so_su_kien: events.length, thieu, chuan_lai },
       gioi_han,
       dinh_tron_dbfs: mix.peak,
       lufs_tron: mix.lufs,
@@ -645,6 +791,15 @@ export const TIENG_DB_LUOT_DAU = 1.5;
  * tiếng có trong bản xuất mà không thể nổi lên, nên không tính là thiếu.
  */
 export const CHE_DB = 6;
+/** Bộ giới hạn hạ một tiếng bắt buộc (luot, chuong) quá ngần này (dB) trong cửa sổ đo thì cảnh báo. */
+export const HA_CANH_BAO_DB = 6;
+/**
+ * Mất lớp hiệu ứng: gộp các cửa sổ sự kiện không bị che, năng lượng 2–8 kHz của bản xuất cao hơn tham chiếu chưa tới ngần này (dB).
+ * Một sự kiện không bị che (stem ≥ tham chiếu − 6 dB) làm cửa sổ của nó tăng ít nhất ≈ 1 dB; bản không có hiệu ứng đo ra 0 ± 0,2.
+ */
+export const MAT_LOP_DB = 0.5;
+/** Loại tiếng bắt buộc phải nổi (trừ khi bị che). */
+const BAT_BUOC = new Set(["luot", "chuong"]);
 const nguongTieng = (e) => (e.loai === "luot" && e.moc < 0.5 ? TIENG_DB_LUOT_DAU : TIENG_DB);
 const HF = "highpass=f=2000,lowpass=f=8000";
 
@@ -657,10 +812,16 @@ export const cuaSo = (e, dinhLuot = 0) => (e.loai === "luot" ? { ss: r3(Math.max
 /**
  * Kiểm duyệt: tại mỗi sự kiện của data/am-thanh.json, bản xuất `file` có tiếng hiệu ứng không. So năng lượng dải 2–8 kHz của
  * `file` với bản tham chiếu dựng lại từ media/loi.wav + media/nhac.mp3 (mờ như nap-cat, không hiệu ứng) ở cùng cửa sổ, nên lời hay
- * nhạc đang to ở đó không bị tính nhầm là hiệu ứng, và lướt ở giây 0 cũng đo được. Bắt buộc với luot và chuong (ngưỡng TIENG_DB, lướt ở
- * mốc < 0,5 s TIENG_DB_LUOT_DAU), trừ khi bị che (tham chiếu cao hơn riêng stem hiệu ứng ≥ CHE_DB ở cửa sổ đo); bup, chuong_ket chỉ
- * báo. Không sự kiện nào nổi cả thì cũng không đạt (bản xuất mất lớp hiệu ứng). Clip không nhạc: tham chiếu chỉ có lời.
- * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, co}], thieu:[…]}.
+ * nhạc đang to ở đó không bị tính nhầm là hiệu ứng, và lướt ở giây 0 cũng đo được. Mọi phép đo chạy trên PCM: bản xuất được giải mã
+ * ra wav tạm một lần (tua thẳng trên AAC trong mp4/m4a đọc lệch tới vài dB ở khung đầu sau chỗ tua).
+ * Bắt buộc với luot và chuong (ngưỡng TIENG_DB, lướt ở mốc < 0,5 s TIENG_DB_LUOT_DAU), trừ khi bị che: tham chiếu cao hơn riêng lớp
+ * hiệu ứng TRƯỚC khi giới hạn ≥ CHE_DB ở cửa sổ đo (mức của media/hieu-ung.wav cộng lại `ha_db` đã ghi lúc trộn; file cũ không có
+ * `ha_db` thì dùng mức của stem). bup, chuong_ket chỉ báo. luot/chuong bị bộ giới hạn hạ quá HA_CANH_BAO_DB → `canh_bao` (không
+ * được miễn: không bị lời che mà không nổi thì vẫn là thiếu).
+ * Mất lớp hiệu ứng (`khong_su_kien_nao_noi`): có sự kiện không bị che, không cái nào nổi, và gộp các cửa sổ đó bản xuất cao hơn
+ * tham chiếu chưa tới MAT_LOP_DB (`tang_khong_che_db`). Mọi sự kiện đều bị che thì không kết luận được: `tat_ca_bi_che`, vẫn đạt.
+ * Clip không nhạc: tham chiếu chỉ có lời.
+ * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, nguong_db, co, che_db, bi_che, ha_boi_gioi_han_db}], thieu:[…], tang_khong_che_db, …}.
  */
 export function kiemTieng({ P, file } = {}) {
   P = resolve(P);
@@ -672,27 +833,43 @@ export function kiemTieng({ P, file } = {}) {
   const ev = rec.hieu_ung?.su_kien ?? [];
   const tmp = mkdtempSync(join(tmpdir(), "am-thanh-kiem-"));
   try {
-    const ref = join(tmp, "tham-chieu.wav");
+    const ref = join(tmp, "tham-chieu.wav"), xuat = join(tmp, "ban-xuat.wav");
     const { inputs, graph } = mixGraph({ loi: join(P, "media", "loi.wav"), nhac: rec.nhac != null ? join(P, "media", "nhac.mp3") : null, sfx: null, D: cut.duration });
-    ff([...inputs, "-filter_complex", graph, "-map", "[x]", "-c:a", "pcm_f32le", ref], "dựng bản tham chiếu");
+    ff([...inputs, "-filter_complex", graph, "-map", "[x]", "-c:a", "pcm_f32le", "-f", "wav", ref], "dựng bản tham chiếu");
+    ff([...inWav(file), "-i", file, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", "-f", "wav", xuat], "giải mã bản xuất");
+    // mức dải 2–8 kHz của một cửa sổ; chỉ đo trên wav PCM (tua chính xác tới mẫu)
     const lv = (f, { ss, t }) => {
-      const r = sp("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", String(t), ...inWav(f), "-i", f, "-vn", "-af", `${HF},volumedetect`, "-f", "null", "-"], { encoding: "utf8", what: `đo ${f}` });
+      const r = sp("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", String(t), "-f", "wav", "-i", f, "-vn", "-af", `${HF},volumedetect`, "-f", "null", "-"], { encoding: "utf8", what: `đo ${f}` });
       const m = /mean_volume:\s*(-?[\d.]+)/.exec(String(r.stderr));
       return m ? Number(m[1]) : -120;
     };
     const stem = join(P, "media", "hieu-ung.wav");
     if (ev.length && !existsSync(stem)) throw fail(`Không có ${stem} mà data/am-thanh.json có sự kiện hiệu ứng — chạy lại am-thanh.mjs`);
+    const nl = (db) => 10 ** (db / 10);
+    let tongXuat = 0, tongRef = 0;
     const su_kien = ev.map((e) => {
       const w = cuaSo(e, rec.hieu_ung?.dinh_luot ?? 0);
-      const muc = lv(ref, w);
-      const tang = r2(lv(file, w) - muc);
-      const che = r2(muc - lv(stem, w));
-      return { loai: e.loai, moc: e.moc, tang_db: tang, nguong_db: nguongTieng(e), co: tang >= nguongTieng(e), che_db: che, bi_che: che >= CHE_DB };
+      const muc = lv(ref, w), mucXuat = lv(xuat, w);
+      const tang = r2(mucXuat - muc);
+      const ha = isNum(e.ha_db) ? e.ha_db : null;
+      const che = r2(muc - (lv(stem, w) + (ha ?? 0)));
+      const bi_che = che >= CHE_DB;
+      if (!bi_che) { tongXuat += nl(mucXuat); tongRef += nl(muc); }
+      return { loai: e.loai, moc: e.moc, tang_db: tang, nguong_db: nguongTieng(e), co: tang >= nguongTieng(e), che_db: che, bi_che, ha_boi_gioi_han_db: ha };
     });
-    // thiếu = luot/chuong không nổi mà cũng không bị lời + nhạc che; không sự kiện nào nổi cả cũng là thiếu (bản xuất mất lớp hiệu ứng)
-    const thieu = su_kien.filter((e) => !e.co && !e.bi_che && (e.loai === "luot" || e.loai === "chuong")).map((e) => `${e.loai}@${e.moc}`);
-    const khong_noi = su_kien.length > 0 && !su_kien.some((e) => e.co);
-    return { ok: thieu.length === 0 && !khong_noi, su_kien, thieu, ...(khong_noi ? { khong_su_kien_nao_noi: true } : {}) };
+    // thiếu = luot/chuong không nổi mà cũng không bị lời + nhạc che
+    const thieu = su_kien.filter((e) => !e.co && !e.bi_che && BAT_BUOC.has(e.loai)).map((e) => `${e.loai}@${e.moc}`);
+    const khongChe = su_kien.filter((e) => !e.bi_che);
+    const tang_khong_che_db = khongChe.length ? r2(10 * Math.log10(tongXuat / tongRef)) : null;
+    const khong_noi = khongChe.length > 0 && !khongChe.some((e) => e.co) && tang_khong_che_db < MAT_LOP_DB;
+    const canh_bao = su_kien.filter((e) => BAT_BUOC.has(e.loai) && e.ha_boi_gioi_han_db > HA_CANH_BAO_DB)
+      .map((e) => `${e.loai}@${e.moc}: bộ giới hạn đã hạ ${fmtDb(e.ha_boi_gioi_han_db)} dB (quá ${HA_CANH_BAO_DB}) lúc trộn — tiếng này có thể không nổi`);
+    return {
+      ok: thieu.length === 0 && !khong_noi, su_kien, thieu, tang_khong_che_db,
+      ...(canh_bao.length ? { canh_bao } : {}),
+      ...(su_kien.length > 0 && khongChe.length === 0 ? { tat_ca_bi_che: true } : {}),
+      ...(khong_noi ? { khong_su_kien_nao_noi: true } : {}),
+    };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

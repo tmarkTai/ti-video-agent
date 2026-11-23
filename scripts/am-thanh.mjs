@@ -18,12 +18,15 @@
  *  - media/hieu-ung.wav: stereo 48 kHz dài đúng duration; tiếng luot/bup/chuong/chuong_ket lấy từ <thư mục>/{luot,bup,chuong,chuong-ket}.wav
  *    đặt theo mốc của cat.json, cộng am_thanh.hieu_ung.muc_db. Không có sự kiện hay không có file nào thì không ghi, sfx = null.
  *  - data/am-thanh.json: số đo, sự kiện, sha của đầu vào (để --kiem).
- * Chống vỡ tiếng: riêng lời phải có đỉnh thật ≤ −1 dBFS (không thì thoát 1: chuẩn lại đỉnh media/loi.wav). Nền (nhạc + hiệu ứng)
- * được giới hạn tại chỗ — chỉ ở mẫu mà lời + nền vượt trần (bắt đầu −1,5 dBFS), nhìn trước 2 ms, nhả 50 ms, lời không đổi — rồi
- * trộn thử lời + nhạc (mờ như nap-cat) + hiệu ứng; đỉnh thật còn > −1 thì hạ trần đúng phần vượt + 0,1 dB, tối đa 6 vòng. Thoát 1
- * khi nền dưới −6 dB quá 5% clip, hay hết vòng mà còn vượt (thông báo chỉ nguyên nhân: đỉnh thật của stem hiệu ứng, hay chung).
- * Không chỗ nào chạm trần thì stem y như dựng thẳng. Số đo ở am-thanh.json gioi_han {tran_dbfs, so_lan_ha_tran, ha_sau_nhat_db,
- * thoi_gian_bi_ha_s}.
+ * Chống vỡ tiếng: riêng lời phải có đỉnh thật ≤ −1 dBFS (không thì thoát 1: chuẩn lại đỉnh media/loi.wav). File hiệu ứng nào có
+ * đỉnh thật > −1 dBFS thì lệnh tự hạ riêng file đó về −1 trước khi cộng muc_db (cảnh báo nêu tên file, ghi hieu_ung.chuan_lai).
+ * Nền (nhạc + hiệu ứng) được giới hạn tại chỗ — chỉ ở chỗ lời + nền vượt trần (−1,5 dBFS), xét cả đỉnh giữa hai mẫu (nội suy gấp
+ * 4), nhìn trước 2 ms, nhả 50 ms, lời không đổi; mẫu không có nền thì không có gì để hạ — rồi trộn thử lời + nhạc (mờ như nap-cat)
+ * + hiệu ứng; đỉnh thật còn > −1 thì hạ trần bằng phần vượt + 0,1 dB (ít nhất 0,3 dB), tối đa 6 vòng, không bao giờ dưới sàn =
+ * đỉnh của riêng lời + 0,1 dB. Thoát 1, thông báo nêu nguyên nhân theo số đo: "nền bị ép quá nhiều" (nền dưới −6 dB ở quá 5% thời
+ * gian có nền; gợi ý mức hiệu ứng hay mức nhạc tuỳ chỗ bị ép), "trần đã ở sàn …" (phần vượt là đỉnh giữa hai mẫu của nền, hoặc lời
+ * quá sát −1), "hết N vòng hạ trần …". Không chỗ nào chạm trần thì stem y như dựng thẳng. Số đo ở am-thanh.json gioi_han
+ * {tran_dbfs, san_dbfs, so_lan_ha_tran, ha_sau_nhat_db, thoi_gian_bi_ha_s, ep_sau_s, co_nen_s, vong}.
  * Không sửa cat.json: in {ok, cat_json: {music, sfx}, …}; vai Dựng ghi đúng hai khối đó vào cat.json.
  *
  * Hai stem dựng và đo trong thư mục tạm; chỉ khi đạt mới vào media/ cùng data/am-thanh.json (thoát 1 thì dự án y như trước).
@@ -32,10 +35,12 @@
  * --kiem: khớp → {"ok":true}, thoát 0; lệch hay thiếu (kể cả cat.json chưa khai đúng music.tron / sfx) → {"ok":false,"lech":[…]},
  *   thoát 3; không đọc được nhạc nguồn hay thư mục hiệu ứng (Drive chưa đồng bộ) mà không có lệch nào khác →
  *   {"ok":false,"chua_kiem_duoc":[…]}, thoát 4.
- * --kiem-tieng: so năng lượng 2–8 kHz của file xuất với bản tham chiếu lời + nhạc (không hiệu ứng) ở mỗi sự kiện; luot, chuong
- *   phải cao hơn ≥ 2 dB (lướt ở mốc < 0,5 s: ≥ 1,5 dB), trừ sự kiện bi_che (lời + nhạc cao hơn riêng stem hiệu ứng ≥ 6 dB) → đạt
- *   {"ok":true,…} thoát 0; có luot/chuong không bị che mà không nổi ({"ok":false,"thieu":[…]}) hay không sự kiện nào nổi
- *   ("khong_su_kien_nao_noi": true) → thoát 3.
+ * --kiem-tieng: giải mã file xuất ra PCM một lần rồi so năng lượng 2–8 kHz với bản tham chiếu lời + nhạc (không hiệu ứng) ở mỗi sự
+ *   kiện; luot, chuong phải cao hơn ≥ 2 dB (lướt ở mốc < 0,5 s: ≥ 1,5 dB), trừ sự kiện bi_che (lời + nhạc cao hơn riêng lớp hiệu
+ *   ứng trước khi giới hạn ≥ 6 dB) → đạt {"ok":true,…} thoát 0, kể cả khi mọi sự kiện đều bị che ("tat_ca_bi_che": true). Thoát 3
+ *   khi có luot/chuong không bị che mà không nổi ({"ok":false,"thieu":[…]}), hay mất lớp hiệu ứng ("khong_su_kien_nao_noi": true:
+ *   có sự kiện không bị che, không cái nào nổi, và gộp các cửa sổ đó bản xuất cao hơn tham chiếu chưa tới 0,5 dB —
+ *   "tang_khong_che_db"). Mỗi sự kiện in ha_boi_gioi_han_db; luot/chuong bị bộ giới hạn hạ quá 6 dB thì có "canh_bao".
  * --kiem-index: index.html có <audio id="nhac"> âm lượng đỉnh 1 và <audio id="hieu-ung"> đúng khi cat.json có sfx → thoát 0; không → 3.
  * Thoát 1 khi lỗi hay sai đối số.
  */
