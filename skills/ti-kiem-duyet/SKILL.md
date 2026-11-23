@@ -32,6 +32,7 @@ ffmpeg -hide_banner -nostats -i "<X>" -vn -af silencedetect=noise=-45dB:d=1.5 -f
 ```
 
 - JSON của `verify-output` là `technical`. Thêm vào `technical.errors` (và đặt `technical.ok` = `false`) khi: `max_volume` ≥ −0,1 dB (có thể vỡ tiếng); `mean_volume` < −30 dB (quá nhỏ); có khoảng lặng bắt đầu trước giây 2 hoặc dài quá 3 giây trước thẻ kết; phụ đề lệch lời (Bước 5); chữ ra ngoài vùng an toàn (Bước 5).
+- **Giữ chân người xem** (chiến lược 24/11/2026; số đo sau 24 giờ ở tab `Số liệu`, cột `% còn ở giây 2`). Thêm vào `technical.errors` khi: chữ đầu tiên của lời (Bước 2, `segments[0].start`) sau 0,5 s; độ dài ngoài 20–45 s (dưới 20 s mà `Nhật ký` của mã có `anh_quyet` `Duyệt` với `clip_ngan` thì đạt); `cd "<P>" && node tools/nap-cat.mjs --repo "REPO" --giai-doan "<giai_doan>" --kiem` còn in cảnh báo nhịp ("nhịp hình: …", "độ dài … nằm ngoài 20–35 s") mà dòng `Nhật ký` `dung` mới nhất của mã không nêu lý do cho đúng cảnh báo đó. Dự án cũ có `tools/nap-cat.mjs` chưa biết nhịp (`grep -q nhipHinh` không thấy) thì bỏ phép thử nhịp, ghi `log`.
 
 **Âm thanh đã duyệt (chỉ khi `<P>/data/kenh.json` có `am_thanh.duyet`; hợp đồng mục "Âm thanh").** Kênh chưa có `am_thanh` thì bỏ đoạn này, kiểm như cũ.
 
@@ -80,6 +81,8 @@ console.error(T.length+" chuỗi, "+n+" chỗ dính, bannedTerms: "+(c.bannedTer
 ```
 
 `"<giai_doan>"` = giai đoạn Điều phối giao (Sheet `Cấu hình.giai_doan`, thắng `config.phase`); không có thì để `""`: mọi nhóm giai đoạn đều áp. Giá trị khác `an_danh`/`lo_dien` → mã 1 (chưa quét được). Đọc mã trước: `mã 0` = quét xong, không dính; `mã 3` = quét xong, có chỗ dính (các dòng in ra); mã khác (1: config hay danh sách từ hỏng, file không đọc được…) = **chưa quét được**, không bao giờ hiểu là "không có rủi ro": `ok:false`, `next` = trạng thái hiện tại, `log` dòng lỗi nguyên văn. Mỗi dòng in ra là một cờ 1 (gồm nhóm giai đoạn của danh sách từ, ví dụ "thu nhập", lời mời làm cùng, số liệu % khi `an_danh`, nếu danh sách có nhóm đó). `bannedTerms: TRỐNG` → máy không kiểm được tên công ty, tên sản phẩm → cờ 8 "bannedTerms trống". Máy chỉ bắt từ: đọc thêm từng câu của lời, phụ đề và caption, tự hỏi "câu này có hứa kết quả, khoe thu nhập, rủ mua, nêu tên công ty/sản phẩm không?". Có → cờ 1.
+
+**Con số nghề** (chiến lược vlog nghề): thu nhập, hoa hồng, số hợp đồng **được nói** khi con số trùng dòng tab `Tiến độ nghề` có `Ngày` lớn nhất ≤ `Ngày đăng` (chạy `node "REPO/scripts/tien-do.mjs"` như Biên kịch, so `row`). Hit số tiền của máy quét từ cấm (vd. "2 triệu") **chỉ trong lời nói** mà trùng ô `Hoa hồng` của dòng đó → không phải cờ 1, ghi `log` "số tiền trùng Tiến độ nghề <Ngày>". Số tiền trên chữ trên hình, bìa, caption vẫn cờ 1 (máy chặn cứng). Số không có trong bảng, hay khác bảng → cờ 8. Vẫn cờ 1: hứa, cam kết hay ám chỉ mức thu nhập người khác sẽ có từ nghề ("làm là có", "ai vào cũng được"), lời mời tuyển, mời mua, tên hãng hay sản phẩm.
 
 **Từ nhạy cảm với nền tảng (cờ 9).** Quét lời của chính file đang kiểm, phụ đề, và chữ của gói đăng bằng `sensitive-scan` (danh sách ở `config.sensitiveList`; hợp đồng mục "Từ nhạy cảm với nền tảng"), rồi đối chiếu với `clip.json.nhay_cam` (quyết của chủ kênh) theo `pattern` + `source`, không theo giờ (giờ của lời đã dời sau khi cắt):
 
@@ -136,7 +139,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 | 1 | Bước 3, cộng chữ và logo nhìn thấy trong khung (biển hiệu, áo, màn hình, giấy) nhắc tên công ty, sản phẩm, thu nhập, lời hứa kết quả. `giai_doan` = `an_danh`: đọc từng câu của lời, phụ đề, caption, chữ trên hình, bìa tìm mọi lời mời tham gia, tuyển, "làm cùng <tên nhân vật>" (`kenh.json.ten_nhan_vat`, hay làm cùng chủ kênh), mời mua, kêu gọi nhắn tin hay liên hệ để làm việc | Bất kỳ chỗ dính nào, kể cả chữ trên hình. Lời mời ở giai đoạn `an_danh`: luôn cờ 1, **kể cả khi `thuong_mai` = `true`** |
 | 2 | Mọi khung: tài liệu nội bộ, đề thi, slide, màn hình hệ thống | Còn thấy được bất kỳ phần nào, dù không đọc được chữ |
 | 3 | `giai_doan` = `an_danh`: mọi khung, tìm mặt chủ kênh, kể cả nghiêng, mắt, nửa mặt, phản chiếu (gương, kính, màn hình tắt, cửa kính), ảnh trên màn hình. So với ảnh trong `<docsDir>/mat-chu-kenh/`; không có thư mục đó thì **mọi** mặt người lớn thấy rõ trong khung kiểu tự quay coi là có thể là chủ kênh | Thấy ở bất kỳ khung nào, dù một khung (không chắc: thêm cờ 8) |
-| 4 | Mọi khung: số tài khoản, số thẻ, mã QR (kể cả một phần), mã vạch, biển số xe, giấy tờ tuỳ thân, mặt người lạ ở cận cảnh | Đọc được, quét được, hay nhận ra được người |
+| 4 | Mọi khung: số tài khoản, số thẻ, mã QR (kể cả một phần), mã vạch, biển số xe, giấy tờ tuỳ thân, mặt người lạ ở cận cảnh; **mặt khách hàng, đồng nghiệp, người trong buổi họp ở bất kỳ khung nào** (kể cả xa, nghiêng) mà không bị khối đặc che; giấy tờ, hợp đồng, màn hình có thông tin của khách | Đọc được, quét được, hay nhận ra được người |
 | 5 | `clip.json` `voice` = `ai`, hoặc có đoạn giọng tổng hợp | Luôn luôn (`log` ghi "bật nhãn AI" cho Đăng bài) |
 | 6 | Luồng 2 (`flow` = 2) mà `Nhật ký` (trong lời giao việc) chưa có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach` và ô `Duyệt` của mã chưa là `Duyệt`. Luồng 1: so lời đã chép với `Kịch bản` đã duyệt: `doc_kich_ban` khác nghĩa ở câu nào; `noi_tu_nhien` có ý không thuộc ý chính nào | Có ý mới hoặc khác nghĩa |
 | 7 | Chữ `lowConfidence` của lời đã chép ở chỗ mang nghĩa (số, tên, phủ định, động từ chính); còn `[?]` trong `script` hoặc phụ đề | Có chỗ chưa ai xác nhận |
@@ -161,7 +164,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 Mở `<B>` bằng Read, ở cỡ thật và hình dung thu nhỏ trong lưới hồ sơ.
 
-- Cùng tám cờ như khung hình (mặt người, biển số, giấy tờ, chữ có tên công ty, sản phẩm), cộng luật bìa của hợp đồng: tối đa 7 chữ, một cụm nhấn, không số tiền thu nhập, không chữ "tuyển", không phụ đề đang chạy. Sai → cờ tương ứng (1 cho chữ, 3 hay 4 cho mặt, biển số), không chắc → cờ 8. Tiêu đề bìa đã qua Bước 3.
+- Cùng tám cờ như khung hình (mặt người, biển số, giấy tờ, chữ có tên công ty, sản phẩm), cộng luật bìa của hợp đồng: tối đa 7 chữ, một cụm nhấn, không số tiền (máy chặn), số hợp đồng hay tháng nghề trên bìa phải trùng tab `Tiến độ nghề` (khác hay không có trong bảng → cờ 8), không chữ "tuyển", không phụ đề đang chạy. Sai → cờ tương ứng (1 cho chữ, 3 hay 4 cho mặt, biển số), không chắc → cờ 8. Tiêu đề bìa đã qua Bước 3.
 - Khung 0 của `<X>` trùng bìa:
   ```bash
   ffmpeg -hide_banner -loglevel error -y -i "<X>" -frames:v 1 "<P>/_kiemduyet/khung0.png"
