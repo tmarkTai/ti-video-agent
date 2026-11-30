@@ -12,10 +12,10 @@ Người mua chưa vào được repo thì chưa đọc được tài liệu nà
 
 ## Bắt đầu
 
-Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link repo và câu này:
+Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link repo, xuống dòng rồi dán đúng một câu này:
 
 ```text
-Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
+Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
 
 Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có hai lần bạn phải tự gõ trong Terminal (cài Homebrew và đăng nhập GitHub); Claude đọc cho bạn từng dòng. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.

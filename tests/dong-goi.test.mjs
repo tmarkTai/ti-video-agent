@@ -48,6 +48,7 @@ const DOCS = [
   "docs/co-so-noi-dung.md",
   "skills/ti-setup/references/khai-mo-cau-chuyen.md",
   "skills/ti-setup/references/quy-dinh-cong-ty.md",
+  "docs/huong-dan.md",
 ];
 
 test("bộ đóng gói có đủ file người mới cần", () => {
@@ -230,9 +231,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.6.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.6.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.5\.0 /m);
+test("phiên bản 1.7.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.7.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.7\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -419,4 +420,43 @@ test("thứ chủ kênh nhìn thấy mang tên kênh họ đặt, không mang t�
   const s = read("skills/ti-setup/SKILL.md");
   assert.match(s, /\*\*Tên của chủ kênh đi trước\.\*\*/);
   for (const w of ["tiêu đề tác vụ định kỳ", "tên phiên", "bảng điều hành", "tin nhắn"]) assert.ok(s.includes(w), `luật tên thiếu: ${w}`);
+});
+
+test("câu lệnh mở đầu cho người mới là một câu ngắn, giống nhau ở README, thư gửi người mua và hướng dẫn", () => {
+  const m = read("docs/gui-nguoi-mua.md").match(/```text\n([^`]+)\n```/)[1];
+  assert.ok(m.length <= 200, `câu dài ${m.length} ký tự`);
+  assert.ok(!m.includes("\n"), "một dòng");
+  for (const f of ["README.md", "docs/huong-dan.md"]) assert.ok(read(f).includes(m), `${f} dùng đúng câu đó`);
+});
+
+test("hướng dẫn một trang: chuẩn bị, cài đặt, dùng mỗi ngày, dùng cho hiệu quả, khi kẹt", () => {
+  const t = read("docs/huong-dan.md");
+  for (const h of ["## 1. Chuẩn bị", "## 2. Cài đặt", "## 3. Dùng mỗi ngày", "## 4. Dùng cho hiệu quả", "## 5. Khi kẹt"]) assert.ok(t.includes(h), `thiếu mục ${h}`);
+  for (const w of ["Bạn chỉ cần trả lời", "Việc chỉ bạn làm được", "kiem-dau-vao.mjs", "uninstall.sh"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+  const c = JSON.parse(read("docs/chi-phi.json"));
+  const month = c.khoan.filter((k) => k.bat_buoc).reduce((s, k) => s + k.hang_thang_usd, 0);
+  assert.ok(t.includes(`${month} USD/tháng`), "ghi đúng tiền hằng tháng bắt buộc");
+});
+
+test("lối vào cho Claude mới: cài công cụ chạy nền trong lúc hỏi, và hỏi theo danh sách của lệnh kiểm đầu vào", () => {
+  const t = read("BAT-DAU.md");
+  for (const w of ["chạy nền", "--cau-hoi", "Việc chỉ họ làm được"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+});
+
+test("tài liệu không ghi cứng số tác vụ định kỳ hay số vai (dễ sai khi thêm skill)", () => {
+  const bad = [];
+  for (const f of tracked()) {
+    if (!/\.md$/.test(f) || f === "CHANGELOG.md") continue;
+    const m = read(f).match(/(năm|sáu|bảy|tám|chín) tác vụ|(Bảy|Tám|Chín) vai/i);
+    if (m) bad.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("phần bài hình có trong chi phí, chuẩn bị và bước cài: Canva là mục tuỳ chọn", () => {
+  const c = JSON.parse(read("docs/chi-phi.json"));
+  const k = c.khoan.find((x) => /Canva/.test(x.ten));
+  assert.ok(k && k.bat_buoc === false, "chi-phi.json có Canva, không bắt buộc");
+  assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Canva/);
+  assert.match(read("skills/ti-setup/SKILL.md"), /## Bước 12f: Bài hình/);
 });

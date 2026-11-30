@@ -28,7 +28,7 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   const skills = join(home, ".claude", "skills");
   const muc = [];
   const them = (id, nhom, ten, batBuoc, lyDo, hoi, buoc) => muc.push({ id, nhom, ten, bat_buoc: batBuoc, trang_thai: lyDo ? "thieu" : "co", ly_do: lyDo || "", hoi, buoc });
-  const tuKiem = (id, ten, hoi, buoc) => muc.push({ id, nhom: "Kết nối", ten, bat_buoc: true, trang_thai: "tu_kiem", ly_do: "máy không tự kiểm được; trợ lý kiểm bằng công cụ của phiên", hoi, buoc });
+  const tuKiem = (id, ten, hoi, buoc, batBuoc = true) => muc.push({ id, nhom: "Kết nối", ten, bat_buoc: batBuoc, trang_thai: "tu_kiem", ly_do: "máy không tự kiểm được; trợ lý kiểm bằng công cụ của phiên", hoi, buoc });
 
   // Kênh
   const kenh = coDocs ? docJson(trong("kenh.json")) : null;
@@ -94,12 +94,24 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
     tt === null ? "chưa có tuong-tac.json" : tt.includes("PLACEHOLDER") ? "tuong-tac.json còn chỗ trống" : "",
     "Tên TikTok, tên fanpage, ngách và vài từ khoá tìm clip cùng ngách của bạn là gì?", "Bước 12");
 
+  // Bài hình (không bắt buộc): bộ dựng hình của kênh có khuôn Canva
+  let coKhuon = false;
+  if (coDocs) {
+    try {
+      for (const d of readdirSync(trong("ho-so-kenh"))) if (laFile(join(trong("ho-so-kenh"), d, "bo-dung-hinh", "khuon.json"))) coKhuon = true;
+    } catch { /* chưa có thư mục ho-so-kenh */ }
+  }
+  them("bai-hinh", "Bài hình", "Bộ dựng hình của kênh (khuôn Canva, icon, chữ hay dùng)", false, coKhuon ? "" : "chưa có ho-so-kenh/<bộ nhận diện>/bo-dung-hinh/khuon.json",
+    "Bạn có muốn đăng thêm bài hình mỗi ngày không? Nếu có, bạn có tài khoản Canva để em dựng khuôn hình cho kênh chứ?", "Bước 12");
+
   // Thứ máy không tự kiểm được: trợ lý kiểm bằng công cụ của phiên rồi mới coi là có
   tuKiem("ket-noi-google", "Connector Google Drive và Google Sheets", "Bạn bật connector Google Drive và Google Sheets trong app Claude giúp em nhé?", "Bước 0");
   tuKiem("ket-noi-facebook", "Composio đã nối Facebook", "Bạn mở Composio và nối Facebook, chọn đúng fanpage giúp em nhé?", "Bước 5");
   tuKiem("claude-in-chrome", "Tiện ích Claude in Chrome, đã đăng nhập TikTok và Facebook", "Bạn cài tiện ích Claude in Chrome và đăng nhập TikTok, Facebook trong Chrome đó giúp em nhé?", "Bước 0");
   tuKiem("tac-vu-dinh-ky", "Các tác vụ định kỳ đã tạo và chạy thử không kẹt", "Bạn bấm Run now từng tác vụ và chọn cho phép luôn khi được hỏi giúp em nhé?", "Bước 12");
   tuKiem("dashboard", "Bảng điều hành kênh mang tên kênh của chủ kênh", "Bạn mở bảng điều hành và bấm cho phép Google Sheets giúp em nhé?", "Bước 12");
+
+  tuKiem("ket-noi-canva", "Connector Canva (chỉ cần khi làm bài hình)", "Nếu làm bài hình: bạn bật connector Canva trong app Claude giúp em nhé?", "Bước 12", false);
 
   const thieu = muc.filter((m) => m.trang_thai === "thieu");
   return { ok: !thieu.some((m) => m.bat_buoc), ten_kenh: tenKenh && tenKenh !== TEN_KENH_MAU ? tenKenh : "", muc, thieu: thieu.map((m) => m.id) };
@@ -118,4 +130,11 @@ export function inBaoCao(r) {
   const batBuoc = r.muc.filter((m) => m.trang_thai === "thieu" && m.bat_buoc).length;
   dong.push("", r.ok ? "Đủ để lên kế hoạch (sau khi trợ lý kiểm xong các mục tự kiểm)." : `Chưa đủ để lên kế hoạch: còn ${batBuoc} mục bắt buộc.`);
   return dong.join("\n");
+}
+
+/** Chỉ các câu cần hỏi chủ kênh: mục bắt buộc trước, rồi mục không bắt buộc; mục đã có thì không in. */
+export function inCauHoi(r) {
+  const can = r.muc.filter((m) => m.trang_thai !== "co");
+  const xep = [...can.filter((m) => m.bat_buoc), ...can.filter((m) => !m.bat_buoc)];
+  return xep.map((m, i) => `${i + 1}. ${m.hoi}${m.bat_buoc ? "" : " (không bắt buộc)"}`).join("\n");
 }

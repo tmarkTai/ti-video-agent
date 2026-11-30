@@ -1,5 +1,13 @@
 # Ghi chú thay đổi
 
+## 1.7.0 (2026-11-30)
+
+- Thêm **hướng dẫn một trang** `docs/huong-dan.md`: chuẩn bị, cài đặt, dùng mỗi ngày, dùng cho hiệu quả, khi kẹt.
+- Câu lệnh mở đầu cho người mới rút còn một câu ngắn; `BAT-DAU.md` cho cài công cụ chạy nền trong lúc hỏi, và hỏi theo danh sách của `kiem-dau-vao.mjs --cau-hoi`.
+- Lệnh kiểm đầu vào thêm mục bài hình và kết nối Canva (không bắt buộc), thêm `--cau-hoi`.
+- `ti-setup` thêm bước 12f Bài hình (tuỳ chọn); chi phí và danh sách chuẩn bị thêm Canva.
+- Tài liệu không còn ghi cứng số tác vụ định kỳ và số vai.
+
 ## 1.6.0 (2026-11-30)
 
 - **Bài hình mỗi ngày, song song với clip** (chủ kênh chốt 30/11/2026): kênh đăng hai bài một ngày — một clip và một bài hình. Bài hình lên Facebook hằng ngày; bài nào liên quan nhau thì gom thành **chuỗi ảnh TikTok**, nhiều nhất 3 chuỗi mỗi tuần.

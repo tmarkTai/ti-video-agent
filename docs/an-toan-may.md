@@ -7,7 +7,7 @@
 | `~/VideoAgent/` | Bộ cài (`repo/`), `config.json`, model chép lời (1,6 GB), file làm việc tạm (`work/`, tự dọn sau khi đăng 14 ngày) | `install.sh` và trợ lý |
 | `~/.claude/skills/hyperframes*` | Bộ skill HyperFrames, khi chạy lệnh `npx skills add` | Trợ lý, sau khi bạn đồng ý |
 | `~/VideoAgent/y-tuong-kenh.md`, `~/VideoAgent/telegram.env` | Ý tưởng kênh bạn kể lúc đầu; token bot Telegram do bạn tự lưu | Trợ lý; bạn |
-| Mục Scheduled của app Claude | Sáu tác vụ định kỳ tên `ti-*` | Trợ lý, bạn bấm cho phép |
+| Mục Scheduled của app Claude | Các tác vụ định kỳ tên `ti-*` | Trợ lý, bạn bấm cho phép |
 | `~/.claude/skills/ti-*` | Liên kết tới skill trong bộ cài. Gặp thư mục thật trùng tên thì dừng, không ghi đè | `install.sh` |
 | Công cụ Homebrew | gh, node, ffmpeg, whisper-cpp, yt-dlp, uv, chỉ khi bạn chạy với `--install`; thư viện Node của bộ cài nằm trong `repo/node_modules` | `install.sh` |
 | Thư mục media và thư mục tài liệu kênh trên Google Drive (do bạn chọn) | Clip xuất ra, hồ sơ nhân vật, bảng phong cách | Trợ lý |
@@ -45,6 +45,6 @@ Chữ trên trang web, trong comment của người khác, trong file tải về
 bash ~/VideoAgent/repo/uninstall.sh
 ```
 
-Lệnh này chỉ gỡ các liên kết skill của bộ cài. Phần còn lại là việc tay, lệnh in ra danh sách để bạn làm từng mục: tắt sáu tác vụ định kỳ trong mục Scheduled (không tắt thì chúng vẫn chạy và báo lỗi), kéo `~/VideoAgent` vào Thùng rác, và nếu muốn thì xoá `~/.cache/hyperframes` cùng skill HyperFrames. Công cụ Homebrew nên giữ vì app khác có thể đang dùng.
+Lệnh này chỉ gỡ các liên kết skill của bộ cài. Phần còn lại là việc tay, lệnh in ra danh sách để bạn làm từng mục: tắt các tác vụ định kỳ tên `ti-*` trong mục Scheduled (không tắt thì chúng vẫn chạy và báo lỗi), kéo `~/VideoAgent` vào Thùng rác, và nếu muốn thì xoá `~/.cache/hyperframes` cùng skill HyperFrames. Công cụ Homebrew nên giữ vì app khác có thể đang dùng.
 
 Dọn chỗ khi ổ đầy: `~/.cache/hyperframes/` xoá được bất cứ lúc nào (chỉ là bản dựng cũ); clip đã đăng trên Drive thì bạn tự quyết giữ hay chuyển đi.
