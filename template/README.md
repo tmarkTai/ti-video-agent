@@ -275,7 +275,7 @@ trái là (0, 0).
 | `cover` | không | Ảnh bìa — xem [Ảnh bìa](#ảnh-bìa). `asFirstFrame: true` = khung hình 0 của clip chính là ảnh bìa (khi đó lời nên bắt đầu từ 0 s; `voice.start` khác 0 thì cảnh báo) |
 | `tien_do` | không | `{text, cuoi?}` — dòng tiến độ nghề (lấy bằng `scripts/tien-do.mjs` của repo từ tab `Tiến độ nghề`). `text` không rỗng, tối đa 48 ký tự, quét từ cấm như `cover.title`. Lúc thẻ tiêu đề hiện, dòng này ghép vào nhãn nhỏ của thẻ (`Ngày 12 · Tháng 1 nghề mới · 1 hợp đồng`); sau đó là dải nhỏ góc trên (track 7, `compositions/tien-do.html`) tới thẻ kết. `cuoi: true` = 2 s cuối trước thẻ kết hiện to giữa khung (dùng cho clip mốc) |
 
-**Cảnh báo nhịp** (không chặn dựng): khoảng > 2.5 s không đổi hình (đoạn cảnh quay mới, punch-in, người que, cảnh, đồ vật) trước thẻ kết; độ dài ngoài 20–35 s (clip mốc tối đa 45 s).
+**Cảnh báo nhịp** (không chặn dựng): khoảng > 2.5 s không đổi hình (đoạn cảnh quay mới, punch-in, người que, cảnh, đồ vật) trước thẻ kết; độ dài ngoài 40–60 s (clip mốc tối đa 80 s).
 
 Mọi `start`/`end` đều phải thoả `0 ≤ start < end ≤ duration`.
 

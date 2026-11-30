@@ -8,24 +8,24 @@ import { cleanup } from "../scripts/cleanup.mjs";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { makeEnv, makeVideo } from "./helpers.mjs";
 
-test("verify-output: 1080x1920 30fps có tiếng 20 giây -> không cảnh báo (khoảng nên dùng 20–35 s)", async () => {
+test("verify-output: 1080x1920 30fps có tiếng 45 giây -> không cảnh báo (khoảng nên dùng 40–60 s)", async () => {
   const env = makeEnv();
   const f = join(env.root, "ok.mp4");
-  makeVideo(f, { seconds: 20, size: "1080x1920" });
+  makeVideo(f, { seconds: 45, size: "1080x1920" });
   const r = await verifyOutput(f);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, []);
 });
 
-test("verify-output: 40 giây -> ok kèm cảnh báo ngoài 20–35 giây", async () => {
+test("verify-output: 20 giây -> ok kèm cảnh báo ngoài 40–60 giây", async () => {
   const env = makeEnv();
-  const f = join(env.root, "ok40.mp4");
-  makeVideo(f, { seconds: 40, size: "1080x1920" });
+  const f = join(env.root, "ok20.mp4");
+  makeVideo(f, { seconds: 20, size: "1080x1920" });
   const r = await verifyOutput(f);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.warnings.length, 1);
-  assert.match(r.warnings[0], /20–35 giây/);
+  assert.match(r.warnings[0], /40–60 giây/);
 });
 
 test("verify-output: file 1920x1080 bị từ chối (CLI thoát mã 1)", async () => {
