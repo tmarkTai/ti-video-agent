@@ -24,6 +24,7 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 | Fanpage Facebook mà bạn là quản trị viên | https://www.facebook.com/pages/create | Không |
 | Composio | https://composio.dev | Không |
 | Telegram | https://telegram.org | Không |
+| Canva (chỉ khi muốn đăng thêm bài hình mỗi ngày) | https://www.canva.com | Tuỳ gói |
 
 **Phần mềm tự cài trước**
 
@@ -52,6 +53,7 @@ Người chưa vào được repo thì chưa đọc được trang này; phần 
 | 6. Bảng phong cách, màu, nhạc | Bạn chọn và duyệt | 20 phút | Bạn duyệt bản xem thử |
 | 7. Clip thử | Bạn thả một clip, trợ lý dựng | 30 đến 45 phút | Bạn duyệt clip thử |
 | 8. Dashboard chung và phần chăm sóc kênh | Trợ lý tạo, bạn duyệt giọng comment | 20 phút | Dashboard mở được, có hai phần |
+| 8b. Bài hình (tuỳ chọn) | Trợ lý dựng khuôn hình trên Canva, bạn duyệt mẫu | 20 phút | Bạn duyệt một bài hình mẫu |
 | 9. Lịch tự chạy và các phiên làm việc | Trợ lý tạo, bạn bấm cho phép lần đầu | 20 phút | Mỗi tác vụ chạy thử một lần không kẹt |
 
 Bước 3 trở đi do skill `ti-setup` dẫn. Cuối buổi, trợ lý chạy lệnh kiểm đầu vào (`scripts/kiem-dau-vao.mjs`): nó soát lại mọi thông tin bạn cần khai, hỏi bạn những mục còn thiếu, và ghi các mục đó lên bảng điều hành. Mọi thứ bạn nhìn thấy (bảng điều hành, bảng kế hoạch, tin nhắn) mang tên kênh bạn đặt. Bước nào chưa đạt thì dừng ở đó; không nhảy bước.

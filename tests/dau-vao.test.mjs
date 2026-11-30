@@ -53,7 +53,7 @@ const cli = (m, ...args) => spawnSync("node", [join(REPO, "scripts", "kiem-dau-v
 test("máy đã cài đủ: ok, không mục bắt buộc nào thiếu, trả về tên kênh chủ kênh đặt", () => {
   const m = may();
   const r = kiemDauVao({ configPath: m.configPath, home: m.home });
-  assert.deepEqual(thieu(r), []);
+  assert.deepEqual(r.muc.filter((x) => x.trang_thai === "thieu" && x.bat_buoc).map((x) => x.id), []);
   assert.equal(r.ok, true);
   assert.equal(r.ten_kenh, "Bếp Nhà Hạnh");
 });
@@ -158,4 +158,35 @@ test("lệnh không ghi gì lên máy", () => {
   const truoc = spawnSync("find", [m.home, "-type", "f"], { encoding: "utf8" }).stdout;
   cli(m);
   assert.equal(spawnSync("find", [m.home, "-type", "f"], { encoding: "utf8" }).stdout, truoc);
+});
+
+test("phần bài hình không bắt buộc: chưa có bộ dựng hình thì báo thiếu nhưng vẫn ok; có khuon.json thì coi là có", () => {
+  const m = may();
+  const r = kiemDauVao({ configPath: m.configPath, home: m.home });
+  const x = r.muc.find((i) => i.id === "bai-hinh");
+  assert.equal(x.trang_thai, "thieu");
+  assert.equal(x.bat_buoc, false);
+  assert.equal(r.ok, true);
+  const m2 = may((c) => { const d = join(c.docs, "ho-so-kenh", "nhan-dien", "bo-dung-hinh"); mkdirSync(d, { recursive: true }); writeFileSync(join(d, "khuon.json"), "{}"); });
+  assert.equal(kiemDauVao({ configPath: m2.configPath, home: m2.home }).muc.find((i) => i.id === "bai-hinh").trang_thai, "co");
+});
+
+test("kết nối Canva là mục trợ lý tự kiểm và không bắt buộc", () => {
+  const m = may();
+  const x = kiemDauVao({ configPath: m.configPath, home: m.home }).muc.find((i) => i.id === "ket-noi-canva");
+  assert.equal(x.trang_thai, "tu_kiem");
+  assert.equal(x.bat_buoc, false);
+});
+
+test("lệnh --cau-hoi: chỉ in các câu cần hỏi chủ kênh, đánh số, mục bắt buộc trước, mã 0", () => {
+  const m = may((c) => { c.config.bannedTerms = []; delete c.config.phase; });
+  const r = cli(m, "--cau-hoi");
+  assert.equal(r.status, 0, r.stderr);
+  const dong = r.stdout.trim().split("\n");
+  assert.match(dong[0], /^1\. /);
+  assert.ok(dong.every((d) => /^\d+\. .+\?/.test(d)), r.stdout);
+  assert.ok(r.stdout.includes("lộ mặt") && r.stdout.includes("không được xuất hiện"));
+  const iBatBuoc = dong.findIndex((d) => d.includes("lộ mặt")), iTuyChon = dong.findIndex((d) => d.includes("(không bắt buộc)"));
+  assert.ok(iTuyChon < 0 || iBatBuoc < iTuyChon, "mục bắt buộc đứng trước mục tuỳ chọn");
+  assert.ok(!r.stdout.includes("Tên kênh do chủ kênh đặt"), "không in mục đã có");
 });

@@ -83,6 +83,15 @@
       "link": "https://claude.com/pricing",
       "de_lam_gi": "Chỉ cần khi báo cáo tuần cho thấy bạn thường xuyên hết lượt.",
       "luu_y": "Đây là phần chênh thêm so với gói Max ở trên."
+    },
+    {
+      "ten": "Canva gói trả tiền",
+      "bat_buoc": false,
+      "mot_lan_usd": 0,
+      "hang_thang_usd": 15,
+      "link": "https://www.canva.com/pricing/",
+      "de_lam_gi": "Chỉ cần khi bạn muốn đăng thêm bài hình mỗi ngày: khuôn hình thương hiệu để trợ lý điền chữ và icon.",
+      "luu_y": "Giá tham khảo, xem link để biết giá tại Việt Nam và gói nào có khuôn thương hiệu. Không làm bài hình thì không cần."
     }
   ]
 }

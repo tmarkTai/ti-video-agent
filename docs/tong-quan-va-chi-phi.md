@@ -11,7 +11,7 @@ Một đội trợ lý chạy trong app Claude trên máy Mac của bạn, chia 
 | **Dựng và đăng clip** | Soạn kế hoạch tháng từ ý tưởng kênh của bạn, viết kịch bản, liệt kê cảnh cần quay, nhận clip thô, làm sạch giọng, cắt khoảng lặng, phụ đề, tiêu đề, ảnh bìa, che vùng nhạy cảm, kiểm duyệt, hẹn giờ Reels lên fanpage, chuẩn bị gói đăng TikTok | Duyệt kế hoạch tháng, quay và thu theo danh sách, hẹn giờ TikTok từ gói đăng, trả lời khi trợ lý hỏi |
 | **Chăm sóc kênh** | Mỗi ngày hai phiên: đọc trang quản trị TikTok và fanpage, tìm clip cùng ngách, soạn comment nháp, đăng những comment bạn đã duyệt, ghi mọi việc lên dashboard | Duyệt comment nháp, tự bấm like các clip trong danh sách |
 
-Tám vai trợ lý (mỗi vai một skill): Cài đặt, Điều phối, Biên kịch, Phân cảnh, Dựng, Kiểm duyệt, Đăng bài, Tương tác. Chi tiết từng vai ở [README](../README.md).
+Mỗi vai trợ lý là một skill; bảng đầy đủ ở [README](../README.md), mục "Các vai". Chi tiết từng vai ở [README](../README.md).
 
 Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay follow, đăng comment chưa duyệt, chạy quảng cáo, tự hẹn giờ TikTok bằng script (trái Điều khoản TikTok, chỉ bật khi bạn tự chọn), tạo giọng AI, xoá clip gốc.
 
@@ -56,9 +56,10 @@ Giá kiểm ngày 22/11/2026, quy đổi 26.000 đ mỗi USD. Số liệu gốc 
 | [Hai bài nhạc nền bạn có quyền dùng](https://www.youtube.com/audiolibrary) | Có | 0 | 0 | Nhạc dưới lời kể |
 | [Google One 100 GB](https://one.google.com/about/plans) | Tuỳ chọn | 0 | 2 USD | Thêm chỗ chứa clip |
 | [Nâng Claude lên gói cao hơn](https://claude.com/pricing) | Tuỳ chọn | 0 | 100 USD | Khi thường xuyên hết lượt |
+| [Canva gói trả tiền](https://www.canva.com/pricing/) | Tuỳ chọn | 0 | 15 USD | Chỉ khi làm bài hình mỗi ngày |
 
 **Tổng bắt buộc: 0 USD một lần và 100 USD/tháng (khoảng 2.600.000 đ).**
-Dùng cả các mục tuỳ chọn: 202 USD/tháng.
+Dùng cả các mục tuỳ chọn: 217 USD/tháng.
 
 Chưa tính trong bảng:
 
