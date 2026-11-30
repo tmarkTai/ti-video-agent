@@ -18,7 +18,7 @@ Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link r
 Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
 
-Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có hai lần bạn phải tự gõ trong Terminal (cài Homebrew và đăng nhập GitHub); Claude đọc cho bạn từng dòng. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.
+Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có vài lần bạn phải tự gõ trong Terminal (cài Homebrew, đăng nhập GitHub, lưu mã bot Telegram); Claude đọc cho bạn từng dòng. Nếu Claude hỏi cách lấy bộ cài: máy cần Homebrew (https://brew.sh) và công cụ `gh`, rồi `gh auth login` bằng đúng tài khoản GitHub đã được mời. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.
 
 ## Điều cần biết trước khi mua
 

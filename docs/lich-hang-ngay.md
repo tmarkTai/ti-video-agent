@@ -24,6 +24,7 @@ Hôm nào bận, bỏ qua cũng không hỏng gì: comment chưa duyệt thì kh
 |---|---|
 | 5:00 và 14:00 mỗi ngày | Phiên chăm sóc kênh: đọc trang quản trị, tìm clip cùng ngách, soạn comment nháp, đăng comment bạn đã duyệt |
 | 8:00 và 20:00 mỗi ngày | Quét clip mới và bảng kế hoạch, dựng, kiểm duyệt, hẹn giờ Facebook, chuẩn bị gói đăng TikTok |
+| 21:00 mỗi ngày | Đo số liệu clip TikTok lên sóng hôm trước, báo bạn ba dòng |
 | Chủ nhật 20:00 | Báo cáo tuần |
 | Ngày 20, 23, 24, 25 lúc 9:00 | Soạn kế hoạch tháng sau, nhắc duyệt, khoá kế hoạch |
 | 10:00, 3 ngày một lần | Quét trend các nền tảng. Trend thật mạnh thì tự thêm một clip lẻ vào kế hoạch và mở lệnh quay cho bạn (hạn trước ngày đăng một ngày) |
@@ -37,7 +38,7 @@ Hôm nào bận, bỏ qua cũng không hỏng gì: comment chưa duyệt thì kh
 | Quay clip trend nếu có (nhiều nhất 2 clip mỗi 7 ngày, trợ lý nhắn khi có) | 10 đến 15 phút mỗi clip |
 | Duyệt bảy bài hình của tuần sau (một lần, sáng Chủ nhật) | 10 phút |
 | Đọc báo cáo tuần tối Chủ nhật, quyết một đề xuất thay đổi nếu có | 10 phút |
-| Ghi số lượt xem từng clip vào tab `Số liệu` sau khi đăng 48 giờ | 5 phút |
+| Dán link TikTok của clip vừa lên sóng vào ô ghi chú của clip đó, để trợ lý đo được số sau 24 giờ | 2 phút |
 
 ## Mỗi tháng
 

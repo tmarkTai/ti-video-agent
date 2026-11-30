@@ -62,7 +62,7 @@ Từ đó trợ lý làm lần lượt:
 
 Buổi cài xong khi: lệnh kiểm đầu vào báo đủ, bạn đã duyệt clip thử, và mỗi tác vụ định kỳ đã chạy thử một lần không dừng hỏi quyền.
 
-Sau buổi cài còn một bước trước khi tự chạy: sang phiên "Ý tưởng và kế hoạch" để duyệt kế hoạch tháng đầu, rồi đăng thử một clip trên mỗi kênh có trợ lý đi cùng.
+Cài xong thì chưa có gì tự đăng. Trong một đến ba ngày sau còn ba việc: duyệt kế hoạch tháng đầu ở phiên "Ý tưởng và kế hoạch"; quay, thu và đăng thử một clip trên mỗi kênh có trợ lý đi cùng; rồi tự bật tự đăng (Google Sheet, tab `Cấu hình`, dòng `tu_dang`, đổi `tắt` thành `bật`). Từ đó clip mới tự lên.
 
 ## 3. Dùng mỗi ngày
 
