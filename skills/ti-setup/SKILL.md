@@ -114,9 +114,9 @@ node --input-type=module -e "import {loadConfig} from 'REPO/scripts/lib/config.m
 Dùng connector Google Drive và Google Sheets (ToolSearch `drive create_file`, `sheets update_spreadsheet`). Hỏi chủ kênh thư mục Drive để đặt Sheet. Tìm trước file tên `Kế hoạch video` ở đó; có rồi thì dùng lại, không tạo bản thứ hai.
 
 1. Tạo file Google Sheets (`application/vnd.google-apps.spreadsheet`) tên `Kế hoạch video`.
-2. Đổi tên tab đầu và thêm tab để có đúng bảy tab: `Kế hoạch tháng`, `Tiến độ`, `Nguyên liệu`, `Nhật ký`, `Cấu hình`, `Số liệu`, `Tiến độ nghề` (cột theo hợp đồng; để trống cho chủ kênh ghi dòng đầu).
+2. Đổi tên tab đầu và thêm tab để có đúng tám tab: `Kế hoạch tháng`, `Tiến độ`, `Nguyên liệu`, `Nhật ký`, `Cấu hình`, `Số liệu`, `Tiến độ nghề`, `Trend` (cột theo hợp đồng; để trống cho chủ kênh ghi dòng đầu).
 3. Ghi hàng 1 của từng tab **nguyên văn, đúng thứ tự** như mục Google Sheet của hợp đồng (`Tiến độ` có cả `Chờ vì` và `Câu hỏi`; `Nguyên liệu` đúng 12 cột từ `Mã` tới `Cập nhật lúc`). Tab `Cấu hình`: `Khoá` | `Giá trị`, rồi các dòng `giai_doan`, `tu_dang` (`tắt` trong lúc cài), `gio_dang_tiktok`, `gio_dang_facebook` (cùng giá trị với `config.json`), `kenh_tiktok`, `page_facebook`, `ten_page_facebook` (hai dòng này điền ở bước 5), `khoa_ke_hoach_thang` (trống).
-4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Tab `Nguyên liệu`: `Loại` = `Quay`, `Thu âm`; `Trạng thái` = `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`; `Anh quyết` = `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Nói chủ kênh: tab `Nguyên liệu` là danh mục thứ cần quay/thu cho từng clip, kèm hướng dẫn; file chưa đạt thì agent xin làm lại, chủ kênh chọn `Dùng luôn` nếu vẫn muốn dùng. Dòng có `Mã` = `hoi` là câu hỏi không gắn clip nào (file thuộc câu chuyện nào…): trả lời bằng `Ghi chú của anh` kèm `Dùng luôn`, hoặc `Bỏ`. Ở cả hai tab, **agent xoá ô `Anh quyết` sau khi đã làm theo** (câu trả lời vẫn nằm trong tab `Nhật ký`); muốn đổi ý thì ghi lại vào ô. Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
+4. Danh sách chọn: `Duyệt` (tab `Kế hoạch tháng`) và `Anh quyết` (tab `Tiến độ`) = `Duyệt`, `Sửa`, `Bỏ`; `Trạng thái` và `Trạng thái trước` = các giá trị của `STATUSES`; `Chờ vì` = các giá trị của bảng `Anh quyết` trong hợp đồng (gồm `tu_dang_tiktok`). Tab `Nguyên liệu`: `Loại` = `Quay`, `Thu âm`; `Trạng thái` = `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`; `Anh quyết` = `Sẽ làm lại`, `Dùng luôn`, `Bỏ`. Nói chủ kênh: tab `Nguyên liệu` là danh mục thứ cần quay/thu cho từng clip, kèm hướng dẫn; file chưa đạt thì agent xin làm lại, chủ kênh chọn `Dùng luôn` nếu vẫn muốn dùng. Dòng có `Mã` = `hoi` là câu hỏi không gắn clip nào (file thuộc câu chuyện nào…): trả lời bằng `Ghi chú của anh` kèm `Dùng luôn`, hoặc `Bỏ`. Ở cả hai tab, **agent xoá ô `Anh quyết` sau khi đã làm theo** (câu trả lời vẫn nằm trong tab `Nhật ký`); muốn đổi ý thì ghi lại vào ô. Tab `Trend`: không có danh sách chọn, chỉ `ti-trend` ghi, chủ kênh chỉ đọc; nói chủ kênh đây là chỗ xem em đã nhìn trend nào và vì sao bỏ. Nói chủ kênh: tab `Số liệu` là chỗ chủ kênh ghi số của từng clip sau 48 giờ, lấy trong TikTok Studio; báo cáo tuần nhắc clip nào cần ghi:
 
 ```bash
 node --input-type=module -e "import {STATUSES} from 'REPO/scripts/lib/state.mjs'; console.log(JSON.stringify(STATUSES))"
@@ -228,7 +228,7 @@ node -e 'const fs=require("fs"),p=require("path"),c=require("crypto"),d=process.
 ```
 Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là cùng một bài, nhờ đặt bài khác vào đúng tên đó, rồi kiểm lại. Không tự xoá hay đổi tên file của chủ kênh.
 
-**Âm thanh đã duyệt (tuỳ chọn).** Muốn nhạc nghe rõ trên loa điện thoại và có tiếng hiệu ứng ở điểm nhấn (lướt khi đổi cảnh, bụp, chuông ở thẻ số liệu và thẻ kết), chủ kênh đặt thêm bốn file của họ vào `<docsDir>/am-thanh/`: `luot.wav`, `bup.wav`, `chuong.wav`, `chuong-ket.wav` (ngắn, chuẩn **đỉnh thật (true peak) −1 dBFS** — không phải đỉnh mẫu: tiếng lướt nhiều cao tần chuẩn đỉnh mẫu −1 có đỉnh thật cao hơn vài dB; em không tải hay tạo). Khoá `am_thanh` trong `kenh.json` (hợp đồng mục "Âm thanh") **chỉ ghi khi chủ kênh đã nghe một mẫu và duyệt**: `{"duyet": "<ngày duyệt>"}`, các mức để mặc định trừ khi chủ kênh muốn khác. Chưa duyệt thì không ghi; Dựng dùng cách cũ (nhạc thấp hơn lời chừng 19 dB, không hiệu ứng).
+**Âm thanh đã duyệt (tuỳ chọn).** Muốn nhạc nghe rõ trên loa điện thoại và có tiếng hiệu ứng ở điểm nhấn (lướt khi đổi cảnh, bụp, chuông ở thẻ số liệu và thẻ kết), chủ kênh đặt thêm bốn file của họ vào `<docsDir>/am-thanh/`: `luot.wav`, `bup.wav`, `chuong.wav`, `chuong-ket.wav` (ngắn, nên chuẩn **đỉnh thật (true peak) −1 dBFS** — không phải đỉnh mẫu: tiếng lướt nhiều cao tần chuẩn đỉnh mẫu −1 có đỉnh thật cao hơn vài dB; file nào vượt thì lệnh trộn vẫn chạy, tự hạ riêng file đó về −1 trong lần trộn và cảnh báo nêu tên file, không sửa file gốc; em không tải hay tạo). Khoá `am_thanh` trong `kenh.json` (hợp đồng mục "Âm thanh") **chỉ ghi khi chủ kênh đã nghe một mẫu và duyệt**: `{"duyet": "<ngày duyệt>"}`, các mức để mặc định trừ khi chủ kênh muốn khác. Chưa duyệt thì không ghi; Dựng dùng cách cũ (nhạc thấp hơn lời chừng 19 dB, không hiệu ứng).
 
 ## Bước 11: Clip thử (dòng luồng 2)
 
@@ -243,7 +243,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 ## Bước 12: Kế hoạch tháng đầu và lịch tự chạy
 
 1. Hỏi chủ kênh có muốn soạn kế hoạch cho các ngày còn lại của tháng này không. Có: chạy `ti-dieu-phoi` chế độ `soan-ke-hoach` cho tháng này (`YYYY-MM`); chủ kênh điền cột `Duyệt` cho mọi dòng; rồi chạy `khoa-ke-hoach` cho tháng đó. Không: tháng sau được soạn tự động ngày 20.
-2. Tạo sáu tác vụ định kỳ bằng công cụ tác vụ định kỳ của phiên (ToolSearch `scheduled task create`). Mỗi tác vụ một lời nhắn, chạy trong thư mục `REPO`:
+2. Tạo bảy tác vụ định kỳ bằng công cụ tác vụ định kỳ của phiên (ToolSearch `scheduled task create`). Mỗi tác vụ một lời nhắn, chạy trong thư mục `REPO`:
 
 | Tên | Lịch (cron giờ máy) | Lời nhắn |
 |---|---|---|
@@ -253,6 +253,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 | `ti-khoa-ke-hoach` | `0 9 25 * *` | `Nạp skill ti-dieu-phoi và chạy chế độ khoa-ke-hoach.` |
 | `ti-bao-cao-tuan` | `0 20 * * 0` | `Nạp skill ti-dieu-phoi và chạy chế độ bao-cao-tuan.` |
 | `ti-so-lieu-24h` | `0 21 * * *` | `Nạp skill ti-dieu-phoi và chạy chế độ so-lieu-24h.` (cần Claude in Chrome đã đăng nhập TikTok Studio) |
+| `ti-quet-trend` | `0 10 */3 * *` | `Nạp skill ti-dieu-phoi và chạy chế độ quet-trend.` (cần Claude in Chrome đã đăng nhập TikTok và Facebook) |
 
 Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không có công cụ tác vụ định kỳ: đưa chủ kênh bảng này để tự tạo trong app Claude. Nói rõ: lịch chỉ chạy khi máy bật và app Claude mở; `tu_dang` vẫn `tắt` tới khi xong lần đăng thử có theo dõi (`ti-dang-bai` mục 7) và chủ kênh tự bật.
 
@@ -282,7 +283,7 @@ Nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm 
 2. Tạo các phiên theo `REPO/docs/cac-phien-lam-viec.md`, đúng tên và lời nhắn mở đầu. Có công cụ tạo phiên thì tạo, mỗi phiên hỏi chủ kênh một lần; không có thì đưa từng lời nhắn để họ dán.
 3. Đọc cho chủ kênh `REPO/docs/lich-hang-ngay.md` và làm cùng họ phần "Thiết lập một lần" của `REPO/docs/treo-may.md`.
 
-**Kiểm:** bảy tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
+**Kiểm:** tám tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
 
 ## Bước 12e: Kiểm đầu vào
 
@@ -321,7 +322,7 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |
 | 1.11 | Hai file nhạc trong `nhac/` đọc được, và khác nhau (lệnh so `sha256` ra mã 0) | | |
 | 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
-| 1.13 | Sáu tác vụ định kỳ đã tạo | | |
+| 1.13 | Bảy tác vụ định kỳ đã tạo | | |
 | 1.13b | `kiem-dau-vao.mjs` thoát mã 0; các mục Trợ lý tự kiểm đã kiểm có bằng chứng | | |
 | 1.14 | Dashboard chung mở được, hai phần, `check` là `passed` | | |
 | 1.15 | `tuong-tac.json` đủ, mẫu giọng comment đã duyệt, tác vụ `ti-tuong-tac-hang-ngay` chạy thử không kẹt | | |

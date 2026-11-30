@@ -31,6 +31,9 @@ const DOCS = [
   "docs/treo-may.md",
   "docs/an-toan-may.md",
   "skills/ti-tuong-tac/SKILL.md",
+  "skills/ti-trend/SKILL.md",
+  "scripts/trend-diem.mjs",
+  "scripts/lib/trend.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -223,9 +226,9 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.4.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.4.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.4\.0 /m);
+test("phiên bản 1.5.0 và CHANGELOG ghi phiên bản đó", () => {
+  assert.equal(JSON.parse(read("package.json")).version, "1.5.0");
+  assert.match(read("CHANGELOG.md"), /^## 1\.5\.0 /m);
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {
@@ -372,13 +375,13 @@ test("tài liệu cho người mua nói rõ lúc cài sẽ xin quy định công
   assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Quy định của công ty/);
 });
 
-test("README và trang tổng quan liệt kê đủ chín việc bộ này làm, mỗi việc chỉ ra skill lo việc đó", () => {
+test("README và trang tổng quan liệt kê đủ mười việc bộ này làm, mỗi việc chỉ ra skill lo việc đó", () => {
   for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md"]) {
     const t = read(f);
-    const a = t.indexOf("## Chín việc bộ này làm");
-    assert.ok(a >= 0, `${f} thiếu mục Chín việc bộ này làm`);
-    const rows = [...t.slice(a, t.indexOf("\n## ", a + 5)).matchAll(/^\| *(\d) *\|[^\n]*`ti-[a-z-]+`/gm)].map((m) => Number(m[1]));
-    assert.deepEqual(rows, [1, 2, 3, 4, 5, 6, 7, 8, 9], f);
+    const a = t.indexOf("## Mười việc bộ này làm");
+    assert.ok(a >= 0, `${f} thiếu mục Mười việc bộ này làm`);
+    const rows = [...t.slice(a, t.indexOf("\n## ", a + 5)).matchAll(/^\| *(\d+) *\|[^\n]*`ti-[a-z-]+`/gm)].map((m) => Number(m[1]));
+    assert.deepEqual(rows, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], f);
   }
 });
 

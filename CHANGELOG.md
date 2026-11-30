@@ -1,5 +1,14 @@
 # Ghi chú thay đổi
 
+## 1.5.0 (2026-11-30)
+
+- **Luật clip siết lại** (chủ kênh chốt 30/11/2026): mọi clip phải có key hook ở câu đầu và bìa đúng khuôn, dài 40–60 s (clip mốc tới 80 s). Ba điều là **điều kiện chặn** của `ti-kiem-duyet`, không phải gợi ý. Thay khung 20–35 s cũ. Hằng số thật ở `scripts/verify-output.mjs` và `template/tools/nap-cat.mjs`.
+- **Vai mới `ti-trend`** và chế độ `quet-trend` (`0 10 */3 * *`): ba ngày một lần đọc hashtag, chủ đề đang nổi trên TikTok, Facebook, Instagram, đối chiếu tab `Số liệu` của kênh, rồi chấm qua **cổng trend trong máy** `scripts/trend-diem.mjs`.
+- Cổng trend (`scripts/lib/trend.mjs`) quyết, không phải agent: điểm 0–9 từ bằng chứng đếm được + ngách + quay được; ngưỡng 7; một rủi ro là chặn; trùng 30 ngày là chặn; nhiều nhất 2 clip mỗi lượt, 4 clip mỗi 30 ngày, 2 clip lẻ mỗi 7 ngày; không còn ngày trống trong 7 ngày thì bỏ vì trend nguội.
+- Trend thật mạnh thành một **clip lẻ** (`ti-bien-kich` việc 5 `clip_trend`) tự vào kế hoạch ở `Đã duyệt` kèm **lệnh quay** ở tab `Nguyên liệu`, hạn trước ngày đăng một ngày. Clip trend vẫn đi đủ Kiểm duyệt, tám cờ và cửa đăng; không quay thì không dựng.
+- Tab Sheet mới **`Trend`** (chỉ `ti-trend` ghi, không ai sửa dòng cũ): mỗi ứng viên mỗi lượt một dòng, kể cả ứng viên bị bỏ, kèm lý do.
+- Bảng việc thành **mười việc**; `ti-setup` tạo tám tab và bảy tác vụ định kỳ.
+
 ## 1.4.0 (2026-11-24)
 
 - Thêm lệnh **kiểm đầu vào** `scripts/kiem-dau-vao.mjs` (chỉ đọc): soát mọi thứ chủ kênh phải khai trước khi lên kế hoạch, kể cả bộ skill lấy từ nơi khác; in câu hỏi cho từng mục thiếu; mã 0 khi đủ.

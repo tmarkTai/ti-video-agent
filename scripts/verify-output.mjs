@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { probe, parseArgs, isMain } from "./lib/media.mjs";
 
-// Khoảng độ dài nên dùng (chiến lược 24/11/2026: 40–60 s; anh Tài chốt 30/11/2026 sàn 40 s; clip mốc tới 80 s chỉ bị cảnh báo).
+// Khoảng độ dài nên dùng (40–60 s; sàn 40 s; clip mốc tới 80 s chỉ bị cảnh báo).
 export const NEN_TU = 40, NEN_DEN = 60;
 
 export async function verifyOutput(file) {

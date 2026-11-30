@@ -22,6 +22,7 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 | `nhac-duyet` | `0 9 23,24 * *` | Tháng sau chưa đạt điều kiện duyệt thì báo còn bao nhiêu dòng trống/`Sửa`. Đạt rồi thì im lặng |
 | `khoa-ke-hoach` | `0 9 25 * *` | Xét tháng sau (lời gọi ghi tháng `YYYY-MM` thì xét tháng đó, ví dụ tháng đầu lúc cài đặt). Đạt điều kiện duyệt: ghi `khoa_ke_hoach_thang` = tháng đó, chuyển dòng `Duyệt` từ `Chờ duyệt kế hoạch` sang `Đã duyệt`, báo đã khoá. Không đạt: không khoá, báo "tháng sau không tự chạy" và liệt kê dòng thiếu |
 | `bao-cao-tuan` | `0 20 * * 0` | Báo: 7 ngày qua đã đăng gì (link), dòng `Chờ anh`/`Lỗi` kèm `Câu hỏi` (kể cả `tu_dang_tiktok` chưa trả lời, quá 7 ngày ghi rõ), dòng hỏi còn mở ở tab `Nguyên liệu`, dòng `Đã duyệt` có `Ngày đăng` trong 9 ngày tới mà chưa có clip thô, **thiếu nguyên liệu** (mọi dòng `Nguyên liệu` đang mở của clip đã duyệt, quá hạn trước, rồi theo `Hạn`, kèm mã và `Ngày đăng`), dòng giữ lại chờ mẫu, dung lượng lịch sử HyperFrames (mục Dọn đĩa), và **số liệu + đề xuất** theo `references/bao-cao-tuan.md` |
+| `quet-trend` | `0 10 */3 * *` | Giao `ti-trend` quét nền tảng, chấm qua cổng `scripts/trend-diem.mjs`, ghi tab `Trend`; mỗi trend được đặt thì giao `ti-bien-kich` việc `clip_trend` và mở dòng `Nguyên liệu` `Quay` (mục "Chế độ `quet-trend`") |
 | `so-lieu-24h` | `0 21 * * *` | Đo clip TikTok lên sóng từ 20 giờ trước (chưa đo), ghi tab `Số liệu`, báo chủ kênh 3 dòng (mục "Chế độ `so-lieu-24h`") |
 
 **Điều kiện duyệt tháng:** mọi dòng luồng 1 của tháng đó trong `Kế hoạch tháng` có `Duyệt` là `Duyệt` hoặc `Bỏ`, và ít nhất một dòng `Duyệt`. Dòng luồng 2 không tính.
@@ -30,7 +31,7 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 
 1. **Không bao giờ ghi một giá trị vào cột `Duyệt`, `Anh quyết`, `Ghi chú của anh`**, kể cả để "dọn" hay khi chủ kênh nhắn qua chat. Ngoại lệ duy nhất (hợp đồng): sau khi đã ghi câu trả lời vào `Nhật ký` và làm theo nó, em **xoá** ô `Anh quyết` (tab `Tiến độ` và `Nguyên liệu`). Không bao giờ xoá hay sửa `Duyệt`, `Ghi chú của anh`. Em chỉ ghi tab `Tiến độ` (trừ các cột đó), tab `Nhật ký`, tab `Nguyên liệu` (trừ `Anh quyết`, `Ghi chú của anh`), và khoá `khoa_ke_hoach_thang` ở tab `Cấu hình`. Tab `Kế hoạch tháng` chỉ `ti-bien-kich` ghi.
 2. **Chỉ em ghi `Trạng thái`, và mọi lần đổi phải qua `canTransition(từ, sang, Trạng thái trước)` trước, luôn có `Trạng thái trước`** (bảng các bước hợp lệ ở hợp đồng). Trả `false` thì không ghi; đặt dòng sang `Lỗi`, `Lý do` "chuyển trạng thái không hợp lệ: A → B".
-3. **Tháng chưa khoá thì không tự chạy.** Dòng có `Ngày đăng` thuộc tháng lớn hơn `khoa_ke_hoach_thang`, hoặc mọi dòng khi `khoa_ke_hoach_thang` còn trống, chỉ được làm bước kế hoạch: không dựng, không kiểm, không đăng. **Ngoại lệ duy nhất:** dòng luồng 2 (`clip.json.flow` = 2, gồm clip thử lúc cài đặt) mà chủ kênh đã duyệt riêng: ô `Duyệt` của mã đó ở `Kế hoạch tháng` là `Duyệt`, hoặc `Nhật ký` có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach`. Phân cảnh (xem và gán clip thô) không phải bước của một dòng nên luôn chạy.
+3. **Tháng chưa khoá thì không tự chạy.** Dòng có `Ngày đăng` thuộc tháng lớn hơn `khoa_ke_hoach_thang`, hoặc mọi dòng khi `khoa_ke_hoach_thang` còn trống, chỉ được làm bước kế hoạch: không dựng, không kiểm, không đăng. **Ngoại lệ duy nhất:** dòng luồng 2 (`clip.json.flow` = 2, gồm clip thử lúc cài đặt) mà chủ kênh đã duyệt riêng: ô `Duyệt` của mã đó ở `Kế hoạch tháng` là `Duyệt`, hoặc `Nhật ký` có `anh_quyet` `Duyệt` với `Chờ vì` = `ke_hoach`. **Ngoại lệ thứ hai (chủ kênh chốt 30/11/2026):** dòng clip trend (`clip.json.trend` có giá trị và có một dòng `Trend` `Quyết` = `Đặt clip` cùng `Mã clip`) chạy không cần ô `Duyệt`. Nó vẫn đi đủ mọi cửa khác: luật nguyên liệu (clip không được dựng tới khi chủ kênh quay xong), Kiểm duyệt, tám cờ, cửa đăng. Không ngoại lệ nào khác được suy ra từ hai ngoại lệ này. Phân cảnh (xem và gán clip thô) không phải bước của một dòng nên luôn chạy.
 4. **`tu_dang` = `tắt`:** làm mọi bước trừ `schedule_tiktok`, `schedule_facebook` (không giao gói, không hẹn Facebook). Dòng `Sẵn sàng` để nguyên, ghi vào báo cáo "giữ lại vì tắt tự đăng".
 5. **Không làm lại việc đã xong.** Chỉ giao việc theo bảng ở bước 3.
 6. **Không bước đăng bài nào tự thử lại từ `Lỗi`.** Không bao giờ giao Đăng bài cho dòng đang chờ với `Chờ vì` = `dang_tiktok_khong_ro`/`dang_facebook_khong_ro`/`tu_dang_tiktok`, trừ việc `ghi_lich` sau câu trả lời.
@@ -237,6 +238,19 @@ Chỉ đọc số, không giao vai nào, không đổi `Trạng thái`. Vẫn gi
    - `Đạt` hoặc `Chưa đạt: <ngưỡng nào hụt>`
    - Một điều đổi ở clip sau (lấy theo bảng chẩn đoán của `references/bao-cao-tuan.md`; giây 2 thấp → câu ở giây 0 và hình có chuyển động; xem TB thấp → cắt ngắn, đổi hình dày hơn).
 5. **Hai clip liền nhau chưa đạt cùng một ngưỡng** → nối `Nhật ký` (`Vai` = `dieu-phoi`, `Việc` = `sua_luat`, `Ghi chú` = "sửa luật <ti-bien-kich | ti-dung> vì <ngưỡng> hụt ở Clip N, N+1") thêm một dòng vào tab `Việc đã giao` (tab Setup tạo; Sheet không có tab đó thì bỏ), và thêm dòng đó vào tin báo. Em không tự sửa skill; người bảo trì repo làm.
+
+## Chế độ `quet-trend`
+
+Chạy 3 ngày một lần. Vẫn giữ khoá và ghi `Nhật ký` như mọi chế độ. Chế độ này **không** chạm dòng `Tiến độ` nào đang có: nó chỉ thêm clip mới.
+
+1. **Giao `ti-trend`** (skill đó tự quét, tự chấm, tự ghi tab `Trend`). Truyền: ngày hôm nay, `post_days` và `holidays` của `config.json`, các `Ngày đăng` đã có clip lẻ, và link Sheet. Em không tự quét trend, không tự chấm điểm.
+2. **Không có trend nào được đặt** (`outputs.trend` rỗng): ghi `Nhật ký` (`Vai` = `trend`, `Việc` = `quet_trend`, `Ghi chú` = `log` của nó), báo chủ kênh đúng một dòng, hết lượt. Đây là kết quả bình thường.
+3. **Mỗi trend được đặt:** giao `ti-bien-kich` việc `clip_trend` (việc 5 của skill đó). Nhận JSON về:
+   - `ok: false` → ghi `Nhật ký`, sửa dòng `Trend` của mã đó thành `Ghi nhận` kèm lý do, **không** tạo dòng `Tiến độ`. Hết việc với trend đó.
+   - `ok: true` → nối một dòng `Tiến độ` mới ở `Chờ duyệt kế hoạch` (`Trạng thái trước` để trống), rồi đổi sang `Đã duyệt` qua `canTransition` như mọi lần đổi. Ghi `outputs.nguyen_lieu` vào tab `Nguyên liệu` (mọi dòng ở `Thiếu`, `Hạn` = hạn quay). Ghi `Mã clip`, `Ngày đăng`, `Hạn quay` vào dòng `Trend` tương ứng.
+4. **Báo chủ kênh** ba dòng mỗi clip như `ti-trend` đã soạn (mục "Báo chủ kênh" của skill đó), cộng một dòng nhắc hạn quay. Nguồn nào không mở được thì thêm một dòng "cần anh đăng nhập lại <nền tảng>".
+5. **Không đụng tới** ô `Duyệt`, `Anh quyết`, `Ghi chú của anh`; không dời dòng kế hoạch nào đang có; không bao giờ đổi `Ngày đăng` của một clip chủ kênh đã duyệt để nhường chỗ cho clip trend. Hết chỗ thì cổng trend đã tự loại (`het_nhiet`).
+6. Từ đây clip trend đi **đúng như mọi clip khác** ở chế độ `hang-ngay`: chờ nguyên liệu, Phân cảnh, Biên kịch, Dựng, Kiểm duyệt, Đăng bài. Chủ kênh không quay trước hạn → dòng `Nguyên liệu` vẫn mở → clip không dựng, `bao-cao-tuan` nhắc như mọi clip thiếu nguyên liệu; quá `Ngày đăng` mà vẫn thiếu thì đặt dòng sang `Chờ anh`, `Chờ vì` = `hoi`, câu hỏi "clip trend này quá ngày, anh vẫn làm hay bỏ?".
 
 ## Dọn đĩa (trong `bao-cao-tuan`)
 
