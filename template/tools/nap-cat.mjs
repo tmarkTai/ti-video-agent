@@ -39,7 +39,7 @@ const SIDE_X = { left: 330, center: 540, right: 750 };
 
 /** Chiến lược 24/11/2026: khoảng tối đa không đổi hình (s), độ dài nên dùng, chữ dòng tiến độ. */
 export const NHIP_TOI_DA = 2.5;
-export const DO_DAI_NEN = [20, 35];
+export const DO_DAI_NEN = [40, 60];
 export const TIEN_DO_MAX_CHARS = 48;
 
 /**
@@ -580,7 +580,7 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     }
   }
   for (const g of nhipHinh(cut)) warnings.push(`nhịp hình: ${num(g.end - g.start)} s không đổi hình (${num(g.start)}–${num(g.end)} s) — thêm cutaway, punchIn, đổi tư thế hay đồ vật (tối đa ${NHIP_TOI_DA} s).`);
-  if (dur > 0 && (dur < DO_DAI_NEN[0] || dur > DO_DAI_NEN[1])) warnings.push(`độ dài ${num(dur)} s nằm ngoài ${DO_DAI_NEN[0]}–${DO_DAI_NEN[1]} s nên dùng (clip mốc tối đa 45 s).`);
+  if (dur > 0 && (dur < DO_DAI_NEN[0] || dur > DO_DAI_NEN[1])) warnings.push(`độ dài ${num(dur)} s nằm ngoài ${DO_DAI_NEN[0]}–${DO_DAI_NEN[1]} s nên dùng (clip mốc tối đa 80 s).`);
   if (cut.tap != null && !(isNum(cut.tap) || typeof cut.tap === "string")) err("tap phải là số hoặc chữ.");
   // ảnh bìa
   if (cut.cover != null) {

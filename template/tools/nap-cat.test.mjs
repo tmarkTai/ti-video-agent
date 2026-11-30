@@ -595,9 +595,9 @@ test("validateCut: khoảng > 2,5 s không đổi hình thành cảnh báo", () 
   assert.ok(w.some((m) => /không đổi hình/.test(m)), JSON.stringify(w));
 });
 
-test("validateCut: duration ngoài 20–45 s thì cảnh báo độ dài", () => {
+test("validateCut: duration ngoài 40–60 s thì cảnh báo độ dài", () => {
   const w = validateCut(base(), KENH).warnings;
-  assert.ok(w.some((m) => /20–35 s/.test(m)), JSON.stringify(w));
+  assert.ok(w.some((m) => /40–60 s/.test(m)), JSON.stringify(w));
 });
 
 // Sửa sau duyệt toàn nhánh: dòng tiến độ phải qua cả bannedTerms của config và danh sách từ nhạy cảm (bộ quét thật).
