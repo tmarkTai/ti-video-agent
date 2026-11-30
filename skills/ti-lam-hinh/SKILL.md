@@ -15,7 +15,7 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 
 | Thứ | Ở đâu | Dùng thế nào |
 |---|---|---|
-| Khuôn Canva | `khuon.json` | mã brand template + tên các ô chữ/ảnh theo từng tỉ lệ |
+| Khuôn Canva | `khuon.json` | sáu khuôn đã dựng 30/11/2026, cỡ 1080x1440: mã brand template + tên các ô |
 | Icon | `icon/` + `icon/muc-luc.json` | tra theo từ khoá; mỗi icon một file, tên kebab |
 | Chữ hay dùng | `tu-hay-dung.md` | câu mở, câu kêu gọi, nhãn "Ngày N/90" |
 | Quy chuẩn | `../2026-11-30_chot-nhan-dien.md` | màu, chữ, người que, ngôn ngữ hình |
@@ -28,7 +28,7 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 4. **Không mặt người thật.** Người que Ti giữ đúng nét gốc: mặt tròn, kính tròn, cọng tóc. Không ảnh người thật, không ảnh stock có mặt.
 5. **Không logo, không tên hãng.** Kể cả icon sinh ra cũng không được có chữ hãng, logo, hình sản phẩm bảo hiểm.
 6. **Chữ trên hình đúng dấu tiếng Việt.** Sai dấu là làm lại, không đăng.
-7. **Tỉ lệ đúng nơi đăng.** Facebook `1200x1500` (4:5). Chuỗi TikTok `1080x1350`. Không dùng hình vuông.
+7. **Một cỡ duy nhất.** Mọi khuôn là `1080x1440` (dọc 3:4), dùng chung cho Facebook và chuỗi ảnh TikTok. Không dùng hình vuông, không tự đổi cỡ khuôn.
 8. **Hình xong phải kiểm.** Tự xem lại hình đã xuất: đọc được chữ ở cỡ điện thoại, chữ không bị cắt, cam không tràn ra ngoài từ khoá. Không đạt thì sửa, không đẩy sang bước đăng.
 
 ## Sáu việc
@@ -36,7 +36,7 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 1. **Nhận việc.** Điều phối đưa danh sách mã bài `Đã duyệt`. Đọc dòng tương ứng ở tab `Bài hình`: `Câu`, `Nguồn`, `Mã clip`, `Chuỗi`, `Ngày đăng`.
 2. **Chọn khuôn.** Theo `Nguồn`: `quote_clip` → khuôn quote (bong bóng thoại + người que). `kien_thuc` → khuôn 4 khung truyện. `doi_song`/`trend` → khuôn một khung + gạch chân cam. `binh_luan` → khuôn bình luận (khung chữ bình luận, **bỏ tên người viết**).
 3. **Tra icon.** Lấy 1–3 từ khoá của câu, tra `icon/muc-luc.json`. Thiếu thì sinh một icon nền trong suốt, nét đồng bộ với người que, rồi lưu theo luật 3.
-4. **Lắp trên Canva.** `autofill-design` (hay `create-design-from-brand-template`) với mã khuôn trong `khuon.json`, điền đúng tên ô. Không có khuôn nào khớp → `ok:false`, `cho_chu_kenh` = "chưa có khuôn cho loại <...>, anh cho em dựng khuôn mới chứ?". Không tự dựng khuôn mới khi chưa được phép.
+4. **Lắp trên Canva.** `autofill-design` với `brand_template_id` lấy từ `khuon.json` và đúng tên ô ghi trong `o` của khuôn đó (sai tên là ô không được điền, hình ra thiếu chữ). Khuôn nào `brand_template_id` trống → `ok:false`, `cho_chu_kenh` = "chưa có khuôn cho loại <...>, anh cho em dựng khuôn mới chứ?". Không tự dựng khuôn mới khi chưa được phép.
 5. **Xuất và lưu.** `export-design` ra PNG. Lưu vào `<thư mục gói clip của ngày đó>/hinh/<mã bài>.png`, rồi đẩy lên Drive cùng chỗ với gói ngày đó. Ghi `Đường dẫn hình` vào tab `Bài hình`.
 6. **Chuyển trạng thái.** Hình đạt luật 8 → `chuyenDuoc("Đang làm hình", "Sẵn sàng")`, trả `ok:true` kèm mã bài và đường dẫn. Hỏng ở bước nào → `Chờ anh` với `Chờ vì` = `hoi`, nói rõ hỏng gì.
 
