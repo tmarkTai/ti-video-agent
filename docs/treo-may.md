@@ -18,7 +18,7 @@ Phiên tự chạy không có ai ngồi bấm. Nếu nó gặp một hộp hỏi
 2. Mỗi lần nó hỏi quyền dùng một công cụ, chọn cho phép luôn (always allow) nếu công cụ đó nằm trong danh sách của tác vụ.
 3. Chạy lại "Run now" tới khi nó đi hết mà không hỏi gì. Lúc đó mới coi là treo máy được.
 
-Năm tác vụ dựng và đăng dùng nhiều công cụ hơn, và một lần chạy thử lúc chưa có clip có thể chưa chạm hết. Tuần đầu, mỗi sáng mở mục Scheduled xem lần chạy 8:00 và 20:00 có dừng ở hộp hỏi quyền không; có thì bấm cho phép luôn. Tab `Nhật ký` của Sheet có dòng mới sau mỗi lần chạy là dấu hiệu nó đi hết.
+Các tác vụ dựng và đăng dùng nhiều công cụ hơn, và một lần chạy thử lúc chưa có clip có thể chưa chạm hết. Tuần đầu, mỗi sáng mở mục Scheduled xem lần chạy 8:00 và 20:00 có dừng ở hộp hỏi quyền không; có thì bấm cho phép luôn. Tab `Nhật ký` của Sheet có dòng mới sau mỗi lần chạy là dấu hiệu nó đi hết.
 
 Phiên chăm sóc kênh chỉ được dùng đúng sáu công cụ ghi trong tác vụ của nó, nên chỉ cần cấp quyền sáu lần. Dòng đầu tiên phiên ghi lên dashboard là "Phiên đã bắt đầu"; nếu dòng đó còn nguyên sau 30 phút thì phiên đang kẹt chờ cấp quyền: mở phiên trong mục Scheduled và bấm cho phép.
 

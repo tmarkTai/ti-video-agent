@@ -243,7 +243,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 ## Bước 12: Kế hoạch tháng đầu và lịch tự chạy
 
 1. Hỏi chủ kênh có muốn soạn kế hoạch cho các ngày còn lại của tháng này không. Có: chạy `ti-dieu-phoi` chế độ `soan-ke-hoach` cho tháng này (`YYYY-MM`); chủ kênh điền cột `Duyệt` cho mọi dòng; rồi chạy `khoa-ke-hoach` cho tháng đó. Không: tháng sau được soạn tự động ngày 20.
-2. Tạo tám tác vụ định kỳ bằng công cụ tác vụ định kỳ của phiên (ToolSearch `scheduled task create`). Mỗi tác vụ một lời nhắn, chạy trong thư mục `REPO`:
+2. Tạo các tác vụ định kỳ bằng công cụ tác vụ định kỳ của phiên (ToolSearch `scheduled task create`). Mỗi tác vụ một lời nhắn, chạy trong thư mục `REPO`:
 
 | Tên | Lịch (cron giờ máy) | Lời nhắn |
 |---|---|---|
@@ -258,7 +258,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 
 Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không có công cụ tác vụ định kỳ: đưa chủ kênh bảng này để tự tạo trong app Claude. Nói rõ: lịch chỉ chạy khi máy bật và app Claude mở; `tu_dang` vẫn `tắt` tới khi xong lần đăng thử có theo dõi (`ti-dang-bai` mục 7) và chủ kênh tự bật.
 
-**Kiểm:** công cụ liệt kê đủ sáu tác vụ với đúng lịch.
+**Kiểm:** công cụ liệt kê đủ mọi tác vụ trong bảng trên với đúng lịch.
 
 ## Bước 12b: Dashboard chung
 
@@ -268,7 +268,7 @@ Một trang hai phần (Dựng và đăng clip, Chăm sóc kênh). Làm đúng "
 
 Trong Sheet, tab thứ bảy `Việc đã giao` (ngoài sáu tab của hợp đồng) là nơi ghi các việc cài đặt chủ kênh giao và các dòng của bảng kiểm giai đoạn 1; em là người ghi.
 
-Tài khoản không có loại Dashboard: ghi "Không áp dụng (tài khoản không có loại Dashboard)" ở dòng 1.14 và 1.15, nói rõ với chủ kênh phần Chăm sóc kênh chưa bật được và phần Dựng và đăng theo dõi trên Sheet, bỏ qua bước 12c, đi tiếp bước 12d với năm tác vụ.
+Tài khoản không có loại Dashboard: ghi "Không áp dụng (tài khoản không có loại Dashboard)" ở dòng 1.14 và 1.15, nói rõ với chủ kênh phần Chăm sóc kênh chưa bật được và phần Dựng và đăng theo dõi trên Sheet, bỏ qua bước 12c, đi tiếp bước 12d với các tác vụ còn lại.
 
 **Kiểm:** `check` của dashboard là `passed`; chủ kênh thấy phần Dựng và đăng hiện đúng dòng clip thử, và bấm sang được phần Chăm sóc kênh.
 
@@ -280,11 +280,11 @@ Nạp skill `ti-tuong-tac` và chạy chế độ `cai-dat` tới hết: kiểm 
 
 ## Bước 12d: Cấp quyền trước và các phiên làm việc
 
-1. Với từng tác vụ trong sáu tác vụ ở bước 12: chủ kênh bấm "Run now" khi đang ngồi ở máy, chọn cho phép luôn mỗi lần được hỏi, lặp tới khi một lần chạy đi hết mà không hỏi gì (`REPO/docs/treo-may.md`).
+1. Với từng tác vụ ở bước 12: chủ kênh bấm "Run now" khi đang ngồi ở máy, chọn cho phép luôn mỗi lần được hỏi, lặp tới khi một lần chạy đi hết mà không hỏi gì (`REPO/docs/treo-may.md`).
 2. Tạo các phiên theo `REPO/docs/cac-phien-lam-viec.md`, đúng tên và lời nhắn mở đầu. Có công cụ tạo phiên thì tạo, mỗi phiên hỏi chủ kênh một lần; không có thì đưa từng lời nhắn để họ dán.
 3. Đọc cho chủ kênh `REPO/docs/lich-hang-ngay.md` và làm cùng họ phần "Thiết lập một lần" của `REPO/docs/treo-may.md`.
 
-**Kiểm:** tám tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
+**Kiểm:** các tác vụ định kỳ đều có một lần chạy thử không kẹt; chủ kênh thấy đủ bốn phiên.
 
 ## Bước 12e: Kiểm đầu vào
 
@@ -302,6 +302,16 @@ Lệnh chỉ đọc. Nó in từng mục là Có, THIẾU hay Trợ lý tự ki�
 4. Chạy lại tới khi lệnh thoát mã 0. Mục không bắt buộc còn thiếu thì nói rõ hệ quả (ví dụ chưa có phần chăm sóc kênh, chưa có tin Telegram) và để chủ kênh quyết.
 
 **Kiểm:** lệnh thoát mã 0, và mọi mục Trợ lý tự kiểm em đã kiểm bằng công cụ, có bằng chứng.
+
+## Bước 12f: Bài hình (tuỳ chọn)
+
+Hỏi chủ kênh có muốn đăng thêm bài hình mỗi ngày không. Không: ghi "Không áp dụng" ở dòng 1.13c, không tạo tác vụ `ti-tuan-content-hinh`, đi tiếp. Có:
+
+1. Kiểm connector Canva của phiên dùng được (ToolSearch `canva`). Chưa có: chủ kênh bật connector và tự đăng nhập Canva; chờ.
+2. Nạp skill `ti-lam-hinh`, đọc mục "Bộ đồ dùng" của nó, rồi dựng bộ đó **cho kênh này** trong `<docsDir>/ho-so-kenh/<tên bộ nhận diện>/bo-dung-hinh/`: `khuon.json` (mã khuôn Canva và tên các ô chữ, ô ảnh theo từng tỉ lệ), `icon/` kèm `icon/muc-luc.json`, `tu-hay-dung.md`. Màu, chữ, nhân vật lấy từ `kenh.json` và bảng phong cách chủ kênh đã duyệt ở bước 9; không chép nhận diện của kênh nào khác.
+3. **Mẫu trước:** làm một bài hình mẫu, đưa chủ kênh duyệt. Chưa duyệt thì không bật vòng tuần bài hình.
+
+**Kiểm:** `node "REPO/scripts/kiem-dau-vao.mjs"` báo mục `bai-hinh` là Có, và `Nhật ký` có `mau_duyet` của bài hình mẫu.
 
 ## Bước 13: Bảng kiểm giai đoạn 1
 
@@ -323,11 +333,12 @@ Ghi `<docsDir>/kiem-tra-giai-doan-1.md`; mỗi dòng có bằng chứng thật (
 | 1.10 | Bảng phong cách và `kenh.json` đã duyệt | | |
 | 1.11 | Hai file nhạc trong `nhac/` đọc được, và khác nhau (lệnh so `sha256` ra mã 0) | | |
 | 1.12 | Clip thử chạy hết quy trình tới `File cuối` đã kiểm, có `cover.jpg` 1080×1920; mẫu `phong_cach`, `clip_dau` đã có `mau_duyet` | | |
-| 1.13 | Tám tác vụ định kỳ đã tạo | | |
+| 1.13 | các tác vụ định kỳ đã tạo | | |
 | 1.13b | `kiem-dau-vao.mjs` thoát mã 0; các mục Trợ lý tự kiểm đã kiểm có bằng chứng | | |
+| 1.13c | Bài hình: bộ dựng hình có `khuon.json`, bài mẫu đã duyệt; hoặc "Không áp dụng" | | |
 | 1.14 | Dashboard chung mở được, hai phần, `check` là `passed` | | |
 | 1.15 | `tuong-tac.json` đủ, mẫu giọng comment đã duyệt, tác vụ `ti-tuong-tac-hang-ngay` chạy thử không kẹt | | |
-| 1.16 | Bảy tác vụ đã cấp quyền trước; bốn phiên làm việc đã tạo; chủ kênh đã nghe lịch hằng ngày | | |
+| 1.16 | các tác vụ đã cấp quyền trước; bốn phiên làm việc đã tạo; chủ kênh đã nghe lịch hằng ngày | | |
 
 Báo chủ kênh: cổng 1 mở khi mọi dòng là "Xong" (hoặc "Không áp dụng" ở dòng 1.14, 1.15) và họ duyệt clip thử.
 

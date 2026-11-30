@@ -14,7 +14,7 @@ Bạn chỉ làm: đưa ý tưởng kênh, bấm cho phép những gì cần, du
 Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu dưới đây. Người bán gửi câu này cùng các việc cần làm trước; bản đó ở [docs/gui-nguoi-mua.md](docs/gui-nguoi-mua.md).
 
 ```text
-Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
+Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
 
 ## Mười hai việc bộ này làm
@@ -50,7 +50,7 @@ Về việc 7: TikTok cấm tự động hoá tài khoản bằng script, nên �
 | Chăm sóc kênh | Đọc trang quản trị, tìm clip cùng ngách, soạn comment, đăng comment đã duyệt | Duyệt comment, tự bấm like |
 | Dashboard chung | Ghi mọi việc đã làm và việc đang chờ bạn | Mở xem, bấm duyệt |
 
-Chi tiết: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md). Câu chuyện nào cũng làm được kênh: lúc cài, trợ lý hỏi để bạn kể ra chuyện của mình, và nhận cả bài viết hay ghi âm bạn có sẵn. Bộ này không thay quy định của công ty bạn và không cam kết lượt xem; các luật nội dung dựa trên gì ghi ở [Cơ sở của các luật nội dung](docs/co-so-noi-dung.md).
+Hướng dẫn một trang, từ chuẩn bị tới dùng mỗi ngày: [docs/huong-dan.md](docs/huong-dan.md). Chi tiết: [Tổng quan và chi phí](docs/tong-quan-va-chi-phi.md). Câu chuyện nào cũng làm được kênh: lúc cài, trợ lý hỏi để bạn kể ra chuyện của mình, và nhận cả bài viết hay ghi âm bạn có sẵn. Bộ này không thay quy định của công ty bạn và không cam kết lượt xem; các luật nội dung dựa trên gì ghi ở [Cơ sở của các luật nội dung](docs/co-so-noi-dung.md).
 
 ## Chi phí
 
@@ -112,7 +112,7 @@ npx --yes hyperframes@0.9.77 preview
 
 Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`mau_nhan`, `mau_chu`, `mau_nen`) của bạn nằm ở `<docsDir>/kenh.json`; mỗi clip được chép đè file này vào `data/kenh.json`. Muốn đổi sâu hơn (phông, dáng người que) thì chép khuôn sang `<docsDir>/template/` và sửa bản chép. Chi tiết các nút chỉnh: `template/README.md`.
 
-## Tám vai
+## Các vai (mỗi vai một skill)
 
 | Vai (skill) | Việc |
 |---|---|

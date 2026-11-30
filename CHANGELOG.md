@@ -1,5 +1,13 @@
 # Ghi chú thay đổi
 
+## 1.8.0 (2026-12-01)
+
+- Thêm **hướng dẫn một trang** `docs/huong-dan.md`: chuẩn bị, cài đặt, dùng mỗi ngày, dùng cho hiệu quả, khi kẹt.
+- Câu lệnh mở đầu cho người mới rút còn một câu ngắn; `BAT-DAU.md` cho cài công cụ chạy nền trong lúc hỏi, và hỏi theo danh sách của `kiem-dau-vao.mjs --cau-hoi`.
+- Lệnh kiểm đầu vào thêm mục bài hình và kết nối Canva (không bắt buộc), thêm `--cau-hoi`.
+- `ti-setup` thêm bước 12f Bài hình (tuỳ chọn); chi phí và danh sách chuẩn bị thêm Canva.
+- Tài liệu không còn ghi cứng số tác vụ định kỳ và số vai.
+
 ## 1.7.0 (2026-12-01)
 
 - **Chia sẻ clip lên Tin Facebook** (chủ kênh chốt 01/12/2026): mỗi tối, sau khi Reel của ngày đã lên sóng, `ti-dang-bai` chia sẻ chính Reel đó lên Tin của Trang. Tin dẫn người xem về clip, và Trang đủ nhiệm vụ tuần "Tạo 7 tin mới" mà không phải làm thêm nội dung.
