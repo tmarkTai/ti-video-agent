@@ -137,6 +137,7 @@ Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`ma
 | Ngày 20 | Soạn kế hoạch tháng sau, mời bạn duyệt |
 | Ngày 23, 24 | Nhắc nếu bạn chưa duyệt |
 | Ngày 25 | Khoá kế hoạch đã duyệt. Chưa duyệt thì tháng sau không tự chạy |
+| 21:00 mỗi ngày | Đo số liệu clip TikTok lên sóng hôm trước (cần link TikTok của clip), báo bạn ba dòng |
 | Chủ nhật 20:00 | Báo cáo tuần: đã đăng gì, câu hỏi còn mở, nguyên liệu còn thiếu, clip cần ghi số ở tab `Số liệu`, và từ clip thứ 15 một đề xuất thay đổi (bạn quyết) |
 
 Các việc ngày 20, 23, 24, 25 chạy lúc 09:00. Lịch chạy bằng tác vụ định kỳ của app Claude, nên chỉ chạy khi máy bật và app đang mở. Lỡ lần nào thì lần sau làm bù; hai lần chạy không bao giờ chồng nhau (có khoá). Mỗi câu hỏi mới được ghi vào Sheet (cột `Câu hỏi`, tab `Nhật ký`) trước, rồi gửi Telegram bằng `scripts/notify.mjs`, chạy được cả khi không có ai ở máy. Gửi không được thì Sheet vẫn có, báo cáo tuần nhắc lại.

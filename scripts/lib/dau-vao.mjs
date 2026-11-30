@@ -35,7 +35,7 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   const tenKenh = kenh && typeof kenh.ten_kenh === "string" ? kenh.ten_kenh.trim() : "";
   them("ten-kenh", "Kênh", "Tên kênh do chủ kênh đặt", true,
     !tenKenh ? "chưa có kenh.json hoặc chưa có ten_kenh" : tenKenh === TEN_KENH_MAU ? "tên kênh vẫn là tên mẫu của khuôn" : "",
-    "Bạn đặt tên kênh là gì? Tên nhân vật, lời kêu gọi cuối clip và màu của kênh?", "Bước 9");
+    "Bạn đặt tên kênh là gì?", "Bước 9");
   them("lo-mat", "Kênh", "Lộ mặt hay chưa", true, ["an_danh", "lo_dien"].includes(c.phase) ? "" : "chủ kênh chưa chọn (config.phase)",
     "Theo ý tưởng kênh của bạn, bạn lộ mặt hay chưa lộ mặt?", "Bước 3");
   them("hashtag", "Kênh", "Hashtag riêng của kênh", true, laChuoi(c.channelHashtag) ? "" : "chưa có (config.channelHashtag)",
@@ -43,16 +43,16 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   const hoSo = coDocs ? doc(trong("ho-so-nhan-vat.md")) : null;
   them("ho-so-nhan-vat", "Kênh", "Hồ sơ nhân vật (câu chuyện của chủ kênh)", true,
     hoSo === null ? "chưa có ho-so-nhan-vat.md" : !hoSo.includes("Không kể") ? "hồ sơ chưa có ô Không kể" : !/Lộ mặt:/.test(hoSo) ? "hồ sơ chưa có dòng Lộ mặt" : "",
-    "Kể em nghe, điều gì khiến bạn muốn làm kênh này vào lúc này? Bạn có sẵn bài viết hay ghi âm nào kể về mình không?", "Bước 8");
+    "Kể em nghe, điều gì khiến bạn muốn làm kênh này vào lúc này?", "Bước 8");
   const quyDinh = coDocs ? doc(trong("quy-dinh-cong-ty.md")) : null;
   const thieuMuc = quyDinh === null ? [] : MUC_QUY_DINH.filter((h) => !quyDinh.includes(h));
   them("quy-dinh-cong-ty", "Kênh", "Quy định của công ty về việc đăng nội dung", true,
     quyDinh === null ? "chưa có quy-dinh-cong-ty.md" : thieuMuc.length ? `thiếu mục: ${thieuMuc.map((h) => h.slice(3)).join(", ")}` : "",
-    "Nơi bạn làm có văn bản nào quy định việc đăng bài trên mạng xã hội không? Bạn đưa em file đó được không?", "Bước 8b");
+    "Nơi bạn làm có văn bản nào quy định việc đăng bài trên mạng xã hội không?", "Bước 8b");
   them("tu-cam", "Kênh", "Danh sách từ cấm", true, Array.isArray(c.bannedTerms) && c.bannedTerms.length ? "" : "danh sách trống (config.bannedTerms)",
     "Những tên công ty, sản phẩm, thương hiệu, tên người nào không được xuất hiện trong clip?", "Bước 3");
   them("tu-nhay-cam", "Kênh", "Danh sách từ nhạy cảm với nền tảng", true, laChuoi(c.sensitiveList) && laFile(mo(c.sensitiveList)) ? "" : "chưa có file (config.sensitiveList)",
-    "Em lập danh sách từ nhạy cảm với nền tảng cho ngách của bạn; bạn rà lại giúp em nhé?", "Bước 3");
+    "Em đọc danh sách từ nhạy cảm với nền tảng, bạn rà và bổ sung giúp em nhé?", "Bước 3");
   them("bang-phong-cach", "Kênh", "Bảng phong cách đã duyệt", true, coDocs && laFile(trong("bang-phong-cach.md")) ? "" : "chưa có bang-phong-cach.md",
     "Bạn gửi em 3 đến 5 clip bạn thích để em lập bảng phong cách nhé?", "Bước 9");
   const thieuNhac = ["tam_su.mp3", "gon.mp3"].filter((f) => !(coDocs && laFile(trong(join("nhac", f)))));
@@ -68,9 +68,9 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   them("sheet", "Đăng bài", "Google Sheet kế hoạch", true, laChuoi(c.sheetId) ? "" : "chưa tạo (config.sheetId)",
     "Em tạo bảng kế hoạch trên Google Sheets của bạn nhé?", "Bước 4");
   them("facebook", "Đăng bài", "Fanpage Facebook để đăng", true, laChuoi(c.facebookPageId) && laChuoi(c.composioFacebookAccount) ? "" : "chưa chọn fanpage (config.facebookPageId, composioFacebookAccount)",
-    "Fanpage nào của bạn sẽ đăng clip? Bạn kết nối Facebook trong Composio giúp em nhé?", "Bước 5");
+    "Fanpage nào của bạn sẽ đăng clip?", "Bước 5");
   them("cach-dang-tiktok", "Đăng bài", "Cách đăng TikTok", true, ["thu_cong", "chrome", "trinh_duyet"].includes(c.tiktokMode) ? "" : "chủ kênh chưa chọn (config.tiktokMode)",
-    "TikTok: bạn tự hẹn giờ từ gói đăng, hay để trợ lý tự hẹn qua Chrome (trái điều khoản TikTok, bạn tự chịu rủi ro)?", "Bước 6");
+    "TikTok: bạn muốn tự hẹn giờ từ gói đăng em chuẩn bị, hay để em hẹn giúp qua Chrome của bạn?", "Bước 6");
   const tg = c.telegram ?? {};
   them("telegram", "Đăng bài", "Thông báo Telegram", false, laChuoi(String(tg.chatId ?? "")) && laChuoi(tg.tokenFile) && laFile(mo(tg.tokenFile)) ? "" : "chưa có mã chat hoặc file token (config.telegram)",
     "Bạn tạo bot Telegram qua @BotFather và tự lưu token vào file giúp em nhé?", "Bước 7");
@@ -92,7 +92,7 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   const tt = coDocs ? doc(trong("tuong-tac.json")) : null;
   them("cham-soc-kenh", "Chăm sóc kênh", "Cấu hình chăm sóc kênh", false,
     tt === null ? "chưa có tuong-tac.json" : tt.includes("PLACEHOLDER") ? "tuong-tac.json còn chỗ trống" : "",
-    "Tên TikTok, tên fanpage, ngách và vài từ khoá tìm clip cùng ngách của bạn là gì?", "Bước 12");
+    "Kênh của bạn thuộc ngách nào, tả trong một câu?", "Bước 12c");
 
   // Bài hình (không bắt buộc): bộ dựng hình của kênh có khuôn Canva
   let coKhuon = false;
@@ -102,16 +102,16 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
     } catch { /* chưa có thư mục ho-so-kenh */ }
   }
   them("bai-hinh", "Bài hình", "Bộ dựng hình của kênh (khuôn Canva, icon, chữ hay dùng)", false, coKhuon ? "" : "chưa có ho-so-kenh/<bộ nhận diện>/bo-dung-hinh/khuon.json",
-    "Bạn có muốn đăng thêm bài hình mỗi ngày không? Nếu có, bạn có tài khoản Canva để em dựng khuôn hình cho kênh chứ?", "Bước 12");
+    "Bạn có muốn đăng thêm bài hình mỗi ngày không?", "Bước 12f");
 
   // Thứ máy không tự kiểm được: trợ lý kiểm bằng công cụ của phiên rồi mới coi là có
-  tuKiem("ket-noi-google", "Connector Google Drive và Google Sheets", "Bạn bật connector Google Drive và Google Sheets trong app Claude giúp em nhé?", "Bước 0");
+  tuKiem("ket-noi-google", "Connector Google Drive và Google Sheets", "Bạn bật connector Google Drive và Google Sheets trong app Claude giúp em nhé?", "Bước 4");
   tuKiem("ket-noi-facebook", "Composio đã nối Facebook", "Bạn mở Composio và nối Facebook, chọn đúng fanpage giúp em nhé?", "Bước 5");
-  tuKiem("claude-in-chrome", "Tiện ích Claude in Chrome, đã đăng nhập TikTok và Facebook", "Bạn cài tiện ích Claude in Chrome và đăng nhập TikTok, Facebook trong Chrome đó giúp em nhé?", "Bước 0");
-  tuKiem("tac-vu-dinh-ky", "Các tác vụ định kỳ đã tạo và chạy thử không kẹt", "Bạn bấm Run now từng tác vụ và chọn cho phép luôn khi được hỏi giúp em nhé?", "Bước 12");
-  tuKiem("dashboard", "Bảng điều hành kênh mang tên kênh của chủ kênh", "Bạn mở bảng điều hành và bấm cho phép Google Sheets giúp em nhé?", "Bước 12");
+  tuKiem("claude-in-chrome", "Tiện ích Claude in Chrome, đã đăng nhập TikTok và Facebook", "Bạn cài tiện ích Claude in Chrome và đăng nhập TikTok, Facebook trong Chrome đó giúp em nhé?", "Bước 12c");
+  tuKiem("tac-vu-dinh-ky", "Các tác vụ định kỳ đã tạo và chạy thử không kẹt", "Bạn bấm Run now từng tác vụ và chọn cho phép luôn khi được hỏi giúp em nhé?", "Bước 12d");
+  tuKiem("dashboard", "Bảng điều hành kênh mang tên kênh của chủ kênh", "Bạn mở bảng điều hành và bấm cho phép Google Sheets giúp em nhé?", "Bước 12b");
 
-  tuKiem("ket-noi-canva", "Connector Canva (chỉ cần khi làm bài hình)", "Nếu làm bài hình: bạn bật connector Canva trong app Claude giúp em nhé?", "Bước 12", false);
+  tuKiem("ket-noi-canva", "Connector Canva (chỉ cần khi làm bài hình)", "Nếu làm bài hình: bạn bật connector Canva trong app Claude giúp em nhé?", "Bước 12f", false);
 
   const thieu = muc.filter((m) => m.trang_thai === "thieu");
   return { ok: !thieu.some((m) => m.bat_buoc), ten_kenh: tenKenh && tenKenh !== TEN_KENH_MAU ? tenKenh : "", muc, thieu: thieu.map((m) => m.id) };
