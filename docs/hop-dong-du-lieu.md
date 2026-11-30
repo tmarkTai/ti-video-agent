@@ -483,6 +483,8 @@ Bài hình đi đường riêng, không dùng gói đăng của clip. Mỗi ngà
 3. Hẹn không được (giao diện đổi, TikTok không cho hẹn chuỗi ảnh, quá cỡ) → ghi `dang-chuoi-tiktok.txt` trong thư mục chuỗi: thứ tự hình, nguyên văn caption, giờ hẹn, rồi `Chờ anh`, `Chờ vì` = `tu_dang_tiktok`. Chủ kênh đăng trên điện thoại rồi trả lời `Duyệt`.
 4. Chuỗi lên TikTok không đổi gì ở phần Facebook: các bài của nó đã hẹn Facebook riêng từng ngày.
 
+**Khổ hình.** Mọi bài hình là **vuông 1080x1080**, dùng chung cho Facebook, Instagram và chuỗi ảnh TikTok (chủ kênh chốt 30/11/2026). TikTok hiển thị ảnh vuông có viền trên dưới; đó là lựa chọn của chủ kênh, không phải lỗi, và không agent nào tự đổi sang khổ khác.
+
 **Không bao giờ.** Không đăng bài hình khi dòng chưa qua `Đang làm hình`. Không đăng lại một `Câu` đã có dòng `Đã đăng`. Không gộp bài hình vào gói đăng clip.
 
 ## Bản cắt riêng cho Facebook

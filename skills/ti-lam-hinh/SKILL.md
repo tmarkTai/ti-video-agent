@@ -15,7 +15,7 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 
 | Thứ | Ở đâu | Dùng thế nào |
 |---|---|---|
-| Khuôn Canva | `khuon.json` | sáu khuôn đã dựng 30/11/2026, cỡ 1080x1440: mã brand template + tên các ô |
+| Khuôn Canva | `khuon.json` | sáu khuôn đã dựng 30/11/2026, khổ vuông 1080x1080: mã brand template + tên các ô |
 | Icon | `icon/` + `icon/muc-luc.json` | tra theo từ khoá; mỗi icon một file, tên kebab |
 | Chữ hay dùng | `tu-hay-dung.md` | câu mở, câu kêu gọi, nhãn "Ngày N/90" |
 | Quy chuẩn | `../2026-11-30_chot-nhan-dien.md` | màu, chữ, người que, ngôn ngữ hình |
@@ -28,7 +28,7 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 4. **Không mặt người thật.** Người que Ti giữ đúng nét gốc: mặt tròn, kính tròn, cọng tóc. Không ảnh người thật, không ảnh stock có mặt.
 5. **Không logo, không tên hãng.** Kể cả icon sinh ra cũng không được có chữ hãng, logo, hình sản phẩm bảo hiểm.
 6. **Chữ trên hình đúng dấu tiếng Việt.** Sai dấu là làm lại, không đăng.
-7. **Một cỡ duy nhất.** Mọi khuôn là `1080x1440` (dọc 3:4), dùng chung cho Facebook và chuỗi ảnh TikTok. Không dùng hình vuông, không tự đổi cỡ khuôn.
+7. **Một cỡ duy nhất: vuông.** Mọi khuôn là `1080x1080` (1:1), dùng chung cho Facebook, Instagram và chuỗi ảnh TikTok (chủ kênh chốt 30/11/2026). Không tự đổi cỡ khuôn, không xuất khổ khác.
 8. **Hình xong phải kiểm.** Tự xem lại hình đã xuất: đọc được chữ ở cỡ điện thoại, chữ không bị cắt, cam không tràn ra ngoài từ khoá. Không đạt thì sửa, không đẩy sang bước đăng.
 
 ## Sáu việc
