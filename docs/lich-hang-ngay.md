@@ -27,6 +27,7 @@ Hôm nào bận, bỏ qua cũng không hỏng gì: comment chưa duyệt thì kh
 | Chủ nhật 20:00 | Báo cáo tuần |
 | Ngày 20, 23, 24, 25 lúc 9:00 | Soạn kế hoạch tháng sau, nhắc duyệt, khoá kế hoạch |
 | 10:00, 3 ngày một lần | Quét trend các nền tảng. Trend thật mạnh thì tự thêm một clip lẻ vào kế hoạch và mở lệnh quay cho bạn (hạn trước ngày đăng một ngày) |
+| Chủ nhật 9:00 | Vòng tuần bài hình: hỏi bạn mở tuần sau, soạn bảy bài hình, trình bạn duyệt một lần. Duyệt rồi thì tự lắp hình và hẹn giờ đăng cả tuần |
 
 ## Mỗi tuần
 
@@ -34,6 +35,7 @@ Hôm nào bận, bỏ qua cũng không hỏng gì: comment chưa duyệt thì kh
 |---|---|
 | Quay và thu theo danh sách ở tab `Nguyên liệu`, gom thành 1 đến 2 buổi | 30 đến 45 phút mỗi buổi |
 | Quay clip trend nếu có (nhiều nhất 2 clip mỗi 7 ngày, trợ lý nhắn khi có) | 10 đến 15 phút mỗi clip |
+| Duyệt bảy bài hình của tuần sau (một lần, sáng Chủ nhật) | 10 phút |
 | Đọc báo cáo tuần tối Chủ nhật, quyết một đề xuất thay đổi nếu có | 10 phút |
 | Ghi số lượt xem từng clip vào tab `Số liệu` sau khi đăng 48 giờ | 5 phút |
 

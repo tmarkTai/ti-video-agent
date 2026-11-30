@@ -247,6 +247,21 @@ TikTok: số trong TikTok Studio, trang phân tích của từng video (`tiktok.
 - `Mã clip`, `Ngày đăng`, `Hạn quay` chỉ điền khi `Quyết` = `Đặt clip`.
 - **Không ai sửa hay xoá một dòng đã ghi**: lần quét sau ghi dòng mới. Cổng trùng 30 ngày đọc chính tab này, nên sửa dòng cũ là làm hỏng cổng.
 
+**Tab `Bài hình`** (mỗi bài hình một dòng; `ti-content-hinh` và `ti-lam-hinh` ghi, chế độ `tuan-content-hinh` mỗi tuần một lần)
+
+`Mã` | `Tuần` | `Ngày đăng` | `Giờ` | `Câu` | `Nguồn` | `Mã clip` | `Chuỗi` | `Lên TikTok` | `Giai đoạn` | `Rủi ro` | `Trạng thái` | `Trạng thái trước` | `Đường dẫn hình` | `Hẹn Facebook` | `Link Facebook` | `Hẹn TikTok` | `Link TikTok` | `Quyết` | `Cập nhật lúc` | `Ghi chú của anh`
+
+- `Mã` dạng `H<mã tháng>-<số>`, ví dụ `H2612-01`; không trùng mã clip, không bao giờ đổi sau khi ghi.
+- `Tuần` là ngày thứ Hai của tuần đăng (`YYYY-MM-DD`), đúng `tu` mà `chiTuanSau` trả về. Một bài chỉ thuộc một tuần.
+- `Trạng thái` lấy từ `TRANG_THAI` (`scripts/lib/bai-hinh.mjs`) — **khác** `STATUSES` của clip. Chỉ Điều phối ghi, và chỉ khi `chuyenDuoc(từ, sang, Trạng thái trước)` trả `true`. `Trạng thái trước` luôn ghi khi dòng vào `Chờ anh` hoặc `Lỗi`.
+- `Câu` là chữ đặt lên hình, tối đa 120 ký tự, đúng dấu tiếng Việt. Đây cũng là khoá chống trùng: cổng so câu đã bỏ dấu, nên hai bài cùng ý khác dấu vẫn bị coi là trùng.
+- `Nguồn`: `quote_clip`, `kien_thuc`, `doi_song`, `trend`, `binh_luan`. `Giai đoạn` (1, 2, 3) do cổng tính; nguồn không thuộc giai đoạn đó thì dòng không được đặt.
+- `Mã clip` bắt buộc khi `Nguồn` = `quote_clip`, và câu phải có thật trong clip đó.
+- `Chuỗi`: tên chuỗi khi bài nối với bài khác. `Lên TikTok` = `x` chỉ khi cổng gom đủ 3 bài cùng chuỗi; chuỗi dưới 3 bài chỉ đăng Facebook.
+- `Rủi ro`: liệt kê nguyên văn thứ chặn. Một dòng có `Rủi ro` **không bao giờ** thành hình.
+- `Quyết`: trống, `Duyệt`, `Sửa`, `Bỏ: <lý do của cổng>`. Chủ kênh ghi `Quyết` và `Ghi chú của anh`; agent chỉ ghi `Bỏ: <lý do>` cho dòng chính cổng loại.
+- Cổng chống trùng đọc chính tab này, nên **không sửa hay xoá `Câu` của dòng đã đăng**.
+
 **Tab `Tiến độ nghề`** (nguồn duy nhất của con số nghề trên hình, bìa và lời; chủ kênh ghi, hoặc agent ghi đúng lời chủ kênh nói trong chat hay trong clip thô, mỗi lần một dòng, không sửa dòng cũ)
 
 `Ngày` | `Tháng` | `Hợp đồng` | `Hoa hồng` | `Ghi chú`
@@ -446,6 +461,29 @@ Mỗi clip có một `cover.jpg` 1080×1920 do `node tools/tao-bia.mjs` của d�
 3. Đọc lại bằng `proxy_execute("GET", "/<video_id>", "facebook", query_params={"fields": "status,scheduled_publish_time"})`: giờ đọc lại phải đúng giờ hẹn.
 
 Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăng bài").
+
+## Đăng bài hình
+
+Bài hình đi đường riêng, không dùng gói đăng của clip. Mỗi ngày kênh có hai bài: clip (mục trên) và bài hình (mục này).
+
+**Giờ.** Bài hình Facebook đăng `<Ngày đăng>T<contentHinh.gio>:00+07:00`, mặc định `08:00` — sáng, không chen giờ clip (TikTok 20:00, Reel 12:00). Chuỗi ảnh TikTok hẹn vào ngày bài cuối của chuỗi, giờ `contentHinh.gioTiktok` (mặc định `12:00`).
+
+**Facebook (tự động).** Dòng `Sẵn sàng` → Đăng bài gọi `FACEBOOK_CREATE_PHOTO_POST` với `published=false` và `scheduled_publish_time` là epoch giây tương lai, qua `COMPOSIO_REMOTE_WORKBENCH` và `account=composioFacebookAccount` như clip. Luật giữ nguyên như Reel:
+
+- `FACEBOOK_LIST_MANAGED_PAGES` phải thấy đúng `facebookPageId`; không thấy → `Lỗi`.
+- Ảnh đưa lên bằng `photo`/`media` (file thật), không bằng `url` của Drive: link Drive trả HTML nên Facebook nạp hỏng.
+- `scheduled_publish_time` phải cách lúc gọi ít nhất 10 phút và không quá 6 tháng. Quá gần → `Chờ anh`, `Chờ vì` = `hoi`; không agent nào tự dời giờ.
+- Trả về không có `id`, hay `successful` = false: coi là **không rõ**, không gọi lại. Dòng sang `Chờ anh`, `Chờ vì` = `dang_facebook_khong_ro`. Gọi `FACEBOOK_GET_SCHEDULED_POSTS` đọc lại trước khi kết luận.
+- Xong → `Đã hẹn Facebook`, ghi `Hẹn Facebook` và `Link Facebook`.
+
+**Chuỗi ảnh TikTok.** Chủ kênh chốt 30/11/2026: thử hẹn giờ bằng Claude in Chrome trên TikTok Studio, hỏng thì giao chủ kênh đăng tay.
+
+1. Chuỗi đủ 3 bài và mọi bài của nó đã `Đã hẹn Facebook` → Đăng bài thử hẹn chuỗi ảnh trên TikTok Studio web, theo đúng luật của chế độ `chrome` (không mật khẩu, không CAPTCHA, không đăng nhập thay chủ kênh).
+2. Không chắc đã hẹn được → **không bao giờ thử lại**: dòng sang `Chờ anh`, `Chờ vì` = `dang_tiktok_khong_ro`, chủ kênh kiểm tay.
+3. Hẹn không được (giao diện đổi, TikTok không cho hẹn chuỗi ảnh, quá cỡ) → ghi `dang-chuoi-tiktok.txt` trong thư mục chuỗi: thứ tự hình, nguyên văn caption, giờ hẹn, rồi `Chờ anh`, `Chờ vì` = `tu_dang_tiktok`. Chủ kênh đăng trên điện thoại rồi trả lời `Duyệt`.
+4. Chuỗi lên TikTok không đổi gì ở phần Facebook: các bài của nó đã hẹn Facebook riêng từng ngày.
+
+**Không bao giờ.** Không đăng bài hình khi dòng chưa qua `Đang làm hình`. Không đăng lại một `Câu` đã có dòng `Đã đăng`. Không gộp bài hình vào gói đăng clip.
 
 ## Bản cắt riêng cho Facebook
 

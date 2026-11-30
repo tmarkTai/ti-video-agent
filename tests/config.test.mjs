@@ -169,3 +169,31 @@ test("loadConfig: tiktokMode chrome và chromeUploadMaxBytes (mặc định 10 0
     assert.throws(() => loadConfig(p), /chromeUploadMaxBytes không hợp lệ/, JSON.stringify(v));
   }
 });
+
+test("loadConfig: contentHinh có mặc định, điền thiếu, và chặn giờ sai", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  const viet = (o) => writeFileSync(p, JSON.stringify({ sheetId: "x", ...o }));
+
+  viet({});
+  assert.deepEqual(loadConfig(p).contentHinh, { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false });
+
+  // chỉ ghi một khoá thì các khoá còn lại vẫn có mặc định
+  viet({ contentHinh: { bat: true } });
+  assert.deepEqual(loadConfig(p).contentHinh, { bat: true, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false });
+
+  viet({ contentHinh: { gio: "8h" } });
+  assert.throws(() => loadConfig(p), /contentHinh\.gio không hợp lệ/);
+
+  viet({ contentHinh: { bat: "co" } });
+  assert.throws(() => loadConfig(p), /contentHinh\.bat không hợp lệ/);
+
+  viet({ contentHinh: [] });
+  assert.throws(() => loadConfig(p), /contentHinh không hợp lệ/);
+
+  // bài hình không được chen giờ Reel Facebook
+  viet({ contentHinh: { gio: "12:00" } });
+  assert.throws(() => loadConfig(p), /trùng giờ đăng Reel Facebook/);
+  viet({ postTimeFacebook: "08:00" });
+  assert.throws(() => loadConfig(p), /trùng giờ đăng Reel Facebook/);
+});
