@@ -16,3 +16,6 @@ template/renders/
 browser-profile/
 _tiktok_debug/
 _tiktok_shots/
+
+# Quyền và cài đặt riêng của app Claude trên máy người dùng: không để chúng làm repo "đang sửa dở"
+.claude/

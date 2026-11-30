@@ -21,7 +21,7 @@ Hệ thống chạy tốt nhất với bốn phiên chat trong app Claude, mỗi
 **Lời nhắn mở đầu:**
 
 ```text
-Nạp skill ti-bien-kich. Tôi muốn bàn ý tưởng và kế hoạch tháng của kênh. Đọc hồ sơ nhân vật và kế hoạch hiện có trước, rồi hỏi tôi mỗi lần một câu.
+Nạp skill ti-dieu-phoi. Tôi muốn bàn ý tưởng và kế hoạch tháng của kênh: đọc hồ sơ nhân vật và kế hoạch hiện có, hỏi tôi mỗi lần một câu, rồi chạy chế độ soan-ke-hoach khi tôi nói soạn.
 ```
 
 ## Phiên 3: Dựng và đăng

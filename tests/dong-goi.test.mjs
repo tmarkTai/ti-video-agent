@@ -462,3 +462,48 @@ test("phần bài hình có trong chi phí, chuẩn bị và bước cài: Canva
   assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Canva/);
   assert.match(read("skills/ti-setup/SKILL.md"), /## Bước 12f: Bài hình/);
 });
+
+test("lượt tự chạy không tự khoá mình: thư mục quyền của app Claude nằm trong .gitignore; bản ZIP được khởi tạo git", () => {
+  assert.match(read(".gitignore"), /^\.claude\/$/m);
+  assert.match(read("BAT-DAU.md"), /git init/);
+});
+
+test("mỗi bước mà lệnh kiểm đầu vào chỉ tới đều có thật trong ti-setup", async () => {
+  const { kiemDauVao } = await import("../scripts/lib/dau-vao.mjs");
+  const HOME = home();
+  mkdirSync(join(HOME, "VideoAgent"), { recursive: true });
+  writeFileSync(join(HOME, "VideoAgent", "config.json"), read("config.example.json"));
+  const s = read("skills/ti-setup/SKILL.md");
+  for (const m of kiemDauVao({ home: HOME }).muc) {
+    assert.ok(s.includes(`## ${m.buoc}:`), `${m.id}: ti-setup không có "${m.buoc}"`);
+    assert.equal((m.hoi.match(/\?/g) || []).length, 1, `${m.id}: mỗi mục đúng một câu hỏi: ${m.hoi}`);
+  }
+});
+
+test("BAT-DAU: báo trước phần nào dùng được trước khi hỏi đồng ý chi phí, và có mốc sau buổi cài tới lúc tự đăng", () => {
+  const t = read("BAT-DAU.md");
+  const iKiem = t.indexOf("loại Dashboard"), iDongY = t.indexOf("đồng ý chi phí");
+  assert.ok(iKiem >= 0 && iKiem < iDongY, "kiểm loại Dashboard trước khi hỏi đồng ý");
+  assert.match(t, /## Mốc 9: /);
+  const m9 = t.slice(t.indexOf("## Mốc 9: "));
+  for (const w of ["soan-ke-hoach", "đăng thử", "tu_dang", "Cấu hình"]) assert.ok(m9.includes(w), `Mốc 9 thiếu: ${w}`);
+});
+
+test("phiên Ý tưởng và kế hoạch mở bằng đúng skill soạn được kế hoạch", () => {
+  const t = read("docs/cac-phien-lam-viec.md");
+  const b = t.slice(t.indexOf("## Phiên 2"), t.indexOf("## Phiên 3"));
+  assert.match(b, /ti-dieu-phoi/);
+  assert.match(b, /soan-ke-hoach/);
+});
+
+test("lịch công bố có lượt đo số liệu 21:00 và không còn bảo chủ kênh tự ghi số sau 48 giờ", () => {
+  for (const f of ["README.md", "docs/lich-hang-ngay.md"]) assert.match(read(f), /21:00/, f);
+  assert.doesNotMatch(read("docs/lich-hang-ngay.md"), /48 giờ/);
+  assert.match(read("docs/lich-hang-ngay.md"), /link TikTok/);
+});
+
+test("tác vụ bài hình chỉ tạo sau khi chủ kênh chọn làm bài hình", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  const b = s.slice(s.indexOf("## Bước 12:"), s.indexOf("## Bước 12b"));
+  assert.match(b, /ti-tuan-content-hinh[^\n]*chỉ tạo[^\n]*12f/);
+});

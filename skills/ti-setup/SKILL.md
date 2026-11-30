@@ -15,7 +15,7 @@ Em nói với chủ kênh. Hỏi **mỗi lần một câu**, chờ trả lời r
 
 Không nhập mật khẩu, mã xác minh, token thay chủ kênh: chỉ chỗ để họ tự nhập. Không in token ra màn hình.
 
-**Tên của chủ kênh đi trước.** Mọi thứ chủ kênh nhìn thấy mang tên kênh họ đặt (`kenh.json.ten_kenh`): tên bảng điều hành, tên hiển thị của Google Sheet, tiêu đề tác vụ định kỳ (ví dụ "<tên kênh>: quét hằng ngày"), tên phiên làm việc, câu mở của tin nhắn Telegram. Không dùng tên mẫu của khuôn, và không lấy chữ `ti-` làm tên kênh; `ti-` chỉ nằm trong tên skill và mã tác vụ. Chưa có tên kênh thì hỏi trước khi tạo bất cứ thứ gì có tên.
+**Tên của chủ kênh đi trước.** Mọi thứ chủ kênh nhìn thấy mang tên kênh họ đặt (`kenh.json.ten_kenh`): tên bảng điều hành, tiêu đề tác vụ định kỳ (ví dụ "<tên kênh>: quét hằng ngày"), tên phiên làm việc, câu mở của tin nhắn Telegram. Không dùng tên mẫu của khuôn, và không lấy chữ `ti-` làm tên kênh; `ti-` chỉ nằm trong tên skill và mã tác vụ. Hỏi tên kênh ngay ở câu đầu của bước 3 và ghi sớm vào `<docsDir>/kenh.json` (`ten_kenh`); bước 9 hoàn thiện các mục còn lại. File Google Sheet giữ đúng tên `Kế hoạch video` để các vai tìm lại được.
 
 **Mẫu trước, hàng loạt sau.** Mỗi kiểu mới chủ kênh sẽ thấy hay nghe được làm **một mẫu** để chủ kênh duyệt trước khi làm hàng loạt (hợp đồng, mục "Mẫu đầu tiên"): phong cách và nhận diện (bước 9), cách cắt lời và mức nhạc (bước 10–11), clip đầu tiên (bước 11), bìa đầu tiên của mỗi kiểu, clip chỉ có giọng đầu tiên (người que). Mỗi lần chủ kênh duyệt một mẫu trong lúc cài đặt, nối một dòng tab `Nhật ký`: `Vai` = `ti-setup`, `Việc` = `mau_duyet`, `Ghi chú` = khoá của kiểu đó. Mẫu nào chưa duyệt lúc cài đặt thì Điều phối sẽ dừng clip đầu tiên mang kiểu đó để chủ kênh duyệt.
 
@@ -256,7 +256,7 @@ Mã 3 (`TRÙNG: …`) → **không nhận**: báo chủ kênh hai tên file là 
 | `ti-tuan-content-hinh` | `0 9 * * 0` | `Nạp skill ti-dieu-phoi và chạy chế độ tuan-content-hinh.` |
 | `ti-quet-trend` | `0 10 */3 * *` | `Nạp skill ti-dieu-phoi và chạy chế độ quet-trend.` (cần Claude in Chrome đã đăng nhập TikTok và Facebook) |
 
-Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không có công cụ tác vụ định kỳ: đưa chủ kênh bảng này để tự tạo trong app Claude. Nói rõ: lịch chỉ chạy khi máy bật và app Claude mở; `tu_dang` vẫn `tắt` tới khi xong lần đăng thử có theo dõi (`ti-dang-bai` mục 7) và chủ kênh tự bật.
+Tác vụ `ti-tuan-content-hinh` chỉ tạo sau bước 12f, khi chủ kênh chọn làm bài hình và bộ dựng hình đã có; ở bước này bỏ qua dòng đó. Liệt kê lại tác vụ trước khi tạo (không tạo trùng tên). Không có công cụ tác vụ định kỳ: đưa chủ kênh bảng này để tự tạo trong app Claude. Nói rõ: lịch chỉ chạy khi máy bật và app Claude mở; `tu_dang` vẫn `tắt` tới khi xong lần đăng thử có theo dõi (`ti-dang-bai` mục 7) và chủ kênh tự bật.
 
 **Kiểm:** công cụ liệt kê đủ mọi tác vụ trong bảng trên với đúng lịch.
 
@@ -310,6 +310,7 @@ Hỏi chủ kênh có muốn đăng thêm bài hình mỗi ngày không. Không:
 1. Kiểm connector Canva của phiên dùng được (ToolSearch `canva`). Chưa có: chủ kênh bật connector và tự đăng nhập Canva; chờ.
 2. Nạp skill `ti-lam-hinh`, đọc mục "Bộ đồ dùng" của nó, rồi dựng bộ đó **cho kênh này** trong `<docsDir>/ho-so-kenh/<tên bộ nhận diện>/bo-dung-hinh/`: `khuon.json` (mã khuôn Canva và tên các ô chữ, ô ảnh theo từng tỉ lệ), `icon/` kèm `icon/muc-luc.json`, `tu-hay-dung.md`. Màu, chữ, nhân vật lấy từ `kenh.json` và bảng phong cách chủ kênh đã duyệt ở bước 9; không chép nhận diện của kênh nào khác.
 3. **Mẫu trước:** làm một bài hình mẫu, đưa chủ kênh duyệt. Chưa duyệt thì không bật vòng tuần bài hình.
+4. Mẫu được duyệt rồi mới tạo tác vụ `ti-tuan-content-hinh` theo bảng ở bước 12 và cho chạy thử như bước 12d.
 
 **Kiểm:** `node "REPO/scripts/kiem-dau-vao.mjs"` báo mục `bai-hinh` là Có, và `Nhật ký` có `mau_duyet` của bài hình mẫu.
 
