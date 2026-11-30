@@ -1,6 +1,6 @@
 ---
 name: ti-dang-bai
-description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner, or in tiktokMode "chrome" schedule a clip of 10 MB or less on TikTok Studio web with Claude in Chrome, and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on.
+description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner, or in tiktokMode "chrome" schedule a clip of 10 MB or less on TikTok Studio web with Claude in Chrome, and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on. Also covers the image-post jobs schedule_facebook_hinh (schedule one approved image post on the Facebook Page) and schedule_tiktok_chuoi (put a finished three-image series on TikTok, falling back to a handoff package).
 ---
 
 # Đăng bài
@@ -237,6 +237,27 @@ Chạy một lần khi chủ kênh đang ở trong cuộc trò chuyện, giữ k
 
 Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`. Chế độ `chrome`: clip nhẹ thử theo mục "Lần đăng thử" của `references/chrome.md`; clip nặng thử như trên.
 
+## Bài hình (việc `schedule_facebook_hinh` và `schedule_tiktok_chuoi`)
+
+Bài hình đi đường riêng: không gói đăng clip, không `clip.mp4`, không cửa đăng của Kiểm duyệt. Định nghĩa đầy đủ ở hợp đồng dữ liệu, mục "Đăng bài hình". Kiểm **mỗi lần**, như clip.
+
+**`schedule_facebook_hinh`** (dòng `Bài hình` ở `Sẵn sàng`)
+
+1. Đọc lại dòng đó ở tab `Bài hình`. Thiếu `Đường dẫn hình`, hay file không có trên đĩa → `ok:false`, không gọi Facebook.
+2. `Rủi ro` của dòng không trống → `ok:false`, `ly_do` = `rui_ro`. Dòng có rủi ro không bao giờ được đăng, kể cả khi đã có hình.
+3. Đã có `Link Facebook` → `ok:true` kèm `daHen: true`, **không gọi lại**. Một bài chỉ hẹn một lần.
+4. `FACEBOOK_LIST_MANAGED_PAGES` (cùng `account=composioFacebookAccount`) phải thấy đúng `facebookPageId`.
+5. Giờ hẹn = `<Ngày đăng>T<contentHinh.gio>:00+07:00` đổi ra epoch giây. Dưới 10 phút nữa, hay quá 6 tháng → `ok:false`, `cho_chu_kenh`. **Không tự dời giờ.**
+6. `FACEBOOK_CREATE_PHOTO_POST` với `page_id`, `photo` (file thật, không phải link Drive), `message` = caption, `published=false`, `scheduled_publish_time`. Ghi `facebook-hinh-ket-qua.json` trước khi gọi (`calling`) và sau khi gọi.
+7. Trả về không có `id` hoặc `successful` = false → **không gọi lại**: đọc `FACEBOOK_GET_SCHEDULED_POSTS` một lần; thấy bài đúng giờ đúng caption thì coi là đã hẹn, không thấy thì `ly_do` = `dang_facebook_khong_ro` để Điều phối hỏi chủ kênh.
+
+**`schedule_tiktok_chuoi`** (một chuỗi đủ 3 bài, mọi bài đã `Đã hẹn Facebook`)
+
+1. Chuỗi dưới 3 bài → `ok:false`, `ly_do` = `chuoi_qua_it`. Không bao giờ đăng chuỗi 2 hình.
+2. Thử hẹn trên TikTok Studio web bằng Claude in Chrome, đúng luật của `references/chrome.md`: không nhập mật khẩu, không giải CAPTCHA, không đăng nhập thay chủ kênh. Thứ tự hình đúng thứ tự `Ngày đăng` của các bài.
+3. Không chắc đã hẹn được → **không thử lại**: `ly_do` = `dang_tiktok_khong_ro`, chủ kênh kiểm tay.
+4. Hẹn không được (giao diện đổi, TikTok không cho hẹn chuỗi ảnh, quá cỡ) → ghi `dang-chuoi-tiktok.txt` trong thư mục chuỗi: thứ tự hình, nguyên văn caption, giờ hẹn, các bước làm trên điện thoại; `ly_do` = `tu_dang_tiktok`.
+
 ## Dấu hiệu phải dừng lại
 
 | Ý nghĩ | Thực tế |
@@ -254,3 +275,7 @@ Chế độ `trinh_duyet`: lần thử theo `references/trinh-duyet.md`. Chế �
 | "Mã băm khác một chút, chắc vẫn là file đó" | File đã đổi sau khi duyệt. Dừng |
 | "Giờ đó không được, chọn giờ gần nhất" | Không tự đổi giờ. Dừng, hỏi |
 | "Ghi posted.json sau, làm clip tiếp đã" | Ghi ngay sau mỗi lần thành công |
+| "Bài hình có rủi ro nhưng hình làm rồi, đăng luôn" | Dòng có `Rủi ro` không bao giờ được đăng. Dừng |
+| "Chuỗi có 2 hình, đăng tạm cũng được" | Cổng cần 3. Hai bài thì chỉ Facebook |
+| "Đưa link Drive của hình cho Facebook lấy" | Link Drive trả HTML, Facebook nạp hỏng. Gửi file thật |
+| "Hẹn hình còn 5 phút nữa, gọi thử xem" | Dưới 10 phút Facebook báo lỗi. Dừng, hỏi |

@@ -17,7 +17,7 @@ Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code,
 Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
 ```
 
-## Mười việc bộ này làm
+## Mười một việc bộ này làm
 
 | # | Việc | Trợ lý (skill) làm | Bạn làm |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã �
 | 8 | Làm nhiệm vụ trên hai kênh | `ti-tuong-tac` mỗi ngày đọc nhiệm vụ ở TikTok Studio và kế hoạch tuần của fanpage, báo còn thiếu gì và hạn nào, soạn sẵn nội dung cho nhiệm vụ cần đăng | Duyệt nội dung soạn sẵn; tự làm việc cần xác minh, điều khoản hay tiền |
 | 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
 | 10 | Bắt trend mà không mất chất kênh | `ti-trend` ba ngày một lần quét hashtag đang nổi, chấm điểm bằng cổng trong máy (ngách, độ nóng đếm được, quay được bằng điện thoại), chỉ trend thật mạnh mới thành clip lẻ kèm lệnh quay | Quay clip trend trước hạn, hoặc bỏ qua |
+| 11 | Đăng thêm bài hình mỗi ngày | `ti-content-hinh` mỗi tuần trình bảy bài hình để bạn duyệt một lần (giai đoạn đầu trích quote từ clip đã có, sau mới thêm chủ đề riêng), `ti-lam-hinh` lắp hình từ bộ icon + khuôn Canva theo đúng nhận diện, rồi hẹn giờ Facebook; bài nào liên quan nhau thì gom thành chuỗi ảnh TikTok | Duyệt bảy bài một lần mỗi tuần |
 
 Trước khi lên kế hoạch, trợ lý chạy một lệnh kiểm đầu vào (`scripts/kiem-dau-vao.mjs`) soát hết những gì bạn cần khai: tên kênh, lộ mặt hay chưa, câu chuyện, quy định công ty, từ cấm, nhạc, nơi đăng, các kết nối và bộ skill lấy từ nơi khác. Còn thiếu mục nào thì nó hỏi bạn đúng mục đó, và chưa soạn kế hoạch tháng.
 
@@ -122,6 +123,7 @@ Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`ma
 | Kiểm duyệt (`ti-kiem-duyet`) | Rà 8 cờ rủi ro và thông số kỹ thuật trên bản nháp, rồi kiểm lại bản cuối được đăng |
 | Tương tác (`ti-tuong-tac`) | Hai phiên chăm sóc kênh mỗi ngày: đọc trang quản trị, tìm clip cùng ngách, soạn comment chờ duyệt, đăng comment đã duyệt |
 | Quét trend (`ti-trend`) | Ba ngày một lần: đọc hashtag và chủ đề đang nổi trên TikTok, Facebook, Instagram, đối chiếu số liệu kênh mình, chấm qua cổng trend trong máy; trend thật mạnh thì thêm một clip lẻ và mở lệnh quay |
+| Content hình (`ti-content-hinh`, `ti-lam-hinh`) | Mỗi tuần một lần: hỏi bạn mở tuần sau, soạn bảy bài hình qua cổng trong máy, bạn duyệt một lần, rồi lắp hình theo nhận diện và hẹn giờ đăng; mỗi ngày kênh có hai bài (một clip, một hình) |
 | Đăng bài (`ti-dang-bai`) | Chuẩn bị gói đăng TikTok cho bạn, hẹn giờ Reels trên fanpage Facebook (Composio) |
 
 ## Lịch tự chạy
@@ -130,6 +132,7 @@ Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`ma
 |---|---|
 | Mỗi ngày 05:00 và 14:00 | Phiên chăm sóc kênh (`ti-tuong-tac`) |
 | 10:00, ba ngày một lần | Quét trend (`ti-trend` qua chế độ `quet-trend` của Điều phối) |
+| 09:00 Chủ nhật | Vòng tuần bài hình: hỏi mở tuần sau, soạn bảy bài, trình bạn duyệt (`tuan-content-hinh`) |
 | Mỗi ngày 08:00 và 20:00 | Quét clip mới và Sheet, chạy các bước đang chờ |
 | Ngày 20 | Soạn kế hoạch tháng sau, mời bạn duyệt |
 | Ngày 23, 24 | Nhắc nếu bạn chưa duyệt |

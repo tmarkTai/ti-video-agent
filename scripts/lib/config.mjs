@@ -22,6 +22,7 @@ const DEFAULTS = {
   holidays: [],
   vocabulary: "",
   profileDir: "~/VideoAgent/browser-profile",
+  contentHinh: { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false },
 };
 
 function expandHome(p) {
@@ -65,6 +66,21 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
   }
   if (!Number.isInteger(cfg.chromeUploadMaxBytes) || cfg.chromeUploadMaxBytes < 1) {
     throw new Error(`chromeUploadMaxBytes không hợp lệ: ${JSON.stringify(cfg.chromeUploadMaxBytes)} (số nguyên byte, lớn hơn 0; mặc định 10000000).`);
+  }
+  if (cfg.contentHinh === null || typeof cfg.contentHinh !== "object" || Array.isArray(cfg.contentHinh)) {
+    throw new Error(`contentHinh không hợp lệ: ${JSON.stringify(cfg.contentHinh)} (object, ví dụ {"bat":true,"gio":"08:00","gioTiktok":"12:00","giaiDoan3":false}).`);
+  }
+  cfg.contentHinh = { ...DEFAULTS.contentHinh, ...cfg.contentHinh };
+  for (const k of ["bat", "giaiDoan3"]) {
+    if (typeof cfg.contentHinh[k] !== "boolean") throw new Error(`contentHinh.${k} không hợp lệ: ${JSON.stringify(cfg.contentHinh[k])} (true hoặc false).`);
+  }
+  for (const k of ["gio", "gioTiktok"]) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(cfg.contentHinh[k]))) {
+      throw new Error(`contentHinh.${k} không hợp lệ: ${JSON.stringify(cfg.contentHinh[k])} (dạng HH:MM, ví dụ 08:00).`);
+    }
+  }
+  if (cfg.contentHinh.gio === cfg.postTimeFacebook) {
+    throw new Error(`contentHinh.gio (${cfg.contentHinh.gio}) trùng giờ đăng Reel Facebook: bài hình và clip sẽ chen nhau, chọn giờ khác.`);
   }
   if (!PHASES.includes(cfg.phase)) {
     throw new Error(`phase không hợp lệ: "${cfg.phase}" (chỉ nhận ${PHASES.join(" hoặc ")}).`);

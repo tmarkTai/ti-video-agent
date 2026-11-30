@@ -26,7 +26,7 @@ Nạp skill ti-bien-kich. Tôi muốn bàn ý tưởng và kế hoạch tháng c
 
 ## Phiên 3: Dựng và đăng
 
-**Dùng để:** việc hằng ngày của phần clip. Bạn báo đã thả clip mới, trả lời câu hỏi đang chờ, xin dựng lại, hỏi clip nào đang ở đâu. Các lần tự chạy 8:00 và 20:00 làm cùng việc này mà không cần bạn. Lần quét trend 3 ngày một lần (10:00) cũng báo về phiên này: nó có thể thêm một clip lẻ và một lệnh quay cho bạn.
+**Dùng để:** việc hằng ngày của phần clip. Bạn báo đã thả clip mới, trả lời câu hỏi đang chờ, xin dựng lại, hỏi clip nào đang ở đâu. Các lần tự chạy 8:00 và 20:00 làm cùng việc này mà không cần bạn. Lần quét trend 3 ngày một lần (10:00) cũng báo về phiên này: nó có thể thêm một clip lẻ và một lệnh quay cho bạn. Vòng tuần bài hình (9:00 Chủ nhật) cũng báo về phiên này: nó hỏi bạn mở tuần sau rồi trình bảy bài hình để bạn duyệt một lần.
 
 **Lời nhắn mở đầu:**
 

@@ -1,5 +1,18 @@
 # Ghi chú thay đổi
 
+## 1.6.0 (2026-11-30)
+
+- **Bài hình mỗi ngày, song song với clip** (chủ kênh chốt 30/11/2026): kênh đăng hai bài một ngày — một clip và một bài hình. Bài hình lên Facebook hằng ngày; bài nào liên quan nhau thì gom thành **chuỗi ảnh TikTok**, nhiều nhất 3 chuỗi mỗi tuần.
+- **Vòng tuần, hỏi trước mỗi tuần:** chế độ `tuan-content-hinh` (`0 9 * * 0`) hỏi chủ kênh mở tuần sau → soạn 7 bài → chủ kênh duyệt một lần → `ti-lam-hinh` lắp hình → hẹn giờ đăng → báo cáo → lại hỏi. Tuần cũ còn bài chưa xong thì **không** mở tuần mới (`kichHoatDuoc`).
+- **Hai vai mới:** `ti-content-hinh` (soạn và trình duyệt nội dung) và `ti-lam-hinh` (lắp hình từ bộ icon + khuôn Canva theo nhận diện, thiếu icon thì sinh **một** cái rồi lưu lại vào bộ).
+- Cổng bài hình (`scripts/lib/bai-hinh.mjs`, CLI `scripts/bai-hinh-tuan.mjs`) quyết, không phải agent: 7 bài mỗi tuần, câu tối đa 120 ký tự, một rủi ro là chặn, trùng câu cũ hoặc trùng trong tuần là chặn, chuỗi TikTok cần đủ 3 bài và cách nhau 2 ngày.
+- **Nội dung theo giai đoạn:** giai đoạn 1 chỉ trích quote từ clip đã có; từ Ngày 30 của kênh sang giai đoạn 2 (thêm kiến thức, đời sống, trend); giai đoạn 3 (bài từ bình luận người xem) **chỉ** khi chủ kênh bật `contentHinh.giaiDoan3`.
+- Trạng thái bài hình là bảng riêng (`TRANG_THAI`), không lẫn với `STATUSES` của clip: chưa qua `Đang làm hình` thì không có đường nào tới bước đăng.
+- Đăng bài hình Facebook tự động bằng `FACEBOOK_CREATE_PHOTO_POST` (`published=false` + `scheduled_publish_time`); gọi không rõ kết quả thì đọc lại `FACEBOOK_GET_SCHEDULED_POSTS`, **không bao giờ gọi lại**.
+- Tab Sheet mới **`Bài hình`**; cấu hình mới `contentHinh` (`bat`, `gio` mặc định `08:00`, `gioTiktok`, `giaiDoan3`), chặn ngay lúc nạp nếu giờ bài hình trùng giờ Reel Facebook.
+- Bảng việc thành **mười một việc**; `ti-setup` tạo chín tab và tám tác vụ định kỳ.
+- Sửa một chú thích sai trong `tests/trend.test.mjs` (30/11/2026 là thứ Hai, không phải Chủ nhật).
+
 ## 1.5.0 (2026-11-30)
 
 - **Luật clip siết lại** (chủ kênh chốt 30/11/2026): mọi clip phải có key hook ở câu đầu và bìa đúng khuôn, dài 40–60 s (clip mốc tới 80 s). Ba điều là **điều kiện chặn** của `ti-kiem-duyet`, không phải gợi ý. Thay khung 20–35 s cũ. Hằng số thật ở `scripts/verify-output.mjs` và `template/tools/nap-cat.mjs`.

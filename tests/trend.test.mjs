@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chonTrend, diemTrend, diemNong, chuanHoa, ngayDangTrend, ngayCong, NGUONG_DIEM, TOI_DA_MOI_LAN, TOI_DA_30_NGAY } from "../scripts/lib/trend.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-// 2026-12-01 là thứ Hai, nên hôm nay 2026-11-30 (Chủ nhật) + 2 ngày = thứ Ba 02/12.
+// 2026-11-30 là thứ Hai, nên hôm nay + 2 ngày = thứ Tư 02/12 (vẫn là ngày đăng của lịch 1–5).
 const HOM_NAY = "2026-11-30";
 
 /** Một ứng viên qua được mọi ngưỡng; test nào muốn hỏng thì ghi đè một trường. */

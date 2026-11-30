@@ -23,6 +23,7 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 | `khoa-ke-hoach` | `0 9 25 * *` | Xét tháng sau (lời gọi ghi tháng `YYYY-MM` thì xét tháng đó, ví dụ tháng đầu lúc cài đặt). Đạt điều kiện duyệt: ghi `khoa_ke_hoach_thang` = tháng đó, chuyển dòng `Duyệt` từ `Chờ duyệt kế hoạch` sang `Đã duyệt`, báo đã khoá. Không đạt: không khoá, báo "tháng sau không tự chạy" và liệt kê dòng thiếu |
 | `bao-cao-tuan` | `0 20 * * 0` | Báo: 7 ngày qua đã đăng gì (link), dòng `Chờ anh`/`Lỗi` kèm `Câu hỏi` (kể cả `tu_dang_tiktok` chưa trả lời, quá 7 ngày ghi rõ), dòng hỏi còn mở ở tab `Nguyên liệu`, dòng `Đã duyệt` có `Ngày đăng` trong 9 ngày tới mà chưa có clip thô, **thiếu nguyên liệu** (mọi dòng `Nguyên liệu` đang mở của clip đã duyệt, quá hạn trước, rồi theo `Hạn`, kèm mã và `Ngày đăng`), dòng giữ lại chờ mẫu, dung lượng lịch sử HyperFrames (mục Dọn đĩa), và **số liệu + đề xuất** theo `references/bao-cao-tuan.md` |
 | `quet-trend` | `0 10 */3 * *` | Giao `ti-trend` quét nền tảng, chấm qua cổng `scripts/trend-diem.mjs`, ghi tab `Trend`; mỗi trend được đặt thì giao `ti-bien-kich` việc `clip_trend` và mở dòng `Nguyên liệu` `Quay` (mục "Chế độ `quet-trend`") |
+| `tuan-content-hinh` | `0 9 * * 0` | Vòng tuần bài hình: hỏi chủ kênh mở tuần sau, soạn 7 bài qua cổng `scripts/bai-hinh-tuan.mjs`, trình duyệt, rồi giao `ti-lam-hinh` (mục "Chế độ `tuan-content-hinh`") |
 | `so-lieu-24h` | `0 21 * * *` | Đo clip TikTok lên sóng từ 20 giờ trước (chưa đo), ghi tab `Số liệu`, báo chủ kênh 3 dòng (mục "Chế độ `so-lieu-24h`") |
 
 **Điều kiện duyệt tháng:** mọi dòng luồng 1 của tháng đó trong `Kế hoạch tháng` có `Duyệt` là `Duyệt` hoặc `Bỏ`, và ít nhất một dòng `Duyệt`. Dòng luồng 2 không tính.
@@ -139,6 +140,7 @@ node "REPO/scripts/clean-voice.mjs" "<thư mục inbox>"
 | `Sẵn sàng` | `ti-dang-bai` `schedule_tiktok`, kèm `accepted` (dưới). `thu_cong`: nó giao gói đăng và hẹn Facebook; `trinh_duyet`: nó chạy script TikTok; `chrome`: clip ≤ `chromeUploadMaxBytes` (10 MB) nó tự hẹn qua Claude in Chrome (như `trinh_duyet`, rồi `Đã hẹn giờ TikTok`), clip nặng hơn như `thu_cong` (câu hỏi `tu_dang_tiktok` nói rõ clip đó chủ kênh đăng tay). Vai tự chọn đường theo dung lượng; em không chọn hộ |
 | `Đã hẹn giờ TikTok` | `ti-dang-bai` `schedule_facebook`, kèm `accepted` |
 | `Đã hẹn giờ Facebook` | Đã qua cả `Hẹn Facebook` và `Hẹn TikTok` (trống khi TikTok bị bỏ; giờ Việt Nam `YYYY-MM-DD HH:MM`) → `Đã đăng` |
+| Dòng tab `Bài hình` | Bảng trạng thái riêng (`TRANG_THAI` của `scripts/lib/bai-hinh.mjs`), không lẫn với bảng trên: `Đã duyệt` → `ti-lam-hinh`; `Sẵn sàng` → `ti-dang-bai` `schedule_facebook_hinh`; `Đã hẹn Facebook` và chuỗi đủ 3 bài đều đã hẹn → `ti-dang-bai` `schedule_tiktok_chuoi`; `Đã hẹn Facebook`/`Đã hẹn TikTok` đã qua giờ hẹn → `Đã đăng`. Luôn truyền `Trạng thái trước` cho `chuyenDuoc` |
 | `Đã đăng` | `node "REPO/scripts/cleanup.mjs" --posted <mã> --days 14` (tự từ chối khi chưa đủ 14 ngày; chỉ xoá `<workDir>/<mã>/`, không bao giờ đụng `_inbox`) |
 | `Lỗi` | `Trạng thái trước` không phải `Sẵn sàng`/`Đã hẹn giờ TikTok`, `Lý do` là lỗi tạm (mạng, file đang đồng bộ, hết thời gian) và `Nhật ký` chưa có lần tự thử lại hôm nay → về `Trạng thái trước`, xử lý như dòng thường. Còn lại chờ chủ kênh (`Chờ vì` = `loi`) |
 
@@ -251,6 +253,21 @@ Chạy 3 ngày một lần. Vẫn giữ khoá và ghi `Nhật ký` như mọi ch
 4. **Báo chủ kênh** ba dòng mỗi clip như `ti-trend` đã soạn (mục "Báo chủ kênh" của skill đó), cộng một dòng nhắc hạn quay. Nguồn nào không mở được thì thêm một dòng "cần anh đăng nhập lại <nền tảng>".
 5. **Không đụng tới** ô `Duyệt`, `Anh quyết`, `Ghi chú của anh`; không dời dòng kế hoạch nào đang có; không bao giờ đổi `Ngày đăng` của một clip chủ kênh đã duyệt để nhường chỗ cho clip trend. Hết chỗ thì cổng trend đã tự loại (`het_nhiet`).
 6. Từ đây clip trend đi **đúng như mọi clip khác** ở chế độ `hang-ngay`: chờ nguyên liệu, Phân cảnh, Biên kịch, Dựng, Kiểm duyệt, Đăng bài. Chủ kênh không quay trước hạn → dòng `Nguyên liệu` vẫn mở → clip không dựng, `bao-cao-tuan` nhắc như mọi clip thiếu nguyên liệu; quá `Ngày đăng` mà vẫn thiếu thì đặt dòng sang `Chờ anh`, `Chờ vì` = `hoi`, câu hỏi "clip trend này quá ngày, anh vẫn làm hay bỏ?".
+
+## Chế độ `tuan-content-hinh`
+
+Chạy 9 giờ sáng Chủ nhật, mỗi tuần **một lần**. Vẫn giữ khoá và ghi `Nhật ký` như mọi chế độ. Chế độ này chỉ chạm tab `Bài hình`, không chạm dòng `Tiến độ` nào của clip.
+
+Vòng của nó, đúng thứ tự chủ kênh chốt 30/11/2026: **hỏi kích hoạt → duyệt → làm hình → đăng theo lịch → báo cáo → lại hỏi**.
+
+1. **Xét mở tuần.** Giao `ti-content-hinh` việc `hoi-kich-hoat`. Vai gọi `kichHoatDuoc` với các bài của tuần đang chạy. `duoc:false` → báo chủ kênh còn bài kẹt, **dừng cả chế độ**, không soạn tuần mới. `duoc:true` → báo chủ kênh ba dòng kèm câu hỏi mở tuần, ghi `Nhật ký`, dừng. Không soạn trước khi có trả lời.
+2. **Có "ok" rồi mới soạn.** `Nhật ký` có `anh_quyet` `Duyệt` cho câu hỏi mở tuần của tuần đó → giao `ti-content-hinh` việc `soan-tuan`. Mỗi bài trả về: nối một dòng `Bài hình` thẳng ở `Chờ duyệt` (cổng đã chấm xong, không cần trạng thái `Ý tưởng`). Bài cổng loại: ghi dòng với `Quyết` = `Bỏ: <lý do>`.
+3. **Trình duyệt.** Báo chủ kênh bảng 7 dòng, các chuỗi TikTok, số bài bị loại. Một câu hỏi: duyệt cả bảy hay sửa bài nào. Dòng giữ `Chờ duyệt` tới khi chủ kênh trả lời. **Đây là cổng duyệt duy nhất của bài hình** — khác chế độ `quet-trend`, bài hình không tự chạy.
+4. **Áp câu trả lời.** Chủ kênh `Duyệt` → `chuyenDuoc("Chờ duyệt", "Đã duyệt")` cho từng dòng. `Sửa` → ghi đúng câu chủ kênh đưa rồi mới `Đã duyệt`. `Bỏ` → `Quyết` = `Bỏ: anh bỏ`, dòng dừng. Xoá ô `Quyết` sau khi đã làm theo, như luật `Anh quyết`.
+5. **Làm hình rồi hẹn.** Từ đây các bước 1–7 của `hang-ngay` lo tiếp theo dòng mới trong bảng trạng thái: `Đã duyệt` → `ti-lam-hinh`, `Sẵn sàng` → hẹn Facebook, chuỗi đủ điều kiện → hẹn chuỗi TikTok.
+6. **Báo cáo.** `bao-cao-tuan` của Chủ nhật liệt kê thêm: tuần qua đăng được mấy bài hình (link), bài nào kẹt và kẹt ở đâu, bài hình bị cổng loại và vì sao.
+
+**Không bao giờ:** không soạn tuần mới khi tuần cũ còn bài chưa xong; không tự duyệt thay chủ kênh; không hỏi hai lần trong một tuần; không đổi `Câu` của dòng đã `Đã đăng`; không dùng nguồn chưa tới giai đoạn (cổng chặn, đừng tìm cách lách).
 
 ## Dọn đĩa (trong `bao-cao-tuan`)
 
