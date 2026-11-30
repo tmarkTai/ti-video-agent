@@ -80,6 +80,7 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 - `tien_do` (tuỳ chọn): `{text, cuoi?}`, Biên kịch ghi từ `scripts/tien-do.mjs` (tab `Tiến độ nghề`); Dựng chép nguyên vào `cat.json.tien_do`. `cuoi: true` = con số hiện to 2 s cuối (lời hứa ở đầu clip trả ở cuối).
 - `tap` (tuỳ chọn): số tập điền vào `{n}` của `kenh.json.nhan_tap`. Biên kịch tính theo `kenh.json.moc_ngay` (mục "Đường dây truyện"); không có `moc_ngay` thì theo cách đánh số trong `bang-phong-cach.md`; không có cả hai thì bỏ, Dựng không tự đánh số.
 - `so_clip` (Dựng ghi, `scripts/thu-muc-goi.mjs`): số Clip đã đóng băng lúc thư mục gói đăng được tạo lần đầu (mục "Khung đếm ngày theo số Clip"). Không ai sửa tay; thư mục gói đã có thì số trong tên thư mục thắng.
+- `trend` (tuỳ chọn): clip lẻ do chế độ `quet-trend` đặt. `{"hashtag", "chu_de", "ngay_quet", "diem"}` chép từ dòng `Trend`. Có trường này thì `flow` luôn là 2, và Biên kịch phải đặt `hashtag` đó vào `hashtags` cùng `tu_khoa`.
 - `tu_khoa` (tuỳ chọn): cụm tìm kiếm Biên kịch đặt ở lời, tiêu đề (hay bìa) và dòng 1 caption. Kiểm duyệt soát đủ ba chỗ; thiếu chỉ ghi `log`, không phải cờ.
 - `loai`: `tam_su` (tâm sự, cảm xúc) hoặc `hanh_trinh` (việc có ngày tháng). Quyết kiểu bìa, độ dài nhắm tới, hashtag chuỗi.
 - `thuong_mai` (tuỳ chọn, mặc định `false`): `true` khi clip mời người xem tham gia, mua, hay làm việc với công việc kinh doanh của chủ kênh. Đăng bài nhắc bật công khai nội dung thương mại; nhạc phải có giấy phép thương mại.
@@ -232,6 +233,19 @@ Sheet thắng `config.json` khi hai nơi khác nhau về `giai_doan` (`phase`), 
 `Mã` | `Nền tảng` | `Ngày lấy` | `Lượt xem` | `Xem TB (giây)` | `% xem hết` | `% còn ở giây 3` | `% Dành cho bạn` | `% Hồ sơ` | `% Tìm kiếm` | `Theo dõi mới` | `Xem hồ sơ` | `Bình luận` | `Chia sẻ` | `Ghi chú` | `% còn ở giây 2`
 
 TikTok: số trong TikTok Studio, trang phân tích của từng video (`tiktok.com/tiktokstudio/analytics/<id video>`), agent đọc bằng Claude in Chrome như người xem trang (đọc chữ trên trang, không script gọi API, không tải trang hàng loạt); `% còn ở giây 2` đọc trên đường giữ chân người xem. Facebook: ghi `Lượt xem` = lượt phát 3 giây, `Xem TB`, `Theo dõi mới` = người theo dõi Page mới; ô không có số thì để trống. Cột mới luôn thêm ở cuối, không chèn giữa.
+
+**Tab `Trend`** (mỗi ứng viên trend mỗi lần quét một dòng; chỉ `ti-trend` ghi, chế độ `quet-trend` 3 ngày một lần)
+
+`Ngày quét` | `Nguồn` | `Hashtag` | `Chủ đề` | `Bằng chứng` | `Điểm` | `Đúng ngách` | `Quay được` | `Rủi ro` | `Quyết` | `Mã clip` | `Ngày đăng` | `Hạn quay` | `Ghi chú`
+
+- `Ngày quét`: `YYYY-MM-DD`, ngày của lần quét. `Nguồn`: `TikTok`, `Facebook`, `Instagram` hoặc `Số liệu kênh`.
+- `Bằng chứng`: **chỉ số đếm được trên trang**, dạng `<n> clip 7 ngày · xem TB <số>`; không ghi cảm nhận ("đang hot", "nhiều người làm").
+- `Đúng ngách` 0–3 và `Quay được` 0–2 là điểm `ti-trend` tự cho, mỗi điểm kèm một câu lý do trong `Ghi chú`.
+- `Điểm` (0–9) **chỉ do `node scripts/trend-diem.mjs` tính**. Không vai nào tự cộng điểm tổng hay tự nới ngưỡng.
+- `Rủi ro`: liệt kê nguyên văn thứ chặn (quy định công ty, nhạc có bản quyền, nội dung nhạy cảm); trống nghĩa là không có. Một dòng có `Rủi ro` **không bao giờ** thành clip.
+- `Quyết`: `Đặt clip`, `Ghi nhận` (đủ nóng nhưng không đặt, ví dụ hết suất) hoặc `Bỏ: <lý do của cổng>`.
+- `Mã clip`, `Ngày đăng`, `Hạn quay` chỉ điền khi `Quyết` = `Đặt clip`.
+- **Không ai sửa hay xoá một dòng đã ghi**: lần quét sau ghi dòng mới. Cổng trùng 30 ngày đọc chính tab này, nên sửa dòng cũ là làm hỏng cổng.
 
 **Tab `Tiến độ nghề`** (nguồn duy nhất của con số nghề trên hình, bìa và lời; chủ kênh ghi, hoặc agent ghi đúng lời chủ kênh nói trong chat hay trong clip thô, mỗi lần một dòng, không sửa dòng cũ)
 
