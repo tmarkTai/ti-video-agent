@@ -7,6 +7,8 @@
 - Lệnh kiểm đầu vào thêm mục bài hình và kết nối Canva (không bắt buộc), thêm `--cau-hoi`.
 - `ti-setup` thêm bước 12f Bài hình (tuỳ chọn); chi phí và danh sách chuẩn bị thêm Canva.
 - Tài liệu không còn ghi cứng số tác vụ định kỳ và số vai.
+- `ti-dang-bai`: tin nhờ chủ kênh hẹn TikTok thành **một khối mỗi clip** (số clip, tiêu đề, giờ TikTok kèm thứ, giờ Facebook đã hẹn, caption nguyên văn để chép); đối soát TikTok Studio sau khi chủ kênh tự hẹn; đọc lại Facebook có chờ khi video còn `processing`.
+- `references/chrome.md` cập nhật theo lần chạy thật: chọn phút bằng JS (cột phút không có trong cây accessibility), chờ "Đã tải lên" rồi mới bấm, trang tự chuyển sang danh sách bài, ghi đè gói đăng cũ thành "đã hẹn, không đăng lại".
 
 ## 1.7.0 (2026-12-01)
 

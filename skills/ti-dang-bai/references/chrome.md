@@ -41,20 +41,29 @@ Thêm `--force-rerun` **chỉ** khi lời giao việc có `cho_phep_chay_lai: tr
 
 ## 2. Các bước trên TikTok Studio (đã chạy thật)
 
-Nạp công cụ Chrome một lần (deferred): ToolSearch `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__find,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__file_upload`. Công cụ Chrome không kết nối được → bước 4 (`failed`), `Lỗi`, "Chrome chưa bật tiện ích Claude in Chrome".
+Nạp công cụ Chrome một lần (deferred): ToolSearch `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__find,mcp__claude-in-chrome__read_page,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__file_upload,mcp__claude-in-chrome__javascript_tool`. Công cụ Chrome không kết nối được → bước 4 (`failed`), `Lỗi`, "Chrome chưa bật tiện ích Claude in Chrome".
 
 Kiểm múi giờ máy trước: `date +%z` phải là `+0700` (trang hiện giờ theo máy). Khác → bước 4 (`failed`), `Lỗi`, "máy không ở giờ Việt Nam".
 
 1. `tabs_context_mcp`, rồi `tabs_create_mcp` (tab mới, không dùng tab của chủ kênh), `navigate` tới `https://www.tiktok.com/tiktokstudio/upload`.
 2. Trang đăng nhập hiện ra → **không gõ gì**; bước 4 (`failed`), `Chờ anh`, `can_dang_nhap`: "Anh mở Chrome, đăng nhập TikTok đúng tài khoản <kenh_tiktok>, rồi ghi Duyệt". Tên tài khoản đang đăng nhập (ảnh đại diện, trang hồ sơ) khác `kenh_tiktok` → như vậy, câu hỏi nói rõ tên đang thấy.
-3. Tải video: `find` ô chọn file (`input[type=file]`), `file_upload` đúng đường dẫn `$F` (`clip.mp4`; không bao giờ `xem-nhanh.mp4`). Chờ tới khi trang báo đã tải xong. Công cụ từ chối nhận file (quá lớn hay lỗi khác của công cụ) → bước 4 (`failed`, `--message` = chữ lỗi của công cụ) rồi làm mục 3 của SKILL.md (đường tay) trong cùng lần chạy, không nén; câu hỏi dùng câu mở đầu "công cụ Chrome không nhận file (<chữ lỗi>)" ở mục 6 của SKILL.md, **không** dùng câu "nặng … MB". Ghi rõ trong `log` là đã đi đường tay vì công cụ Chrome không nhận file (chủ kênh biết vì sao clip nhẹ cũng phải đăng tay).
+3. Tải video: `find` ô chọn file (`input[type=file]`), `file_upload` đúng đường dẫn `$F` (`clip.mp4`; không bao giờ `xem-nhanh.mp4`). Chờ tới khi trang hiện chữ "Đã tải lên" (clip 7 MB mất khoảng 4 phút; trong lúc chờ vẫn làm được bước 5–8). Công cụ từ chối nhận file (quá lớn hay lỗi khác của công cụ) → bước 4 (`failed`, `--message` = chữ lỗi của công cụ) rồi làm mục 3 của SKILL.md (đường tay) trong cùng lần chạy, không nén; câu hỏi dùng câu mở đầu "công cụ Chrome không nhận file (<chữ lỗi>)" ở mục 6 của SKILL.md, **không** dùng câu "nặng … MB". Ghi rõ trong `log` là đã đi đường tay vì công cụ Chrome không nhận file (chủ kênh biết vì sao clip nhẹ cũng phải đăng tay).
 4. Hộp thoại xin lưu video (quyền của trình duyệt): bấm "Cho phép". Hộp "Bật kiểm tra nội dung tự động": bấm "Hủy" (không đổi cài đặt tài khoản). Hộp thoại khác không có trong danh sách này → không bấm gì trong đó; bước 4 (`failed`), `Lỗi`, kèm chữ của hộp thoại.
    **CAPTCHA, kéo mảnh ghép, "xác minh bạn là người", mã xác minh, hay trang/hộp đòi đăng nhập lại** (bất kỳ lúc nào trước lần bấm): không làm thử, không kéo, không gõ gì. Bước 4 (`failed`), `Chờ anh`, `can_dang_nhap`: "TikTok đòi kiểm tra bảo mật/đăng nhập: anh tự làm bước đó trong Chrome rồi ghi Duyệt". Hiện ra **sau** lần bấm → bước 10b.
 5. Mô tả: ô mô tả là `contenteditable` (không phải `input`). Bấm vào ô, chọn hết và xoá chữ có sẵn (thường là tên file), rồi gõ nguyên văn `caption.txt`. Gõ xong mỗi hashtag thì bấm `Escape` để tắt hộp gợi ý (không bấm Enter, không chọn gợi ý). Đọc lại chữ trong ô (`get_page_text` hay `read_page`): phải giống hệt `caption.txt` (bỏ qua khoảng trắng cuối). Khác mà sửa một lần không được → bước 4 (`failed`), `Lỗi`.
 6. Ảnh bìa: **giữ khung 0**, không mở mục sửa bìa (khung 0 của `clip.mp4` chính là bìa đã kiểm).
 7. Quyền xem: "Mọi người".
-8. Hẹn giờ: chọn radio "Lên lịch". Chọn ngày theo `scheduledLocal`. Giờ chọn trong cột giờ; phút chọn bằng phần tử `.tiktok-timepicker-right` (lấy `ref` bằng `find`/`read_page` rồi bấm đúng ô phút). **Không cuộn chuột** trong bảng chọn giờ: cuộn làm trôi cả trang. Đọc lại ô ngày và ô giờ: phải đúng `scheduledLocal` (giờ Việt Nam). Không đặt được đúng giờ đó → bước 4 (`failed`); không tự chọn giờ khác.
-9. Kiểm lần cuối trước khi bấm (`read_page`, chụp màn hình): đúng video, caption đúng, "Lên lịch" đang chọn, ngày giờ đúng, "Mọi người". Rồi chạy ngay:
+8. Hẹn giờ: chọn radio "Lên lịch". Chọn ngày theo `scheduledLocal`. Giờ chọn trong cột giờ; phút nằm trong cột `.tiktok-timepicker-right`, cột này **không có trong cây accessibility** nên `find`/`read_page` không trả `ref`. Chọn phút bằng `javascript_tool` (chỉ để bấm đúng ô phút, không làm gì khác trên trang):
+
+   ```js
+   const phut = "00";   // phút của scheduledLocal, hai chữ số
+   const o = [...document.querySelectorAll(".tiktok-timepicker-right *")].find(e => e.children.length === 0 && e.textContent.trim() === phut);
+   if (o) { o.scrollIntoView({ block: "center" }); o.click(); }
+   !!o
+   ```
+
+   Trả `false` (không thấy ô phút) → bước 4 (`failed`). **Không cuộn chuột** trong bảng chọn giờ: cuộn làm trôi cả trang. Đọc lại giá trị hai ô `input` ngày và giờ (không tin vào việc đã bấm): phải đúng `scheduledLocal` (giờ Việt Nam). Không đặt được đúng giờ đó → bước 4 (`failed`); không tự chọn giờ khác.
+9. Kiểm lần cuối trước khi bấm (`read_page`, chụp màn hình): video **đã tải xong** (trang hiện "Đã tải lên"; nút "Lên lịch" sáng lên từ khi mới tải khoảng 30% nên nút sáng không có nghĩa là xong — chưa thấy "Đã tải lên" thì chờ, không chạy `bam`), đúng video, caption đúng, "Lên lịch" đang chọn, ngày giờ đúng, "Mọi người". Rồi chạy ngay:
 
    ```bash
    node "$REPO/scripts/tiktok-chrome.mjs" bam --result-file "$P/tiktok-ket-qua.json" --run-nonce "<runNonce>"
@@ -70,7 +79,7 @@ Kiểm múi giờ máy trước: `date +%z` phải là `+0700` (trang hiện gi�
    | 1 | Không ghi được bản ghi `clicking` (hay đối số sai) | Bước 4 (`failed`), `Lỗi`, `message` nguyên văn |
 
    Sau lần bấm này mọi lỗi đều là "không chắc", không bao giờ là `failed`.
-10. **Sau lần bấm, không bấm gì thêm trên trang tải lên.** Hộp thoại nào hiện ra (hỏi "đăng ngay?", "tiếp tục?", đề nghị bật hay đổi cài đặt, kiểm tra nội dung, CAPTCHA, đòi đăng nhập): đọc chữ, chụp màn hình, **không** bấm nút nào trong đó (nhất là "Đăng", "Đăng ngay", "Bật", "Đồng ý"), rồi (10b) `ket-qua --state maybe_scheduled --message "<chữ hộp thoại>"` → `dang_tiktok_khong_ro`. Không có hộp thoại: chờ trang báo xong, rồi `navigate` tới `https://www.tiktok.com/tiktokstudio/content`. Tìm bài vừa hẹn: dòng đầu caption, nhãn đã lên lịch, ngày giờ hẹn. Đọc giờ theo GMT+7 và đổi ra `YYYY-MM-DD HH:MM`. So caption đọc lại với `caption.txt`.
+10. **Sau lần bấm, không bấm gì thêm trên trang tải lên.** Hộp thoại nào hiện ra (hỏi "đăng ngay?", "tiếp tục?", đề nghị bật hay đổi cài đặt, kiểm tra nội dung, CAPTCHA, đòi đăng nhập): đọc chữ, chụp màn hình, **không** bấm nút nào trong đó (nhất là "Đăng", "Đăng ngay", "Bật", "Đồng ý"), rồi (10b) `ket-qua --state maybe_scheduled --message "<chữ hộp thoại>"` → `dang_tiktok_khong_ro`. Không có hộp thoại: trang tự chuyển sang `https://www.tiktok.com/tiktokstudio/content` khi hẹn xong (chờ một lúc không chuyển thì tự `navigate` tới đó). Tìm bài vừa hẹn: dòng đầu caption, nhãn đã lên lịch, ngày giờ hẹn, hiện dạng "3 tháng 12, 8:00 CH (GMT+7)" (CH = chiều/tối, cộng 12 giờ; SA = sáng). Đọc giờ theo GMT+7 và đổi ra `YYYY-MM-DD HH:MM`. So caption đọc lại với `caption.txt`.
 
 ## 3. Ghi kết quả (ngay sau bước 10)
 
@@ -82,7 +91,7 @@ Chỉ thêm `--caption-khop` khi caption đọc lại khớp thật; `--gio-doc-
 
 | Mã | Bản ghi | Em làm |
 |---|---|---|
-| 0 | `scheduled` | Ghi `posted.json` khoá `tiktok` = `posted` in ra (`{"scheduledAt","url":"","manual":false,"via":"chrome"}`; TikTok chỉ cho link sau khi bài lên sóng). `next` = `Đã hẹn giờ TikTok`, `outputs` có `Hẹn TikTok` = `scheduledLocal`, `Link TikTok` = "" |
+| 0 | `scheduled` | Ghi `posted.json` khoá `tiktok` = `posted` in ra (`{"scheduledAt","url":"","manual":false,"via":"chrome"}`; TikTok chỉ cho link sau khi bài lên sóng). `next` = `Đã hẹn giờ TikTok`, `outputs` có `Hẹn TikTok` = `scheduledLocal`, `Link TikTok` = "". `$OUT/dang-tiktok.txt` đã có từ trước (gói ghi ở lần chạy cũ) → ghi đè file đó bằng hai dòng "ĐÃ HẸN TIKTOK QUA CHROME lúc <scheduledLocal>. KHÔNG ĐĂNG LẠI." để chủ kênh không đăng trùng |
 | 6 | `maybe_scheduled` (giờ đọc lại lệch, caption không khớp, không thấy bài), hoặc bản ghi không phải của lần chạy này | `Chờ anh`, `dang_tiktok_khong_ro` (bước 6) |
 | 4 | `failed` (chỉ khi gọi trước lần bấm) | Bước 4 |
 | 1 | Đối số sai, hay không ghi được bản ghi | Trước lần bấm: sửa đối số, gọi lại một lần, vẫn 1 → `Lỗi`. **Sau lần bấm: coi là không rõ**: `Chờ anh`, `flags: [8]`, `dang_tiktok_khong_ro` (bước 6), `log` = `message`; không bao giờ coi là chưa đăng |
@@ -120,7 +129,8 @@ Lần đầu ở chế độ này chủ kênh ngồi xem: làm bước 0–9, d�
 | "Bấm Lên lịch rồi mới ghi bản ghi" | `bam` trước, bấm sau. Sập giữa chừng thì bản ghi `clicking` chặn lần đăng thứ hai |
 | "Không thấy bài ở /content, hẹn lại cho chắc" | Có thể đã hẹn. `maybe_scheduled`, hỏi chủ kênh |
 | "Hộp kiểm tra nội dung tự động, bật luôn cho an toàn" | Bấm "Hủy": không đổi cài đặt tài khoản |
-| "Cuộn chuột chọn phút cho nhanh" | Cuộn làm trôi trang. Bấm `.tiktok-timepicker-right` |
+| "Cuộn chuột chọn phút cho nhanh" | Cuộn làm trôi trang. Bấm ô phút trong `.tiktok-timepicker-right` bằng đoạn JS ở bước 8 |
+| "Nút Lên lịch sáng rồi, bấm luôn" | Nút sáng từ lúc mới tải 30%. Chờ "Đã tải lên" rồi mới `bam` |
 | "Trang đòi đăng nhập, gõ hộ" | Không bao giờ nhập mật khẩu. `can_dang_nhap` |
 | "Hiện CAPTCHA / kiểm tra bảo mật, kéo thử cho qua" | Không bao giờ. Trước `bam`: `failed`, `can_dang_nhap` "anh tự qua bước kiểm tra trên TikTok rồi ghi Duyệt"; sau `bam`: `maybe_scheduled` |
 | "Sau khi bấm có hộp hỏi đăng ngay, bấm Đồng ý cho xong" | Không bấm gì sau lần bấm. `maybe_scheduled`, hỏi chủ kênh |

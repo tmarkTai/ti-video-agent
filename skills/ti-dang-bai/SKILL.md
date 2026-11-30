@@ -178,7 +178,9 @@ r, e = proxy_execute("GET", f"/{VIDEO_ID}", "facebook", query_params={"fields": 
 print(e, r)
 ```
 
-   `e` khác rỗng, `r` không có `id` = `VIDEO_ID`, hay thiếu `scheduled_publish_time`/`status` → **không rõ**: để bản ghi ở `calling`, `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro` như bước 0; không gọi lại. Kết quả có dạng `{"scheduled_publish_time": "2026-11-24T05:00:00+0000", "status": {"publishing_phase": {"publish_status": "scheduled", …}, …}, "id"}`. `scheduled_publish_time` (giờ UTC) đổi ra giây phải bằng `T`, và `publish_status` = `scheduled`. Đúng → link `https://www.facebook.com/reel/<video_id>`, ghi ngay bản ghi `scheduled` (thêm `id`, `url`) bằng lệnh bước 2, rồi `posted.json`. Sai giờ, hay `status` cho thấy đã đăng → `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner` nêu giờ đọc lại.
+   **Đọc lại có chờ.** Ngay sau khi hẹn, Facebook thường còn xử lý video: `status` ở `processing` và chưa có `publish_status` (đã gặp thật; khoảng 45–60 giây sau mới ra `scheduled`). Gặp đúng dạng đó (`e` rỗng, `id` = `VIDEO_ID`, chưa có `publish_status` hoặc `video_status` còn `processing`) thì **chờ 60 giây rồi đọc lại**, nhiều nhất 3 lần (`import time; time.sleep(60)` trong ô workbench, chỉ gọi lại lệnh đọc, không bao giờ gọi lại lệnh hẹn). Sau 3 lần vẫn chưa ra `publish_status` mới coi là không rõ.
+
+   `e` khác rỗng, `r` không có `id` = `VIDEO_ID`, hay thiếu `scheduled_publish_time`/`status` (sau các lần chờ ở trên) → **không rõ**: để bản ghi ở `calling`, `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro` như bước 0; không gọi lại. Kết quả có dạng `{"scheduled_publish_time": "2026-11-24T05:00:00+0000", "status": {"publishing_phase": {"publish_status": "scheduled", …}, …}, "id"}`. `scheduled_publish_time` (giờ UTC) đổi ra giây phải bằng `T`, và `publish_status` = `scheduled`. Đúng → link `https://www.facebook.com/reel/<video_id>`, ghi ngay bản ghi `scheduled` (thêm `id`, `url`) bằng lệnh bước 2, rồi `posted.json`. Sai giờ, hay `status` cho thấy đã đăng → `Chờ anh`, cờ 8, `Chờ vì` = `dang_facebook_khong_ro`, `needs_owner` nêu giờ đọc lại.
 5. Công cụ trả lỗi rõ ràng là chưa nhận video (sai tham số, không có quyền): ghi `failed` kèm `message`, `next` = `Lỗi`. Mọi trường hợp khác (hết giờ, mất mạng, kết quả không rõ, có `video_id` mà thiếu cờ thành công): để bản ghi ở `calling`, trả như bước 0. Không gọi lại trong lần chạy này.
 
 ## 5. Ghi lịch: ngay sau mỗi lần thành công, và việc `ghi_lich`
@@ -205,6 +207,8 @@ Lệnh tự ghi `postedAt` (giờ lên sóng muộn nhất) khi cả hai khoá �
 - Có `tiktok`, chưa có `facebook` → `Đã hẹn giờ TikTok` (vòng sau Điều phối giao `schedule_facebook`).
 - Có `facebook`, chưa có `tiktok`, clip đi đường tay → `Chờ anh`, `outputs["Chờ vì"]` = `tu_dang_tiktok`, `needs_owner` = câu hỏi ở mục 6 (kèm câu mở đầu "Clip <SO> …" của chế độ `chrome`). `ghi_lich` không tính lại `ROUTE` và không cần file clip: đường tay = `MODE` = `thu_cong`, hoặc `MODE` = `chrome` và `$OUT/dang-tiktok.txt` có (`ls "$OUT/dang-tiktok.txt"`); `MODE` = `trinh_duyet` không bao giờ là đường tay.
 
+**Đối soát sau khi chủ kênh tự hẹn** (`Duyệt` câu `tu_dang_tiktok`, chỉ khi phiên có công cụ Claude in Chrome; không có thì bỏ qua và ghi `log` "chưa đối soát TikTok Studio"). Trước khi ghi `posted.json`: mở `https://www.tiktok.com/tiktokstudio/content` trong tab mới, **chỉ đọc, không bấm gì**, tìm bài của clip theo dòng đầu `caption.txt` và đọc giờ hẹn (GMT+7) cùng caption. Giờ đọc được khác giờ kế hoạch → `scheduledAt` ghi theo **giờ đọc được** (đó là giờ bài lên sóng thật), và nối vào `needs_owner`: "Clip <SO>: TikTok đang hẹn <giờ đọc được>, kế hoạch là <giờ kế hoạch>. Đúng ý anh thì thôi; muốn đổi thì anh sửa trong TikTok Studio". Caption trên Studio khác `caption.txt` → nêu chỗ khác trong cùng câu đó; em không sửa bài. Không thấy bài → không ghi lịch: `Chờ anh`, `tu_dang_tiktok`, câu hỏi nói rõ "em chưa thấy bài của Clip <SO> trên TikTok Studio".
+
 `outputs` luôn có các cột vừa ghi (`Hẹn TikTok`/`Link TikTok` hay `Hẹn Facebook`/`Link Facebook`; nền tảng bị bỏ: `Hẹn …` = `bỏ`), kể cả khi `next` là `Chờ anh`. Mã băm gói đã được Điều phối kiểm trước khi giao `ghi_lich` TikTok; em không ghi lịch nếu lời giao việc không nói đã kiểm.
 
 ## 6. Trả cho Điều phối
@@ -214,11 +218,29 @@ Gói đã giao và Facebook đã hẹn (`schedule_tiktok`, `ROUTE` = `thu_cong`)
 ```json
 {"role":"dang-bai","code":"0912-01","ok":true,"next":"Chờ anh","flags":[],
  "outputs":{"Chờ vì":"tu_dang_tiktok","Hẹn Facebook":"2026-12-03 12:00","Link Facebook":"https://www.facebook.com/reel/…"},
- "needs_owner":"Anh đã hẹn giờ clip này trên TikTok chưa? Gói đăng: <OUT>/dang-tiktok.txt, giờ hẹn 2026-12-02 20:00. Duyệt = đã hẹn hoặc đã đăng (dán link vào Ghi chú nếu có), Sửa = chưa, nhắc lại sau, Bỏ = không đăng TikTok clip này",
+ "needs_owner":"<khối nhờ hẹn TikTok, mẫu ngay dưới>",
  "log":"gói đăng đủ 5 file; facebook scheduled …"}
 ```
 
-- Chế độ `chrome`, đường tay: `needs_owner` mở đầu bằng một câu nói vì sao clip này phần chủ kênh, rồi nguyên câu hỏi trên (`SO` trống thì "Clip <mã>"):
+**Khối nhờ hẹn TikTok** (`needs_owner` của đường tay). Chủ kênh đọc khối này là hẹn được ngay, không phải mở file nào để tìm giờ hay caption. Điền đúng giá trị của clip, xuống dòng thật, caption **nguyên văn** `caption.txt` trong khối code để chép một lần:
+
+````
+Clip <SO> · <tiêu đề, bỏ [ ]><nhãn chuỗi trên bìa nếu có, trong ngoặc>
+TikTok: <thứ>, <DD/MM> lúc <HH:MM>
+Facebook đã hẹn <DD/MM> lúc <HH:MM>
+Caption (chép nguyên văn):
+```
+<nguyên văn caption.txt>
+```
+File: clip.mp4 và cover.jpg trong <OUT>
+Hẹn xong: Duyệt (dán link vào Ghi chú nếu có). Chưa kịp: Sửa (em nhắc lại sau). Không đăng TikTok clip này: Bỏ.
+````
+
+- `SO` trống thì "Clip <mã>". Dòng Facebook chỉ ghi khi Facebook đã hẹn xong trong lần chạy này; chưa xong thì bỏ dòng đó (không ghi giờ dự định như thể đã hẹn).
+- Đường dẫn `OUT` chỉ là dòng phụ. Không thay giờ và caption bằng câu "xem `dang-tiktok.txt`": file đó vẫn ghi đủ (mục 3) nhưng tin nhắn phải tự đứng được.
+- Điều phối báo nhiều clip trong một tin thì giữ nguyên từng khối, xếp theo giờ TikTok, không gộp caption, không rút gọn.
+
+- Chế độ `chrome`, đường tay: `needs_owner` mở đầu bằng một câu nói vì sao clip này phần chủ kênh, rồi nguyên khối trên (`SO` trống thì "Clip <mã>"):
   - clip nặng (`ROUTE` = `thu_cong`): "Clip <SO> nặng <mb> MB, hơn mức <nguong_mb> MB nên em không hẹn qua Chrome được: anh đăng tay TikTok clip này giúp em." (`mb`, `nguong_mb` lấy nguyên từ `DUONG`, không tự làm tròn);
   - clip nhẹ mà công cụ Chrome không nhận file: "Clip <SO>: công cụ Chrome không nhận file (<lý do nguyên văn>) nên em không hẹn được: anh đăng tay TikTok clip này giúp em."
   Chủ kênh nhìn câu này là biết clip nào phần mình.
