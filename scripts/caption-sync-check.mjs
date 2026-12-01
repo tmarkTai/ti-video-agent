@@ -6,7 +6,10 @@
  *
  *   node scripts/caption-sync-check.mjs <thư mục dự án> [--voice <wav>] [--captions <html>]
  *
- * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, spots:[{index,start,text,onset,offset,state}], bo_qua:{n, onsets}, groups}.
+ * In một dòng JSON {ok, tolerance, coverage, measurable, maxAbsOffset, titleEnd, nguong_lang_db, spots:[{index,start,text,onset,offset,state}], bo_qua:{n, onsets}, groups}.
+ * nguong_lang_db: ngưỡng lặng đã dùng để tách đoạn tiếng (−38 dBFS; lời nền ồn không có chỗ nào dưới −38 thì thử ngưỡng cao dần theo
+ * nền ồn của chính file, tới khi đo được ≥ 50% điểm). Đo ở ngưỡng nâng mà có điểm som/tre thì có thêm kiem_tay:[{start, onset, offset,
+ * state}]: điểm đó có thể là tiếng ồn ngay trước lời, phải nghe/xem dạng sóng lại trước khi coi là phụ đề lệch.
  * bo_qua: onset không đo vì một nhóm hiện từ trước chỗ ngừng còn hiện qua nó (m-3); n lớn thì kiểm tay các onset đó.
  * state: khop | som (hiện sớm, offset âm) | tre (trễ sau onset, offset dương; chỉ khi chính onset đó đo được) | khong_do_duoc
  * (thiếu điểm đo: nhóm rải đều để kiểm tay, onset/offset null) | khong_co_tieng. coverage = số điểm đo được / 5 (ít nhóm hơn thì / số

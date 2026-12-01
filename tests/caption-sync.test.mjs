@@ -203,3 +203,32 @@ test("m-3 onset bị bỏ vì nằm dưới đuôi nhóm trước được đế
   pickOnsetSpots(g, sp, { skipped: boQua });
   assert.deepEqual(boQua, [{ onset: 3.8, under: 1 }]);
 });
+
+/** Như makeWav nhưng có ồn nền (gió, xe) ở khoảng −30 dBFS suốt file: không chỗ nào dưới −38 dBFS. */
+function makeNoisyWav(out, bursts, total) {
+  const gate = bursts.map(([a, b]) => `between(t,${a},${b})`).join("+");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=300:sample_rate=48000:duration=${total}`,
+    "-f", "lavfi", "-i", `anoisesrc=d=${total}:c=pink:a=0.04:r=48000:s=7`,
+    "-filter_complex", `[0:a]volume=eval=frame:volume='if(${gate},2,0)'[s];[s][1:a]amix=inputs=2:normalize=0:duration=first`, "-ac", "1", out]);
+}
+
+test("Lỗi 11: lời nền ồn (không có chỗ dưới −38 dBFS), phụ đề đúng giờ → vẫn đo được (coverage ≥ 0,5, ok), không phải coverage 0", async () => {
+  const P = mkdtempSync(join(tmpdir(), "va-cs-"));
+  roots.push(P);
+  mkdirSync(join(P, "media")); mkdirSync(join(P, "compositions"));
+  makeNoisyWav(join(P, "media/loi.wav"), BURSTS, 12);
+  writeFileSync(join(P, "compositions/captions.html"), html(BURSTS.map(([a]) => a)));
+  const r = await checkCaptionSync(P, { titleEnd: null });
+  assert.ok(r.coverage >= 0.5, JSON.stringify(r));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.nguong_lang_db > -38, `phải ghi ngưỡng lặng đã dùng: ${r.nguong_lang_db}`);
+  assert.equal(r.kiem_tay, undefined);
+  // nền ồn mà một nhóm trễ 0,6 s: vẫn báo tre (ok false) và liệt kê vào kiem_tay để nghe lại (có thể là tiếng ồn trước lời)
+  writeFileSync(join(P, "compositions/captions.html"), html([1, 4.6, 7, 10]));
+  const tre = await checkCaptionSync(P, { titleEnd: null });
+  assert.equal(tre.ok, false);
+  assert.deepEqual(tre.kiem_tay?.map((x) => x.start), [4.6], JSON.stringify(tre));
+  // file sạch (có lặng thật) vẫn dùng −38 như cũ
+  const sach = project(BURSTS, BURSTS.map(([a]) => a));
+  assert.equal((await checkCaptionSync(sach, { titleEnd: null })).nguong_lang_db, -38);
+});

@@ -109,6 +109,27 @@ export function refineOnsets(samples, speech, { dropDb = VOICED_DROP_DB, look = 
   });
 }
 
+/** Ngưỡng lặng mặc định của detectSpeech (dBFS). */
+export const NOISE_DB = -38;
+/** Ngưỡng lặng cao nhất được thử: thấp hơn mức lời giữa (phân vị 50) ít nhất ngần này dB. */
+export const NOISE_BELOW_SPEECH = 6;
+
+/**
+ * Các ngưỡng lặng thử thêm cho lời nền ồn: từ −34 dBFS tăng 4 dB một bậc, tới phân vị 50 − NOISE_BELOW_SPEECH của mức cửa sổ
+ * 10 ms (lời giữa của chính file). File có lặng thật thì không cần (ngưỡng −38 đã đo được).
+ */
+export function nguongThu(samples) {
+  const W = Math.round(WIN * SAMPLE_RATE), d = [];
+  for (let i = 0; i + W <= samples.length; i += W) { let q = 0; for (let j = i; j < i + W; j++) q += samples[j] * samples[j]; d.push(10 * Math.log10(q / W + 1e-12)); }
+  if (!d.length) return [];
+  d.sort((a, b) => a - b);
+  const p = (f) => d[Math.floor(f * (d.length - 1))];
+  const tran = p(0.5) - NOISE_BELOW_SPEECH;
+  const out = [];
+  for (let n = NOISE_DB + 4; n <= tran + 1e-9; n += 4) out.push(n);
+  return out;
+}
+
 /** Giờ tắt thẻ tiêu đề từ data/cat.json (end, hoặc start + 2,8 s); không có thì null. */
 export function titleEndOf(projectDir) {
   const f = join(projectDir, "data", "cat.json");
@@ -133,12 +154,28 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
   if (!existsSync(captions)) throw new Error(`Không thấy file phụ đề: ${captions}`);
   const groups = parseCaptionGroups(readFileSync(captions, "utf8"));
   if (!groups.length) throw new Error(`Không có nhóm phụ đề nào trong ${captions}`);
-  const raw = await detect(voice);
-  const speech = raw.length ? refineOnsets(decode(voice), raw) : raw;
+  const samples = decode(voice);
   const tEnd = titleEnd !== undefined ? titleEnd : titleEndOf(projectDir);
   const target = Math.min(SPOTS, groups.length);
-  const skipped = [];
-  const measured = speech.length ? pickOnsetSpots(groups, speech, { tolerance, from: tEnd === null ? -Infinity : tEnd - tolerance, count: target, skipped }) : [];
+  const thu = async (noiseDb) => {
+    const raw = await detect(voice, { noiseDb });
+    const speech = raw.length ? refineOnsets(samples, raw) : raw;
+    const skipped = [];
+    const measured = speech.length ? pickOnsetSpots(groups, speech, { tolerance, from: tEnd === null ? -Infinity : tEnd - tolerance, count: target, skipped }) : [];
+    return { noiseDb, speech, skipped, measured };
+  };
+  // Lỗi 11: lời thu ngoài trời (gió, xe) không có chỗ nào dưới −38 dBFS → cả file là một đoạn tiếng, không có onset nào để đo
+  // (coverage 0 dù phụ đề khớp). Đo được dưới MIN_COVERAGE thì thử ngưỡng lặng cao dần theo nền ồn của chính file (nguongThu), lấy
+  // ngưỡng thấp nhất đạt MIN_COVERAGE, không có thì ngưỡng đo được nhiều điểm nhất.
+  let best = await thu(NOISE_DB);
+  if (best.measured.length / target < MIN_COVERAGE) {
+    for (const n of nguongThu(samples)) {
+      const r = await thu(n);
+      if (r.measured.length > best.measured.length) best = r;
+      if (best.measured.length / target >= MIN_COVERAGE) break;
+    }
+  }
+  const { speech, skipped, measured } = best;
   const used = new Set(measured.map((x) => x.index));
   const fill = pickSpots(groups).filter((i) => !used.has(i)).slice(0, target - measured.length)
     .map((i) => ({ index: i, start: groups[i].s, text: groups[i].text, onset: null, offset: null, state: speech.length ? "khong_do_duoc" : "khong_co_tieng" }));
@@ -152,6 +189,11 @@ export async function checkCaptionSync(projectDir, { voice = join(projectDir, "m
     measurable: measured.length,
     maxAbsOffset: measured.length ? Math.max(...measured.map((x) => Math.abs(x.offset))) : null,
     titleEnd: tEnd,
+    nguong_lang_db: best.noiseDb,
+    // đo trên lời nền ồn (ngưỡng lặng nâng): điểm som/tre có thể là tiếng ồn ngay trước lời chứ không phải phụ đề lệch → nghe lại
+    ...(best.noiseDb > NOISE_DB && measured.some((x) => Math.abs(x.offset) > tolerance + 1e-9)
+      ? { kiem_tay: measured.filter((x) => Math.abs(x.offset) > tolerance + 1e-9).map((x) => ({ start: x.start, onset: x.onset, offset: x.offset, state: x.state })) }
+      : {}),
     spots,
     bo_qua: { n: skipped.length, onsets: skipped.map((x) => x.onset) },
     groups: groups.length,
