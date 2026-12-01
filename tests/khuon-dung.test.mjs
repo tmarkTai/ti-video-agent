@@ -55,3 +55,18 @@ test("Lỗi 6: thẻ kết, nút lời kêu gọi không dùng ease vượt (bac
   const css = h.slice(h.indexOf(".ec-cta {"), h.indexOf("}", h.indexOf(".ec-cta {")));
   assert.match(css, /transform-origin: 0% 50%/, ".ec-cta phải co giãn từ mép trái");
 });
+
+test("tao-bia publish: chưa có thư mục renders/ thì tự tạo (không ENOENT)", async () => {
+  const { mkdtempSync, writeFileSync: wf, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { publish } = await import("../template/tools/tao-bia.mjs");
+  const d = mkdtempSync(join(tmpdir(), "tao-bia-renders-"));
+  try {
+    const cover = join(d, "moi.jpg"), bg = join(d, "nen.jpg");
+    wf(cover, "BIA-MOI"); wf(bg, "NEN-MOI");
+    const out = join(d, "renders", "bia.jpg"), nen = join(d, "media", "bia-nen.jpg");
+    publish({ cover, out, checks: { vua_chu: true }, bg, nenOut: nen });
+    assert.equal(readFileSync(out, "utf8"), "BIA-MOI");
+    assert.equal(readFileSync(nen, "utf8"), "NEN-MOI");
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});

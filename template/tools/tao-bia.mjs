@@ -34,7 +34,7 @@
 // qua playwright-core (dependency của repo, có sau `npm ci`).
 // Không dùng `hyperframes snapshot` vì cần đọc lại số đo trong trang (cỡ chữ, hộp chữ, hộp người que) để kiểm.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -260,6 +260,7 @@ export function whyFailed(k, result = null) {
 // chép src → dst qua một file tạm cùng thư mục rồi đổi tên (không bao giờ để dst dở dang)
 function place(src, dst) {
   const part = `${dst}.dang-ghi-${process.pid}`;
+  mkdirSync(dirname(dst), { recursive: true }); // dự án chưa có renders/ (hay media/) thì tạo, không ENOENT
   try {
     copyFileSync(src, part);
     renameSync(part, dst);
