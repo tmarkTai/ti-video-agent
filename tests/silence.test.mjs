@@ -284,3 +284,35 @@ test("Fix I3: cutPlan {cap:false} và CLI --no-cap giữ cách cắt cũ (không
   assert.equal(cli.cap, false);
   assert.equal(co.cap, true);
 });
+
+test("Lỗi 10 capLongPauses: không rút vào chữ nói nhỏ ở đầu câu (\"Úi\" 12,1–12,8 s của lời 'Clip 13 them', thấp hơn ngưỡng gần như lặng)", () => {
+  // dạng năng lượng đo từ voice.wav thật (10 ms): lời to tới 11,0; tắt dần; nền ồn −49…−54 tới 12,1; "Úi" nói nhỏ −40…−45 tới 12,8;
+  // rồi lời to lại. Ngưỡng gần như lặng −34,5 (p95 − 22) nên cả 11,05–12,81 dưới ngưỡng.
+  const nen = [-49, -53, -51, -53, -54, -51, -51, -49, -50, -52];
+  const ui = [-45, -41, -45, -43, -43, -44, -42, -40, -41, -41, -43, -47, -46];
+  const dbs = Array.from({ length: 1400 }, (_, k) => {
+    const t = k / 100;
+    if (t < 10.95) return -13;
+    if (t < 11.05) return -30;
+    if (t < 12.1) return nen[k % nen.length];
+    if (t < 12.8) return ui[Math.floor((t - 12.1) * 20) % ui.length];
+    return -15;
+  });
+  const r = capLongPauses([{ start: 9, end: 14 }], dbs, { threshold: -34.5, maxPause: 1.5, keepGap: 0.18 });
+  // mọi giây có chữ nhỏ 12,1–12,8 vẫn nằm trong đoạn giữ
+  for (let t = 12.1; t < 12.8; t += 0.01) assert.ok(r.keep.some((k) => k.start <= t + 1e-9 && t < k.end), `rơi ${t.toFixed(2)} s: ${JSON.stringify(r.keep)}`);
+  // nền thật (11,05–12,1 ≈ 1,05 s) không dài hơn 1,5 s → không rút gì
+  assert.deepEqual(r.capped, []);
+  // khoảng lặng thật dài vẫn bị rút như cũ, chừa lề trước chữ nhỏ
+  const dai = dbs.map((d, k) => (k >= 1105 && k < 1210 ? d : d)).slice(0, 1105).concat(Array.from({ length: 200 }, (_, i) => nen[i % nen.length]), dbs.slice(1210));
+  const r2 = capLongPauses([{ start: 9, end: 16 }], dai, { threshold: -34.5, maxPause: 1.5, keepGap: 0.18 });
+  assert.equal(r2.capped.length, 1, JSON.stringify(r2));
+  const uiStart = 11.05 + 2.0; // chữ nhỏ bắt đầu ngay sau 2,0 s nền
+  for (let t = uiStart; t < uiStart + 0.7; t += 0.01) assert.ok(r2.keep.some((k) => k.start <= t + 1e-9 && t < k.end), `rơi ${t.toFixed(2)} s: ${JSON.stringify(r2.keep)}`);
+  // ồn nền dao động (gió −42…−52) suốt 4 s cuối file, không giáp lời to phía sau: vẫn là lặng, vẫn bị rút
+  const gio = [-43, -44, -48, -51, -51, -47, -46, -42, -39, -46, -43, -45, -46, -43, -46, -45, -47, -50, -49, -45, -42, -46, -48, -52];
+  const duoi = Array.from({ length: 600 }, (_, k) => (k < 200 ? -14 : gio[Math.floor((k - 200) / 10) % gio.length]));
+  const r3 = capLongPauses([{ start: 0, end: 6 }], duoi, { threshold: -34.5, maxPause: 1.5, keepGap: 0.18 });
+  assert.equal(r3.capped.length, 1, JSON.stringify(r3));
+  assert.ok(r3.capped[0].end - r3.capped[0].start > 3, JSON.stringify(r3));
+});

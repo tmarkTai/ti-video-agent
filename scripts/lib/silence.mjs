@@ -162,19 +162,50 @@ export function alignWordsToSpeech(words, speech, opts) {
 export const MAX_PAUSE = 1.5;
 /** "Gần như lặng" = cửa sổ 10 ms thấp hơn mức lời to (phân vị 95) ít nhất chừng này dB (hơi thở, lách cách nhỏ vẫn tính là lặng). */
 export const NEAR_SILENCE_BELOW = 22;
+/** Trong một khoảng gần như lặng, cửa sổ ở mép cao hơn nền của khoảng (phân vị 20) quá ngần này dB là tiếng nói nhỏ, không rút. */
+export const SOFT_ABOVE_FLOOR = 6;
+/** Số cửa sổ (10 ms) lấy trung bình trượt khi dò tiếng nói nhỏ ở mép khoảng lặng. */
+export const SOFT_SMOOTH = 5;
+/** Tiếng nói nhỏ phải kéo dài ít nhất ngần này giây (một âm tiết); ngắn hơn là lách cách, vẫn tính là lặng. */
+export const SOFT_MIN_SECONDS = 0.15;
+/** Tiếng nói nhỏ chỉ được giữ khi bắt đầu trong ngần này giây từ mép khoảng lặng giáp lời to (mép câu). */
+export const SOFT_EDGE_GAP = 0.3;
 
 /**
  * Rút các khoảng gần như lặng dài hơn `maxPause` nằm trong đoạn giữ (hàm thuần). `dbs` = dB từng cửa sổ `window` giây (lưới từ 0).
  * Cửa sổ dưới `threshold` là gần như lặng. Mỗi khoảng như vậy (phần nằm trong một đoạn giữ) dài hơn `maxPause` bị rút còn `keepGap`
- * (chừa keepGap/2 mỗi bên; chạm mép đoạn giữ thì cắt sát phía đó). Trả {keep, capped:[{start,end}] (khoảng đã rút, giây gốc)}.
+ * (chừa keepGap/2 mỗi bên; chạm mép đoạn giữ thì cắt sát phía đó). Mép khoảng lặng có tiếng nói nhỏ (cao hơn nền của khoảng quá
+ * `soft` dB suốt ≥ `softMin` giây, bắt đầu trong `softGap` giây từ mép giáp lời to; xem SOFT_ABOVE_FLOOR) không tính là lặng, nên
+ * không rút vào chữ nói nhỏ ở đầu/cuối câu. Trả {keep, capped:[{start,end}]
+ * (khoảng đã rút, giây gốc)}.
  */
-export function capLongPauses(keep, dbs, { threshold, maxPause = MAX_PAUSE, keepGap, window = 0.01 } = {}) {
+export function capLongPauses(keep, dbs, { threshold, maxPause = MAX_PAUSE, keepGap, window = 0.01, soft = SOFT_ABOVE_FLOOR, smooth = SOFT_SMOOTH, softMin = SOFT_MIN_SECONDS, softGap = SOFT_EDGE_GAP } = {}) {
   const runs = [];
   for (let k = 0; k < dbs.length;) {
     if (!(dbs[k] < threshold)) { k++; continue; }
     let e = k;
     while (e + 1 < dbs.length && dbs[e + 1] < threshold) e++;
-    runs.push({ start: k * window, end: (e + 1) * window });
+    // Lỗi 10: chữ nói nhỏ ở mép câu ("Úi" −40…−45 dB khi lời to −13) có thể nằm dưới ngưỡng gần như lặng. Trong khoảng này, nền
+    // thật = phân vị 20; đoạn (trung bình trượt `smooth` cửa sổ) cao hơn nền quá `soft` dB suốt ≥ `softMin` giây là tiếng nói nhỏ.
+    // Ở mép khoảng giáp lời to (không phải đầu/cuối file), tiếng nói nhỏ bắt đầu trong `softGap` giây từ mép (nối tiếp nhau được)
+    // không tính là lặng: thu khoảng về phía trong, rồi mới xét có dài hơn maxPause không. Ồn nền dao động giữa khoảng lặng dài
+    // (gió, xe) không giáp mép thì vẫn là lặng.
+    const vals = dbs.slice(k, e + 1);
+    const floor = [...vals].sort((x, y) => x - y)[Math.floor(0.2 * (vals.length - 1))];
+    const h = Math.floor(smooth / 2), minN = Math.max(1, Math.round(softMin / window)), gapN = Math.round(softGap / window);
+    const sm = (i) => { let t = 0, n = 0; for (let j = Math.max(k, i - h); j <= Math.min(e, i + h); j++) { t += dbs[j]; n++; } return t / n; };
+    const nho = [];
+    for (let i = k; i <= e;) {
+      if (!(sm(i) > floor + soft)) { i++; continue; }
+      let j = i;
+      while (j <= e && sm(j) > floor + soft) j++;
+      if (j - i >= minN) nho.push([i, j]);
+      i = j;
+    }
+    let a = k, b = e + 1;
+    if (k > 0) for (const [i, j] of nho) { if (i - a <= gapN) a = j; else break; }
+    if (e + 1 < dbs.length) for (const [i, j] of [...nho].reverse()) { if (b - j <= gapN && i >= a) b = i; else break; }
+    if (b > a) runs.push({ start: a * window, end: b * window });
     k = e + 1;
   }
   const half = keepGap / 2;

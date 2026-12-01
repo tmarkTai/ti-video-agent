@@ -8,7 +8,8 @@ import { decode, SAMPLE_RATE, QUIET_DB } from "./lib/cut-voice.mjs";
 /**
  * Kế hoạch cắt khoảng lặng cho một thư mục inbox, đo từ voice.wav (không dùng mốc từ của whisper). Sau đó (E3) mọi khoảng gần như lặng
  * dài hơn 1,5 s còn nằm trong đoạn giữ (hơi thở, lách cách nhỏ làm silencedetect tưởng có tiếng) bị rút về `keepGap` của chế độ;
- * "gần như lặng" = cửa sổ 10 ms thấp hơn mức lời to (phân vị 95) ≥ 22 dB, và không cao hơn −38 dBFS + 22. Trả {keep, removedSeconds,
+ * "gần như lặng" = cửa sổ 10 ms thấp hơn mức lời to (phân vị 95) ≥ 22 dB, và không cao hơn −38 dBFS + 22; riêng chữ nói nhỏ ở mép
+ * câu (cao hơn nền của khoảng lặng > 6 dB suốt ≥ 0,15 s, bắt đầu trong 0,3 s từ mép giáp lời to) không bị rút. Trả {keep, removedSeconds,
  * duration, capped:[{start,end}], cap}. `cap: false` (CLI `--no-cap`) bỏ bước rút đó.
  */
 export async function cutPlan(dir, mode = "gon", { runner = run, cap = true } = {}) {
