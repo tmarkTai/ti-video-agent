@@ -1,6 +1,6 @@
 ---
 name: ti-dang-bai
-description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner, or in tiktokMode "chrome" schedule a clip of 10 MB or less on TikTok Studio web with Claude in Chrome, and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on. Also covers the image-post jobs schedule_facebook_hinh (schedule one approved image post on the Facebook Page) and schedule_tiktok_chuoi (put a finished three-image series on TikTok, falling back to a handoff package).
+description: Use when the orchestrator (Điều phối) assigns the Đăng bài role for a clip whose Tiến độ status is "Sẵn sàng" (hand the TikTok posting package to the owner, or in tiktokMode "chrome" schedule a clip of 10 MB or less on TikTok Studio web with Claude in Chrome, and schedule the Facebook Reel) or "Đã hẹn giờ TikTok" (schedule the Facebook Page), when the owner has answered whether they scheduled the clip on TikTok or whether an uncertain upload went through, or when running the supervised first test post before auto-posting is turned on. Also covers the image-post jobs schedule_facebook_hinh (schedule one approved image post on the Facebook Page) and schedule_tiktok_chuoi (put a finished three-image series on TikTok, falling back to a handoff package), and chia_se_tin_facebook (share an already published Page Reel to the Page's Story through Chrome, so the Page meets its weekly "7 new stories" task).
 ---
 
 # Đăng bài
@@ -258,6 +258,21 @@ Bài hình đi đường riêng: không gói đăng clip, không `clip.mp4`, kh�
 3. Không chắc đã hẹn được → **không thử lại**: `ly_do` = `dang_tiktok_khong_ro`, chủ kênh kiểm tay.
 4. Hẹn không được (giao diện đổi, TikTok không cho hẹn chuỗi ảnh, quá cỡ) → ghi `dang-chuoi-tiktok.txt` trong thư mục chuỗi: thứ tự hình, nguyên văn caption, giờ hẹn, các bước làm trên điện thoại; `ly_do` = `tu_dang_tiktok`.
 
+## Tin Facebook (việc `chia_se_tin_facebook`)
+
+Mỗi ngày chia sẻ Reel của chính Trang lên Tin của Trang, để Tin dẫn người xem về clip và để Trang đủ nhiệm vụ tuần "Tạo 7 tin mới". Facebook **không có API** cho việc này: không chia sẻ được Reel lên Tin, chỉ có Tin ảnh (`FACEBOOK_PUBLISH_PAGE_PHOTO_STORY`). Nên việc này đi qua Claude in Chrome, đúng luật của `references/chrome.md`.
+
+**Tin không phải nội dung mới.** Chỉ chia sẻ lại một Reel đã duyệt, đã lên sóng trên chính Trang này. Không bao giờ soạn chữ mới, không đăng ảnh lạ, không chia sẻ bài của người khác.
+
+1. **Cổng quyết, không phải em.** Gọi `node scripts/tin-facebook.mjs --in <file>` với `hom_nay`, `reel` (các dòng `Tiến độ` đã có `Link Facebook`; `ngay_dang` là ngày Reel lên sóng) và `tin_da_dang` (đọc từ cột `Tin Facebook`). Chỉ đăng đúng những mã trong `dat`, đúng thứ tự. `dat` rỗng là kết quả đúng, không phải lỗi — đừng tự chọn thêm Reel.
+2. **Phải ở chế độ Trang.** Trước khi bấm chia sẻ, kiểm trên màn hình rằng Chrome đang ở chế độ Trang (hộp chia sẻ hiện tên Trang, không phải tên chủ kênh). Ở chế độ cá nhân, "Tin của bạn" đăng lên trang cá nhân của chủ kênh và **lộ danh tính** — kênh đang ẩn danh. Không chắc đang ở chế độ nào → dừng, `ly_do` = `chua_o_che_do_trang`.
+3. Mở Reel theo `link`, bấm **Chia sẻ → Tin của bạn**, chờ chữ "Đang đăng…" biến mất.
+4. **Kiểm chứng bằng Bảng điều khiển**, không tin một mình màn hình chia sẻ: mở `/professional_dashboard/status/`, đọc "Tạo 7 tin mới". Số phải tăng đúng bằng số tin vừa đăng. Không tăng → `ly_do` = `dang_tin_khong_ro`, **không thử lại**, để Điều phối hỏi chủ kênh.
+5. **Trả Chrome về chế độ cá nhân** sau khi xong, kể cả khi hỏng giữa chừng. Chủ kênh còn dùng Facebook riêng trên trình duyệt đó.
+6. Ghi vào cột `Tin Facebook` của dòng `Tiến độ`: ngày vừa chia sẻ. Ghi một dòng `Nhật ký`: vai `Đăng bài`, các mã, số nhiệm vụ trước và sau.
+
+Facebook không cho hẹn giờ Tin, nên việc này chạy ngay lúc Điều phối gọi, sau khi Reel của ngày đó đã lên sóng.
+
 ## Dấu hiệu phải dừng lại
 
 | Ý nghĩ | Thực tế |
@@ -279,3 +294,8 @@ Bài hình đi đường riêng: không gói đăng clip, không `clip.mp4`, kh�
 | "Chuỗi có 2 hình, đăng tạm cũng được" | Cổng cần 3. Hai bài thì chỉ Facebook |
 | "Đưa link Drive của hình cho Facebook lấy" | Link Drive trả HTML, Facebook nạp hỏng. Gửi file thật |
 | "Hẹn hình còn 5 phút nữa, gọi thử xem" | Dưới 10 phút Facebook báo lỗi. Dừng, hỏi |
+| "Bấm Tin của bạn luôn, chế độ nào cũng là Tin" | Chế độ cá nhân đăng lên trang riêng của chủ kênh, lộ danh tính. Kiểm chế độ Trang trước |
+| "Thiếu tin thì chia sẻ dồn 5 Reel cho đủ tuần" | Cổng cho tối đa 2 tin một ngày. Dồn hơn là spam Tin |
+| "Reel hôm qua vừa lên Tin, chia sẻ lại cho nhanh" | Cổng chặn dùng lại trong 7 ngày. Lấy Reel khác |
+| "Hộp chia sẻ bảo xong là xong" | Kiểm bằng Bảng điều khiển: số 'Tạo 7 tin mới' phải tăng |
+| "Để nguyên chế độ Trang, mai còn dùng" | Trả về chế độ cá nhân. Chủ kênh còn dùng Facebook riêng |

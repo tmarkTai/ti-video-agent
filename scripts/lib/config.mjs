@@ -22,7 +22,7 @@ const DEFAULTS = {
   holidays: [],
   vocabulary: "",
   profileDir: "~/VideoAgent/browser-profile",
-  contentHinh: { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false },
+  contentHinh: { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false, tinFacebook: true },
 };
 
 function expandHome(p) {
@@ -71,7 +71,7 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
     throw new Error(`contentHinh không hợp lệ: ${JSON.stringify(cfg.contentHinh)} (object, ví dụ {"bat":true,"gio":"08:00","gioTiktok":"12:00","giaiDoan3":false}).`);
   }
   cfg.contentHinh = { ...DEFAULTS.contentHinh, ...cfg.contentHinh };
-  for (const k of ["bat", "giaiDoan3"]) {
+  for (const k of ["bat", "giaiDoan3", "tinFacebook"]) {
     if (typeof cfg.contentHinh[k] !== "boolean") throw new Error(`contentHinh.${k} không hợp lệ: ${JSON.stringify(cfg.contentHinh[k])} (true hoặc false).`);
   }
   for (const k of ["gio", "gioTiktok"]) {

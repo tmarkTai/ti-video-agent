@@ -176,14 +176,21 @@ test("loadConfig: contentHinh có mặc định, điền thiếu, và chặn gi�
   const viet = (o) => writeFileSync(p, JSON.stringify({ sheetId: "x", ...o }));
 
   viet({});
-  assert.deepEqual(loadConfig(p).contentHinh, { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false });
+  assert.deepEqual(loadConfig(p).contentHinh, { bat: false, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false, tinFacebook: true });
 
   // chỉ ghi một khoá thì các khoá còn lại vẫn có mặc định
   viet({ contentHinh: { bat: true } });
-  assert.deepEqual(loadConfig(p).contentHinh, { bat: true, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false });
+  assert.deepEqual(loadConfig(p).contentHinh, { bat: true, gio: "08:00", gioTiktok: "12:00", giaiDoan3: false, tinFacebook: true });
 
   viet({ contentHinh: { gio: "8h" } });
   assert.throws(() => loadConfig(p), /contentHinh\.gio không hợp lệ/);
+
+  // Tin Facebook bật sẵn: bài hình tắt thì clip vẫn chia sẻ lên Tin được.
+  viet({ contentHinh: { tinFacebook: false } });
+  assert.equal(loadConfig(p).contentHinh.tinFacebook, false);
+
+  viet({ contentHinh: { tinFacebook: "co" } });
+  assert.throws(() => loadConfig(p), /contentHinh\.tinFacebook không hợp lệ/);
 
   viet({ contentHinh: { bat: "co" } });
   assert.throws(() => loadConfig(p), /contentHinh\.bat không hợp lệ/);

@@ -15,7 +15,7 @@ Tám vai trợ lý (mỗi vai một skill): Cài đặt, Điều phối, Biên k
 
 Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay follow, đăng comment chưa duyệt, chạy quảng cáo, tự hẹn giờ TikTok bằng script (trái Điều khoản TikTok, chỉ bật khi bạn tự chọn), tạo giọng AI, xoá clip gốc.
 
-## Mười một việc bộ này làm
+## Mười hai việc bộ này làm
 
 | # | Việc | Trợ lý (skill) làm | Bạn làm |
 |---|---|---|---|
@@ -30,6 +30,7 @@ Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay f
 | 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
 | 10 | Bắt trend mà không mất chất kênh | `ti-trend` ba ngày một lần quét hashtag và chủ đề đang nổi trên TikTok, Facebook, Instagram, đối chiếu số liệu kênh bạn, chấm qua cổng trend trong máy; chỉ trend thật mạnh mới thành một clip lẻ kèm lệnh quay | Quay clip trend trước hạn, hoặc bỏ qua |
 | 11 | Đăng thêm bài hình mỗi ngày | `ti-content-hinh` mỗi tuần trình bảy bài hình để bạn duyệt một lần (giai đoạn đầu trích quote từ clip đã có, sau mới thêm chủ đề riêng), `ti-lam-hinh` lắp hình từ bộ icon + khuôn Canva theo đúng nhận diện, rồi hẹn giờ Facebook; bài nào liên quan nhau thì gom thành chuỗi ảnh TikTok | Duyệt bảy bài một lần mỗi tuần |
+| 12 | Chia sẻ clip lên Tin để đủ nhiệm vụ tuần | Mỗi tối `ti-dang-bai` chia sẻ Reel vừa lên sóng lên Tin của Trang qua Chrome, cổng `scripts/tin-facebook.mjs` quyết hôm nay chia sẻ clip nào (7 tin một tuần, tối đa 2 tin một ngày); Tin dẫn người xem về chính clip | Không |
 
 Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.
 

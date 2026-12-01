@@ -17,7 +17,7 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 
 | Chế độ | Khi nào (cron giờ máy) | Việc |
 |---|---|---|
-| `hang-ngay` | `0 8,20 * * *` | Các bước 1–7 bên dưới. Từ ngày 25 trở đi mà tháng sau chưa khoá thì chạy thêm `khoa-ke-hoach` (bù lần lỡ) |
+| `hang-ngay` | `0 8,20 * * *` | Các bước 1–8 bên dưới. Từ ngày 25 trở đi mà tháng sau chưa khoá thì chạy thêm `khoa-ke-hoach` (bù lần lỡ) |
 | `soan-ke-hoach` | `0 9 20 * *` | Giao `ti-bien-kich` việc `write_plan` (kèm mọi dòng `Nhật ký` `de_xuat_duyet` chưa dùng) cho tháng sau (lời gọi có ghi tháng `YYYY-MM`, ví dụ lúc cài đặt, thì soạn tháng đó, chỉ các ngày còn lại). Mỗi mã trả về: nối dòng `Tiến độ` thẳng ở `Chờ duyệt kế hoạch`. Báo mời duyệt kèm link Sheet, hạn ngày 25 |
 | `nhac-duyet` | `0 9 23,24 * *` | Tháng sau chưa đạt điều kiện duyệt thì báo còn bao nhiêu dòng trống/`Sửa`. Đạt rồi thì im lặng |
 | `khoa-ke-hoach` | `0 9 25 * *` | Xét tháng sau (lời gọi ghi tháng `YYYY-MM` thì xét tháng đó, ví dụ tháng đầu lúc cài đặt). Đạt điều kiện duyệt: ghi `khoa_ke_hoach_thang` = tháng đó, chuyển dòng `Duyệt` từ `Chờ duyệt kế hoạch` sang `Đã duyệt`, báo đã khoá. Không đạt: không khoá, báo "tháng sau không tự chạy" và liệt kê dòng thiếu |
@@ -224,7 +224,18 @@ Không báo lại câu hỏi đã báo; báo cáo tuần nhắc lại những c�
 Không làm lại được: ghi Dùng luôn hoặc Bỏ ở ô Anh quyết, tab Nguyên liệu.
 ``` Riêng `tu_dang_tiktok`: nhắc lại một lần mỗi ngày (lượt 08:00) tới khi chủ kênh trả lời, kèm giờ hẹn và đường dẫn `dang-tiktok.txt`, và câu "Facebook vẫn lên đúng giờ của nó"; giờ hẹn đã qua thì ghi rõ "đã qua giờ hẹn". Quá giờ hẹn 7 ngày: thôi nhắc hằng ngày, chỉ báo cáo tuần liệt kê.
 
-### 7. Báo cáo cuối lần chạy
+### 7. Tin Facebook (chỉ lượt tối)
+
+Chỉ làm ở lượt 20h, vì Reel của ngày lên sóng 12h; lượt sáng bỏ qua bước này. Tắt khi `contentHinh.tinFacebook` = `false`.
+
+1. Dựng đầu vào cổng từ tab `Tiến độ`: `reel` = mọi dòng đã có `Link Facebook` (`ma`, `ngay_dang` = ngày trong `Hẹn Facebook`, `link`), `tin_da_dang` = mọi cột `Tin Facebook` đã ghi (`ma`, `ngay`).
+2. `node "REPO/scripts/tin-facebook.mjs" --in <file>`. `dat` rỗng → không làm gì, không phải lỗi.
+3. `dat` có mã → giao `ti-dang-bai` việc `chia_se_tin_facebook` kèm cả danh sách. **Không tự chọn Reel thay cổng.**
+4. Nhận kết quả: ghi cột `Tin Facebook` của từng dòng, ghi `Nhật ký`. `ly_do` = `chua_o_che_do_trang` hoặc `dang_tin_khong_ro` → báo chủ kênh, **không giao lại trong cùng lần chạy**.
+
+Nhiệm vụ tuần của Facebook còn hai mục nữa, cả hai không có cổng riêng: "Tạo 2 thước phim công khai mới" tự đạt vì mỗi ngày có một Reel, còn "Phản hồi 1 bình luận" thuộc `ti-tuong-tac` — chỉ làm được khi có người bình luận thật, không có thì thôi, không tự tạo bình luận.
+
+### 8. Báo cáo cuối lần chạy
 
 Ngắn, đúng các mục: chế độ; clip mới nhập/chép lời; câu trả lời đã xử lý; số dòng theo trạng thái; việc đã giao và kết quả từng mã; dòng giữ lại (tháng chưa khoá, tắt tự đăng, chờ chủ kênh); lỗi; thông báo đã gửi hay `sent:false`. Một dòng `Nhật ký` tổng: `Vai` = `dieu-phoi`, `Việc` = chế độ. Rồi nhả khoá.
 
