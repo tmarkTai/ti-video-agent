@@ -212,6 +212,7 @@
           var chanY0 = Number(v.chan_y) || 1500;
           var chanY = chanY0;
           var CHAN_MAX = chanY0 + 80; // được hạ chân tối đa 80 px trước khi phải thu nhỏ
+          var CHAN_TRAN = 1680; // trần tuyệt đối của chân (max của biến chan_y)
           var tamX = Number(v.tam_x) || 750;
           var doVat = kieu === "nen" ? String(v.do_vat || "") : "";
 
@@ -415,7 +416,8 @@
             // khối chữ có cả viền 8 px
             khoi = { x0: title.x0 - 8, y0: title.y0 - 8, x1: title.x1 + 8, y1: title.y1 + 8 };
 
-            // 2. người que: hạ chân dần (tới +80 px), rồi mới thu nhỏ (chân giữ nguyên) cho tới khi không chạm khối chữ
+            // 2. người que: hạ chân dần (tới +80 px), rồi mới thu nhỏ (chân giữ nguyên), còn chạm thì hạ chân tiếp
+            //    (tới y 1680) cho tới khi không chạm khối chữ
             chanY = chanY0;
             cao = cao0; fig = placeFigure(cao);
             var gian = { x0: khoi.x0 - KHE, y0: khoi.y0 - KHE, x1: khoi.x1 + KHE, y1: khoi.y1 + KHE };
@@ -425,6 +427,12 @@
             }
             while (figHit(fig, gian) && cao > CAO_MIN) {
               cao = Math.max(CAO_MIN, cao - 15);
+              fig = placeFigure(cao);
+            }
+            // vùng chữ bắt đầu từ y 520 (khối chữ thấp hơn bản cũ ~190 px): chân đặt cao (chan_y nhỏ) mà thu nhỏ hết
+            // vẫn chạm thì hạ tiếp chân, tối đa tới CHAN_TRAN (giới hạn của biến chan_y)
+            while (figHit(fig, gian) && chanY < CHAN_TRAN) {
+              chanY = Math.min(CHAN_TRAN, chanY + 10);
               fig = placeFigure(cao);
             }
             if (!figHit(fig, khoi) || !Object.keys(them).length || fit.fs <= FS_MIN) break;
