@@ -17,8 +17,10 @@
  * rồi chuẩn hoá loudnorm I=-16/TP=-2/LRA=11 (chuẩn lời −16 LUFS, --no-loudnorm để bỏ). Độ dài file = tổng các đoạn + phần lặng chèn, nên `at` khớp timeline.
  * --music: lặp nếu ngắn hơn --length, cắt đúng độ dài, không đổi mức (khuôn đặt level_db).
  * In {out, duration (đo trên file đã ghi), expectedDuration (tổng các đoạn + lặng chèn), lufs (đo trên file đã ghi, khi có loudnorm),
- * pieces:[{in,out,at,pauseAfter?,snap?,inbox?}], snap:{radius,moved,khong_lang}, music?:{out,duration}}. Mọi đoạn keep/bo
- * phải là số hợp lệ 0 ≤ start < end nằm trong file, keep không chồng nhau; sai thì thoát 1. Từ chối --out/--out-music trong Drive/CloudStorage. Thoát 0; 1 khi lỗi/sai đối số.
+ * pieces:[{in,out,at,pauseAfter?,snap?,inbox?}], snap:{radius,moved,khong_lang}, music?:{out,duration}, gop?, chong?}. Mọi đoạn keep/bo
+ * phải là số hợp lệ 0 ≤ start < end nằm trong file; sai thì thoát 1. Hai đoạn keep liền nhau cùng nguồn mà chồng nhau được gộp thành
+ * một (`gop`: [{keep:[i,…], start, end}]); đoạn cùng nguồn không liền nhau mà chồng lên đoạn đã dùng thì bị cắt phần chồng để không
+ * lặp tiếng (`chong`: [{keep, start, end, voi, bo_ca_doan?}]) — ghi `log`, không phải lỗi. Từ chối --out/--out-music trong Drive/CloudStorage. Thoát 0; 1 khi lỗi/sai đối số.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs, isMain } from "./lib/media.mjs";

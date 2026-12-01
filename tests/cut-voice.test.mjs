@@ -210,7 +210,6 @@ test("kiểm tra bo và keep: NaN, thiếu trường, ngược, âm, ngoài file
     await assert.rejects(go({ bo: [bad] }), /bo/, JSON.stringify(bad));
   }
   await assert.rejects(go({ keep: [{ start: 0, end: 9 }] }), /ngoài/);
-  await assert.rejects(go({ keep: [{ start: 0, end: 2 }, { start: 1, end: 3 }] }), /chồng/);
   await assert.rejects(go({ keep: [{ start: 0, end: 2, bo: [{ start: 2, end: 1 }] }] }), /bo/);
   await assert.rejects(go({ bo: "không phải mảng" }), /bo/);
   assert.ok(!existsSync(out));
@@ -366,4 +365,30 @@ test("E3 cutVoice: mép do bo tạo ra chỉ dời ra xa câu bị bỏ; hai đo
   assert.ok(r.pieces[1].in >= 2.3, `mép sau bo tiến qua hết chữ B: ${r.pieces[1].in}`);
   const j = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 1.7 }, { start: 1.7, end: 3.5 }], out, loudnorm: false });
   assert.equal(j.pieces[0].out, j.pieces[1].in, "liền nhau: cùng một điểm (không dời, không lặp, không hở)");
+});
+
+test("Lỗi 9: hai đoạn keep liền nhau cùng nguồn chồng nhau (8,05–9,04 và 9,0–14,2) → tự gộp thành một đoạn, không lỗi", async () => {
+  const dir = inbox(ramp(N)); // 4 giây
+  const out = join(tmp(), "gop.wav");
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0.5, end: 2.04 }, { start: 2.0, end: 3.5 }], out, loudnorm: false, snap: false });
+  assert.equal(r.pieces.length, 1, JSON.stringify(r.pieces));
+  assert.deepEqual([r.pieces[0].in, r.pieces[0].out], [0.5, 3.5]);
+  assert.equal(r.expectedDuration, 3);
+  assert.deepEqual(r.gop, [{ keep: [0, 1], start: 0.5, end: 3.5 }]);
+  // bo riêng của từng đoạn vẫn áp sau khi gộp
+  const r2 = await cutVoice({ inbox: dir, keep: [{ start: 0.5, end: 2.04, bo: [{ start: 1, end: 1.2 }] }, { start: 2.0, end: 3.5, bo: [{ start: 3, end: 3.2 }] }], out, loudnorm: false, snap: false });
+  assert.deepEqual(r2.pieces.map((p) => [p.in, p.out]), [[0.5, 1], [1.2, 3], [3.2, 3.5]]);
+});
+
+test("Lỗi 9: đoạn cùng nguồn không liền nhau mà chồng nhau → cắt phần chồng ở đoạn sau (không lặp tiếng), ghi lại, không lỗi", async () => {
+  const dir = inbox(ramp(N));
+  const other = inbox(sine(N, 300, 0.2));
+  const out = join(tmp(), "chong.wav");
+  const r = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 2 }, { start: 0, end: 1, inbox: other }, { start: 1.5, end: 3 }], out, loudnorm: false, snap: false });
+  assert.deepEqual(r.pieces.map((p) => [p.in, p.out]), [[0, 2], [0, 1], [2, 3]]);
+  assert.deepEqual(r.chong, [{ keep: 2, start: 1.5, end: 2, voi: 0 }]);
+  // nằm trọn trong đoạn trước → bỏ hẳn đoạn đó
+  const r2 = await cutVoice({ inbox: dir, keep: [{ start: 0, end: 2 }, { start: 0, end: 1, inbox: other }, { start: 0.5, end: 1.5 }], out, loudnorm: false, snap: false });
+  assert.deepEqual(r2.pieces.map((p) => [p.in, p.out]), [[0, 2], [0, 1]]);
+  assert.deepEqual(r2.chong, [{ keep: 2, start: 0.5, end: 1.5, voi: 0, bo_ca_doan: true }]);
 });
