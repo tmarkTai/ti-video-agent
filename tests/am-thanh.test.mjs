@@ -63,16 +63,17 @@ const CUT_MAU = {
   endcard: { start: 42.9 },
 };
 
-test("suKien: clip mẫu ra đúng danh sách đã duyệt (lướt 0/28,2/42,9; bụp 5 cái; chuông 28,45; chuông kết 43,0)", () => {
+test("suKien: clip mẫu ra đúng danh sách đã duyệt (lướt 0/28,2/42,9; bụp 4 cái cách nhau ≥ 2,5 s; chuông 28,45; chuông kết 43,0)", () => {
   const ev = suKien(CUT_MAU, { dinh: { luot: 0.287 } });
   const by = (l) => ev.filter((e) => e.loai === l);
   assert.deepEqual(by("luot").map((e) => e.moc), [0, 28.2, 42.9]);
   assert.deepEqual(by("luot").map((e) => e.bat_dau), [0, 27.913, 42.613]);
-  assert.deepEqual(by("bup").map((e) => e.moc), [2.8, 8.62, 12.06, 14.18, 22.44]);
-  assert.deepEqual(by("bup").map((e) => e.bat_dau), [2.8, 8.62, 12.06, 14.18, 22.44]);
+  // luật bụp của kênh: 14,18 cách bụp 12,06 chưa tới 2,5 s → bỏ
+  assert.deepEqual(by("bup").map((e) => e.moc), [2.8, 8.62, 12.06, 22.44]);
+  assert.deepEqual(by("bup").map((e) => e.bat_dau), [2.8, 8.62, 12.06, 22.44]);
   assert.deepEqual(by("chuong").map((e) => [e.moc, e.bat_dau]), [[28.4, 28.45]]);
   assert.deepEqual(by("chuong_ket").map((e) => [e.moc, e.bat_dau]), [[42.9, 43]]);
-  assert.equal(ev.length, 10);
+  assert.equal(ev.length, 9);
   // sắp theo mốc
   assert.deepEqual(ev.map((e) => e.moc), [...ev.map((e) => e.moc)].sort((a, b) => a - b));
 });
@@ -93,8 +94,9 @@ test("suKien: mép giữa hai đoạn cảnh quay liền nhau là bụp, không 
   assert.equal(ev.find((e) => e.loai === "luot").bat_dau, 9.9);
   // lướt ở mốc sát 0 không âm
   assert.equal(suKien({ duration: 5, title: { start: 0.05 } }, { dinh: { luot: 0.3 } })[0].bat_dau, 0);
-  // bụp dưới 1 s sau một bụp khác (đã giữ) cũng bỏ
-  assert.deepEqual(suKien({ duration: 9, scenes: [{ start: 0 }, { start: 2 }, { start: 2.5 }, { start: 3.6 }] }).map((e) => e.moc), [2, 3.6]);
+  // bụp dưới 1 s sau một bụp khác (đã giữ) cũng bỏ; luật bụp của kênh: hai bụp cách nhau ≥ 2,5 s (3,6 cách 2 chỉ 1,6 s → bỏ)
+  assert.deepEqual(suKien({ duration: 9, scenes: [{ start: 0 }, { start: 2 }, { start: 2.5 }, { start: 3.6 }] }).map((e) => e.moc), [2]);
+  assert.deepEqual(suKien({ duration: 9, scenes: [{ start: 0 }, { start: 2 }, { start: 2.5 }, { start: 4.6 }] }).map((e) => e.moc), [2, 4.6]);
 });
 
 test("catFields: chỉ các trường dùng để tính", () => {
@@ -212,7 +214,10 @@ test("ghi stem nhạc + hiệu ứng, am-thanh.json, in khối music/sfx; --kiem
   assert.equal(j.hieu_ung.muc_db, -5);
   assert.deepEqual(j.hieu_ung.thieu, []);
   assert.deepEqual(Object.keys(j.hieu_ung.fileSha256).sort(), ["bup", "chuong", "chuong_ket", "luot"]);
-  assert.deepEqual(j.hieu_ung.su_kien.map((e) => `${e.loai}@${e.moc}`), ["luot@0", "chuong@2", "bup@3", "bup@5", "luot@6", "chuong_ket@6"]);
+  // bụp@5 rơi vào khoảng nghỉ lời (lời hết ở giây 4) → luật bụp của kênh bỏ; bụp@3 hạ thêm 10–13 dB
+  assert.deepEqual(j.hieu_ung.su_kien.map((e) => `${e.loai}@${e.moc}`), ["luot@0", "chuong@2", "bup@3", "luot@6", "chuong_ket@6"]);
+  const b3 = j.hieu_ung.su_kien.find((e) => e.loai === "bup");
+  assert.ok(b3.ha_muc_db >= 10 && b3.ha_muc_db <= 13, JSON.stringify(b3));
   assert.ok(j.dinh_tron_dbfs <= -1, String(j.dinh_tron_dbfs));
   assert.ok(Number.isFinite(j.lufs_tron));
   assert.equal(j.nhac.ha_them_db, undefined);
@@ -622,10 +627,13 @@ test("R2: file hiệu ứng có đỉnh thật > −1 dBFS (highpass 2 kHz, chu�
     assert.match(r.stderr, new RegExp(`Cảnh báo: .*${ten[l]}\\.wav có đỉnh thật [+−]?\\d+,\\d dBFS > −1,0: đã tự hạ \\d+,\\d+ dB`), r.stderr);
   }
   assert.deepEqual(lastJson(r.stdout).hieu_ung.chuan_lai, j.hieu_ung.chuan_lai);
-  // bụp ở giây 5 (hết lời, bộ giới hạn không chạm): đỉnh thật của stem ở đó = −1 + muc_db (−5), không còn cao hơn
-  assert.equal(j.hieu_ung.su_kien.find((e) => e.loai === "bup" && e.moc === 5).ha_db, 0);
-  const tpBup = truePeak(["-ss", "4.95", "-t", "0.2", "-i", join(a.P, "media", "hieu-ung.wav"), "-af", "ebur128=peak=true"]);
-  assert.ok(tpBup <= -5.9 && tpBup >= -6.3, String(tpBup));
+  // luật bụp bỏ cả hai bụp (bụp@5 trong khoảng nghỉ lời; bụp@3 cao tần quá to so với lời, cần hạ quá 13 dB mới che được) →
+  // xét chuông@2 (không chồng tiếng khác): đỉnh thật của stem ở đó = −1 + muc_db (−5) − ha_db (bộ giới hạn), không còn cao hơn
+  assert.equal(j.hieu_ung.su_kien.filter((e) => e.loai === "bup").length, 0);
+  const eb = j.hieu_ung.su_kien.find((e) => e.loai === "chuong");
+  const ky = -6 - eb.ha_db;
+  const tpBup = truePeak(["-ss", String(eb.bat_dau - 0.05), "-t", "0.2", "-i", join(a.P, "media", "hieu-ung.wav"), "-af", "ebur128=peak=true"]);
+  assert.ok(tpBup <= ky + 0.1 && tpBup >= ky - 0.3, `${tpBup} vs ${ky} ${JSON.stringify(eb)}`);
   assert.ok(j.dinh_tron_dbfs <= -1);
   // --kiem vẫn khớp (chuan_lai không làm lệch)
   applyCat(a.P, lastJson(r.stdout).cat_json);
@@ -773,12 +781,12 @@ test("(d) không chỗ nào cần hạ: hai stem y từng byte như dựng thẳ
   ff(["-f", "wav", "-i", loc, "-f", "wav", "-i", loi, "-filter_complex", `[0:a]volume=${j.nhac.g_db.toFixed(2)}dB,apad=pad_dur=1[m];[1:a]aformat=sample_rates=48000:channel_layouts=mono,apad,atrim=0:9[k];${sidechainFilter()}`,
     "-map", "[o]", "-t", "8", "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3", m]);
   assert.equal(shaOf(join(a.P, "media", "nhac.mp3")), shaOf(m));
-  // hiệu ứng: cộng mẫu f32 từng sự kiện × 10^(−5/20) → wav s16
-  const n = 8 * 48000, buf = new Float32Array(2 * n), g = 10 ** (-5 / 20);
+  // hiệu ứng: cộng mẫu f32 từng sự kiện × 10^((−5 − ha_muc_db)/20) (bụp hạ thêm theo luật kênh) → wav s16
+  const n = 8 * 48000, buf = new Float32Array(2 * n);
   const name = { luot: "luot", bup: "bup", chuong: "chuong", chuong_ket: "chuong-ket" };
   for (const e of j.hieu_ung.su_kien) {
     const src = pcm(["-f", "wav", "-i", join(a.dir, `${name[e.loai]}.wav`)]);
-    const at = Math.round(e.bat_dau * 48000) * 2;
+    const at = Math.round(e.bat_dau * 48000) * 2, g = 10 ** ((-5 - (e.ha_muc_db ?? 0)) / 20);
     for (let i = 0; i < src.length && at + i < buf.length; i++) buf[at + i] += src[i] * g;
   }
   const raw = join(d, "s.f32"), s = join(d, "s.wav");
@@ -911,7 +919,7 @@ test("--kiem-tieng: bản xuất có hiệu ứng → ok; bản xuất không c�
   mix(false, khong);
   let k = run([a.P, "--kiem-tieng", co]);
   assert.equal(k.status, 0, k.stdout);
-  assert.equal(lastJson(k.stdout).su_kien.length, 6);
+  assert.equal(lastJson(k.stdout).su_kien.length, 5); // bụp@5 (khoảng nghỉ lời) bị luật bụp bỏ
   k = run([a.P, "--kiem-tieng", khong]);
   assert.equal(k.status, 3, k.stdout);
   const kh = lastJson(k.stdout);
@@ -987,14 +995,15 @@ test("R3 --kiem-tieng: bản xuất AAC trong mp4 đo như wav cùng nội dung 
   }
   for (const ten of ["co", "khong"]) {
     const m = kq[`${ten}.mp4`].su_kien, w = kq[`${ten}.wav`].su_kien;
-    assert.equal(m.length, 6);
+    assert.equal(m.length, w.length);
+    assert.ok(m.length >= 5, String(m.length)); // luật bụp có thể bỏ bụp mà lời + nhạc không che được
     const so = `${ten}: mp4 ${JSON.stringify(m.map((e) => e.tang_db))} vs wav ${JSON.stringify(w.map((e) => e.tang_db))}`;
     for (const [i, e] of m.entries()) {
       assert.ok(Math.abs(e.tang_db - w[i].tang_db) <= 0.5, `${e.loai}@${e.moc} — ${so}`);
       // cùng kết luận ở mọi sự kiện không nằm sát ngưỡng (AAC là nén mất mát: lệch ≤ 0,3 dB là của bộ mã, không phải của phép đo)
       if (Math.abs(w[i].tang_db - w[i].nguong_db) > 0.3) assert.equal(e.co, w[i].co, `${e.loai}@${e.moc} — ${so}`);
     }
-    assert.ok(w.filter((e) => Math.abs(e.tang_db - e.nguong_db) > 0.3).length >= 5, so);
+    assert.ok(w.filter((e) => Math.abs(e.tang_db - e.nguong_db) > 0.3).length >= w.length - 1, so);
     assert.equal(kq[`${ten}.mp4`].ok, kq[`${ten}.wav`].ok);
   }
   for (const e of kq["khong.mp4"].su_kien) assert.ok(Math.abs(e.tang_db) <= 0.5, `không hiệu ứng mà ${e.loai}@${e.moc} tăng ${e.tang_db}`);
@@ -1108,5 +1117,5 @@ test("am-thanh.json phiên bản 1 (có ha_them_db, không gioi_han, không dinh
   xuat(a.P, 8, true, co);
   const k = run([a.P, "--kiem-tieng", co]);
   assert.equal(k.status, 0, k.stdout);
-  assert.equal(lastJson(k.stdout).su_kien.length, 6);
+  assert.equal(lastJson(k.stdout).su_kien.length, 5); // bụp@5 (khoảng nghỉ lời) bị luật bụp bỏ
 });
