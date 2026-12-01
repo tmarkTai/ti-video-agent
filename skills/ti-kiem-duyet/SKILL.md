@@ -127,7 +127,7 @@ node "REPO/scripts/risk-frames.mjs" "<X>" --out "<P>/_kiemduyet/khung-x" --range
 
 - JSON in ra (và `index.json`) có `sheets:[{file, kind, boundary?, boundaries?, tiles:[{n, t, frame}]}]`: `kind` `tong` là tờ cả video, `mep` là tờ quanh một mép (`boundaries` khi nhóm gộp nhiều mép gần nhau). Gộp mép hay `--grid` chỉ làm ít tờ hơn; luật vẫn là xem MỌI tờ. Ô thứ `n` (trái → phải, trên → dưới, từ 1) là giây `tiles[n-1].t`, khung đầy đủ ở `tiles[n-1].frame`.
 - **Mở bằng Read từng tờ, không bỏ tờ nào**, cả `tong` lẫn `mep`. Ghi lại số tờ đã xem; phải bằng số phần tử `sheets`.
-- Tờ chỉ dùng để tìm. Ở tờ, chữ nhỏ không đọc được **không có nghĩa** là trên điện thoại không đọc được. Ô nào có chữ, màn hình, giấy, xe, người, gương, kính, logo → mở khung đầy đủ (`frame`). Vẫn nhỏ thì phóng một vùng (x, y, rộng, cao theo khung 1080×1920):
+- Tờ chỉ dùng để tìm. Ở tờ, chữ nhỏ không đọc được **không có nghĩa** là trên điện thoại không đọc được. Ô nào có chữ, màn hình, giấy, xe, người, gương, kính, logo → mở khung đầy đủ (`frame`). Vẫn nhỏ thì phóng một vùng (x, y, rộng, cao theo khung 1080×1920; vùng nêu cho Dựng che phải nằm trong khung 0..1080 × 0..1920 — kẹp bằng `node "REPO/scripts/hop-che.mjs" --toa-do x0,x1,y0,y1`, ví dụ x 1000–1120 thành box `[1000, y, 80, cao]`, không ghi toạ độ vượt mép):
   ```bash
   ffmpeg -hide_banner -loglevel error -y -i "<khung đầy đủ>" -vf "crop=540:480:540:1100,scale=1080:-1" "<P>/_kiemduyet/phong.jpg"
   ```
