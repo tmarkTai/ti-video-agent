@@ -17,7 +17,7 @@ Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code,
 Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã được mời. Hãy dùng gh đăng nhập GitHub nếu cần (thiếu gh thì cài bằng Homebrew), lấy repo về đúng thư mục ~/VideoAgent/repo, rồi đọc BAT-DAU.md trong đó và dẫn tôi từ đầu. Hỏi tôi mỗi lần một câu.
 ```
 
-## Mười một việc bộ này làm
+## Mười hai việc bộ này làm
 
 | # | Việc | Trợ lý (skill) làm | Bạn làm |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Tôi mới mua bộ này. Repo riêng tư, tài khoản GitHub của tôi đã �
 | 9 | Tương tác xây kênh như người thật | `ti-tuong-tac` dùng Chrome của bạn: xem clip cùng ngách, soạn comment theo giọng bạn đã duyệt, đăng comment đã duyệt, soạn câu trả lời bình luận | Duyệt comment, tự bấm like |
 | 10 | Bắt trend mà không mất chất kênh | `ti-trend` ba ngày một lần quét hashtag đang nổi, chấm điểm bằng cổng trong máy (ngách, độ nóng đếm được, quay được bằng điện thoại), chỉ trend thật mạnh mới thành clip lẻ kèm lệnh quay | Quay clip trend trước hạn, hoặc bỏ qua |
 | 11 | Đăng thêm bài hình mỗi ngày | `ti-content-hinh` mỗi tuần trình bảy bài hình để bạn duyệt một lần (giai đoạn đầu trích quote từ clip đã có, sau mới thêm chủ đề riêng), `ti-lam-hinh` lắp hình từ bộ icon + khuôn Canva theo đúng nhận diện, rồi hẹn giờ Facebook; bài nào liên quan nhau thì gom thành chuỗi ảnh TikTok | Duyệt bảy bài một lần mỗi tuần |
+| 12 | Chia sẻ clip lên Tin để đủ nhiệm vụ tuần | Mỗi tối `ti-dang-bai` chia sẻ Reel vừa lên sóng lên Tin của Trang qua Chrome, cổng `scripts/tin-facebook.mjs` quyết hôm nay chia sẻ clip nào (7 tin một tuần, tối đa 2 tin một ngày); Tin dẫn người xem về chính clip | Không |
 
 Trước khi lên kế hoạch, trợ lý chạy một lệnh kiểm đầu vào (`scripts/kiem-dau-vao.mjs`) soát hết những gì bạn cần khai: tên kênh, lộ mặt hay chưa, câu chuyện, quy định công ty, từ cấm, nhạc, nơi đăng, các kết nối và bộ skill lấy từ nơi khác. Còn thiếu mục nào thì nó hỏi bạn đúng mục đó, và chưa soạn kế hoạch tháng.
 

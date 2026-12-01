@@ -38,6 +38,8 @@ const DOCS = [
   "scripts/lib/trend.mjs",
   "scripts/bai-hinh-tuan.mjs",
   "scripts/lib/bai-hinh.mjs",
+  "scripts/tin-facebook.mjs",
+  "scripts/lib/tin-facebook.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -231,7 +233,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 });
 
 test("phiên bản 1.6.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.6.0");
+  assert.equal(JSON.parse(read("package.json")).version, "1.7.0");
   assert.match(read("CHANGELOG.md"), /^## 1\.5\.0 /m);
 });
 
@@ -379,13 +381,13 @@ test("tài liệu cho người mua nói rõ lúc cài sẽ xin quy định công
   assert.match(read("docs/chuan-bi-va-cai-dat.md"), /Quy định của công ty/);
 });
 
-test("README và trang tổng quan liệt kê đủ mười một việc bộ này làm, mỗi việc chỉ ra skill lo việc đó", () => {
+test("README và trang tổng quan liệt kê đủ mười hai việc bộ này làm, mỗi việc chỉ ra skill lo việc đó", () => {
   for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md"]) {
     const t = read(f);
-    const a = t.indexOf("## Mười một việc bộ này làm");
-    assert.ok(a >= 0, `${f} thiếu mục Mười một việc bộ này làm`);
+    const a = t.indexOf("## Mười hai việc bộ này làm");
+    assert.ok(a >= 0, `${f} thiếu mục Mười hai việc bộ này làm`);
     const rows = [...t.slice(a, t.indexOf("\n## ", a + 5)).matchAll(/^\| *(\d+) *\|[^\n]*`ti-[a-z-]+`/gm)].map((m) => Number(m[1]));
-    assert.deepEqual(rows, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], f);
+    assert.deepEqual(rows, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], f);
   }
 });
 

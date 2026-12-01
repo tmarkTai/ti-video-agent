@@ -155,13 +155,14 @@ Hàng 1 là tiêu đề cột, đúng thứ tự dưới đây.
 
 **Tab `Tiến độ`**
 
-`Mã` | `Trạng thái` | `Trạng thái trước` | `Cờ` | `Lý do` | `Bản nháp` | `File cuối` | `Hẹn TikTok` | `Link TikTok` | `Hẹn Facebook` | `Link Facebook` | `Cập nhật lúc` | `Chờ vì` | `Câu hỏi` | `Anh quyết` | `Ghi chú của anh`
+`Mã` | `Trạng thái` | `Trạng thái trước` | `Cờ` | `Lý do` | `Bản nháp` | `File cuối` | `Hẹn TikTok` | `Link TikTok` | `Hẹn Facebook` | `Link Facebook` | `Cập nhật lúc` | `Chờ vì` | `Câu hỏi` | `Anh quyết` | `Ghi chú của anh` | `Tin Facebook`
 
 - `Trạng thái` lấy từ `STATUSES` (`scripts/lib/state.mjs`). Chỉ Điều phối ghi cột này, và chỉ khi `canTransition(từ, sang, Trạng thái trước)` trả `true`; **luôn truyền `Trạng thái trước`** (bắt buộc khi đang ở `Chờ anh` hoặc `Lỗi`). Các vai khác trả kết quả dạng JSON cho Điều phối.
 - `Trạng thái trước`: **luôn** ghi khi dòng vào `Chờ anh` hoặc `Lỗi`, bằng trạng thái thường ngay trước đó. Vào `Chờ anh` thì phải là một trong bảy giá trị `Chờ duyệt kế hoạch`, `Đã duyệt`, `Có clip thô`, `Đang dựng`, `Sẵn sàng`, `Đã hẹn giờ TikTok`, `Đã hẹn giờ Facebook`. Đi `Chờ anh` → `Lỗi`, hoặc dòng đang `Chờ anh` dừng lại vì lý do khác (chỉ đổi `Chờ vì`): giữ nguyên `Trạng thái trước`.
 - `Cờ`: các số cờ cách nhau dấu phẩy, ví dụ `2,4`.
 - `Hẹn TikTok`, `Hẹn Facebook`: giờ Việt Nam dạng `YYYY-MM-DD HH:MM`. Nền tảng bị bỏ: `bỏ`.
 - **Đầu ra luôn được ghi.** Mọi khoá trong `outputs` của một vai trùng tên cột (`Bản nháp`, `File cuối`, `Hẹn TikTok`, `Link TikTok`, `Hẹn Facebook`, `Link Facebook`) được ghi vào cột đó, kể cả khi cùng kết quả đó làm dòng dừng ở `Chờ anh` hay `Lỗi`.
+- `Tin Facebook`: ngày gần nhất Reel của dòng này được chia sẻ lên Tin của Trang, dạng `YYYY-MM-DD`; nhiều lần thì ghi cách nhau bằng dấu phẩy, mới nhất sau cùng. Chỉ Đăng bài ghi, sau khi đã kiểm chứng trên Bảng điều khiển. Cổng `scripts/tin-facebook.mjs` đọc chính cột này để không chia sẻ lại một Reel quá sớm, nên **không sửa giá trị cũ**. Cột nằm cuối bảng để không dịch các cột chủ kênh đang dùng.
 - `Chờ vì`, `Câu hỏi`: Điều phối ghi khi dòng dừng ở `Chờ anh` hoặc `Lỗi`, xoá khi dòng đi tiếp. `Câu hỏi` là một câu chủ kênh trả lời được bằng `Duyệt`/`Sửa`/`Bỏ` (kèm ghi chú nếu cần), nói rõ mỗi lựa chọn nghĩa là gì. `Chờ vì` là một trong các giá trị của bảng dưới.
 - `Anh quyết`: trống, `Duyệt`, `Sửa`, `Bỏ`. Chủ kênh ghi cột này và `Ghi chú của anh`. **Ngoại lệ duy nhất cho agent:** sau khi đã ghi câu trả lời vào `Nhật ký` và làm theo nó, Điều phối **xoá** ô `Anh quyết` (để trống). Agent không bao giờ ghi một giá trị vào ô đó, và không bao giờ sửa hay xoá `Ghi chú của anh`.
 - `Lý do` của dòng đang chờ nguyên liệu (tab `Nguyên liệu`): Điều phối ghi `Chờ nguyên liệu: <n> mục`, xoá khi đủ. Không có trạng thái riêng cho việc chờ nguyên liệu.
@@ -461,6 +462,18 @@ Mỗi clip có một `cover.jpg` 1080×1920 do `node tools/tao-bia.mjs` của d�
 3. Đọc lại bằng `proxy_execute("GET", "/<video_id>", "facebook", query_params={"fields": "status,scheduled_publish_time"})`: giờ đọc lại phải đúng giờ hẹn.
 
 Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăng bài").
+
+## Tin Facebook
+
+Nhiệm vụ tuần Facebook giao cho Trang có mục "Tạo 7 tin mới". Kênh làm đủ bằng cách chia sẻ chính Reel đã lên sóng của Trang lên Tin của Trang: vừa đủ số, vừa kéo người xem Tin về clip. Chủ kênh chốt cách này 30/11/2026.
+
+- **Tuần nhiệm vụ** chạy Chủ nhật tới thứ Bảy, đúng như Bảng điều khiển Facebook hiển thị (`tuanFacebook` trong `scripts/lib/tin-facebook.mjs`).
+- **Cổng quyết:** `node scripts/tin-facebook.mjs --in <file>` nhận `{hom_nay, reel, tin_da_dang}` và trả `dat` — hôm nay chia sẻ Reel nào. Ngưỡng nằm ở đầu `scripts/lib/tin-facebook.mjs`: 7 tin một tuần, tối đa 2 tin một ngày, một Reel cách 7 ngày mới được lên Tin lại. Đổi ngưỡng thì sửa hằng số ở đó, không sửa lời skill.
+- **Không có API.** Facebook chỉ cho đăng Tin ảnh (`FACEBOOK_PUBLISH_PAGE_PHOTO_STORY`), không cho chia sẻ Reel lên Tin và không cho hẹn giờ Tin. Việc này chạy qua Claude in Chrome, ngay sau khi Reel của ngày đã lên sóng (lượt 20h của `hang-ngay`).
+- **Chế độ Trang là chặn cứng.** Ở chế độ cá nhân, "Tin của bạn" đăng lên trang riêng của chủ kênh và lộ danh tính — kênh đang ẩn danh. Kiểm chế độ trước khi bấm; xong việc trả trình duyệt về chế độ cá nhân.
+- **Kiểm chứng bằng Bảng điều khiển** (`/professional_dashboard/status/`), không tin một mình màn hình chia sẻ: số "Tạo 7 tin mới" phải tăng đúng bằng số tin vừa đăng. Không tăng thì dừng, hỏi chủ kênh, không thử lại.
+- Tắt bằng `contentHinh.tinFacebook` = `false`.
+- Hai mục còn lại của nhiệm vụ tuần không có cổng riêng: "Tạo 2 thước phim công khai mới" tự đạt vì mỗi ngày có một Reel; "Phản hồi 1 bình luận" thuộc `ti-tuong-tac` và chỉ làm được khi có người bình luận thật — không có thì thôi, không bao giờ tự tạo bình luận để hoàn thành nhiệm vụ.
 
 ## Đăng bài hình
 

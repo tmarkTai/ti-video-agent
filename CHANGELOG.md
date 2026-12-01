@@ -1,5 +1,14 @@
 # Ghi chú thay đổi
 
+## 1.7.0 (2026-12-01)
+
+- **Chia sẻ clip lên Tin Facebook** (chủ kênh chốt 01/12/2026): mỗi tối, sau khi Reel của ngày đã lên sóng, `ti-dang-bai` chia sẻ chính Reel đó lên Tin của Trang. Tin dẫn người xem về clip, và Trang đủ nhiệm vụ tuần "Tạo 7 tin mới" mà không phải làm thêm nội dung.
+- Cổng Tin (`scripts/lib/tin-facebook.mjs`, CLI `scripts/tin-facebook.mjs`) quyết, không phải agent: tuần nhiệm vụ Chủ nhật–thứ Bảy như Facebook hiển thị, 7 tin một tuần, tối đa 2 tin một ngày, một Reel cách 7 ngày mới được lên Tin lại, chia đều theo số ngày còn lại thay vì dồn cuối tuần.
+- **Facebook không có API cho việc này** (chỉ có Tin ảnh, không chia sẻ được Reel lên Tin, không hẹn giờ Tin được), nên chạy qua Claude in Chrome ở lượt 20h của `hang-ngay`.
+- **Chế độ Trang là chặn cứng:** ở chế độ cá nhân, "Tin của bạn" đăng lên trang riêng của chủ kênh và lộ danh tính. Kiểm chế độ trước khi bấm, xong thì trả trình duyệt về chế độ cá nhân. Kết quả kiểm chứng bằng Bảng điều khiển, không tin một mình màn hình chia sẻ.
+- Cột mới **`Tin Facebook`** ở cuối tab `Tiến độ` (không dịch cột chủ kênh đang dùng); cấu hình mới `contentHinh.tinFacebook` (mặc định bật).
+- Bảng việc thành **mười hai việc**.
+
 ## 1.6.0 (2026-11-30)
 
 - **Bài hình mỗi ngày, song song với clip** (chủ kênh chốt 30/11/2026): kênh đăng hai bài một ngày — một clip và một bài hình. Bài hình lên Facebook hằng ngày; bài nào liên quan nhau thì gom thành **chuỗi ảnh TikTok**, nhiều nhất 3 chuỗi mỗi tuần.
