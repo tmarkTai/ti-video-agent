@@ -112,6 +112,9 @@
           letter-spacing: -0.015em;
           text-wrap: balance;
         }
+        .cn-chu > span {
+          display: block; /* để đo được chiều cao khối chữ khi thu cỡ */
+        }
         .cn-chu .cn-nhan {
           color: var(--mau-nhan);
         }
@@ -282,10 +285,24 @@
             if (big) {
               var fs = 104;
               chu.style.fontSize = fs + "px";
-              while (chu.scrollHeight > chu.clientHeight + 1 && fs > 56) {
-                fs -= 4;
-                chu.style.fontSize = fs + "px";
-              }
+              // Cảnh còn ẩn lúc dựng nên không đo được bằng layout (chiều cao đo ra 0, chữ giữ 104 px
+              // và tràn mép trên). Ước số dòng bằng canvas measureText (không cần layout), thu cỡ tới khi vừa vùng cao 320 px.
+              var cv = document.createElement("canvas").getContext("2d");
+              var rong = 1080 - (parseFloat(getComputedStyle(chu).left) || 120) - (parseFloat(getComputedStyle(chu).right) || 192);
+              if (!(rong > 200 && rong < 1080)) rong = 768;
+              var tu = big.split(/\s+/).filter(Boolean);
+              var soDong = function (f) {
+                cv.font = "900 " + f + 'px "Be Vietnam Pro"';
+                var n = 1, w = 0, sp = cv.measureText(" ").width;
+                for (var k = 0; k < tu.length; k++) {
+                  var ww = cv.measureText(tu[k]).width * 0.985;
+                  if (w > 0 && w + sp + ww > rong) { n++; w = ww; } else w += (w > 0 ? sp : 0) + ww;
+                }
+                return n;
+              };
+              while (soDong(fs) * fs * 1.12 > 320 && fs > 56) fs -= 4;
+              chu.style.fontSize = fs + "px";
+              chu.setAttribute("data-co-chu", fs);
             }
             var tl = gsap.timeline({ paused: true });
             // cử động nhàn rỗi phủ hết cảnh (tối đa 600 s = độ dài clip lớn nhất)

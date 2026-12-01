@@ -17,6 +17,9 @@
  *    được đệm lặng 1 s rồi cắt đúng duration, nên stem dài đúng và giống từng byte giữa các lần chạy). Không mờ đầu cuối (nap-cat làm). Khuôn phát stem này ở 0 dB (cat.json music.tron = true).
  *  - media/hieu-ung.wav: stereo 48 kHz dài đúng duration; tiếng luot/bup/chuong/chuong_ket lấy từ <thư mục>/{luot,bup,chuong,chuong-ket}.wav
  *    đặt theo mốc của cat.json, cộng am_thanh.hieu_ung.muc_db. Không có sự kiện hay không có file nào thì không ghi, sfx = null.
+ *    Bụp theo luật kênh (BUP trong lib): bỏ bụp trong thẻ kết và trong khoảng nghỉ lời, mỗi bụp hạ thêm 10–13 dB (mặc định 11,
+ *    nhiều hơn khi cần để lời + nhạc che được: che_db ≥ 0,5) ghi ở su_kien[].ha_muc_db, cần hạ quá 13 thì bỏ; hai bụp cách nhau
+ *    ≥ 2,5 s; tối đa 7 bụp (nhiều hơn thì giữ 7 bụp rải đều). Không cần trộn tay lại.
  *  - data/am-thanh.json: số đo, sự kiện, sha của đầu vào (để --kiem).
  * Chống vỡ tiếng: riêng lời phải có đỉnh thật ≤ −1 dBFS (không thì thoát 1: chuẩn lại đỉnh media/loi.wav). File hiệu ứng nào có
  * đỉnh thật > −1 dBFS thì lệnh tự hạ riêng file đó về −1 trước khi cộng muc_db (cảnh báo nêu tên file, ghi hieu_ung.chuan_lai).
@@ -41,7 +44,8 @@
  *   tính thiếu. Còn lại, luot, chuong, chuong_ket phải tăng ≥ 0,5 × ky_vong_db (nguong_db), không thì vào "thieu" → thoát 3. Đạt
  *   → {"ok":true,…} thoát 0, kể cả khi mọi sự kiện đều bị che ("tat_ca_bi_che": true). Thoát 3 cả khi mất lớp hiệu ứng
  *   ("khong_su_kien_nao_noi": true: có sự kiện không bị che, không cái nào có, và gộp các cửa sổ đó bản xuất cao hơn tham chiếu
- *   chưa tới 0,5 dB — "tang_khong_che_db"; bắt cả clip chỉ có bup). Mỗi sự kiện in ky_vong_db, ha_boi_gioi_han_db; tiếng bắt
+ *   chưa tới 0,5 dB — "tang_khong_che_db"; bắt cả clip chỉ có bup). Bụp có che_db < 0 (nổi hơn lời + nhạc) → "bup_noi", in ra
+ *   stderr, thoát 3; luot/chuong/chuong_ket che_db âm không chặn (tiếng bắt buộc phải nổi). Mỗi sự kiện in ky_vong_db, ha_boi_gioi_han_db; tiếng bắt
  *   buộc bị bộ giới hạn hạ quá 6 dB thì có "canh_bao".
  * --kiem-index: index.html có <audio id="nhac"> âm lượng đỉnh 1 và <audio id="hieu-ung"> đúng khi cat.json có sfx → thoát 0; không → 3.
  * Thoát 1 khi lỗi hay sai đối số.
@@ -69,6 +73,7 @@ if (isMain(import.meta.url)) {
     if (flags["kiem-tieng"] !== undefined) {
       if (typeof flags["kiem-tieng"] !== "string") usage("--kiem-tieng cần đường dẫn file xuất");
       const r = kiemTieng({ P, file: flags["kiem-tieng"] });
+      if (r.bup_noi?.length) console.error(`Bụp nổi hơn lời + nhạc (che_db < 0), phải hạ hoặc bỏ: ${r.bup_noi.join(", ")}`);
       process.stdout.write(`${JSON.stringify(r)}\n`);
       process.exit(r.ok === false ? 3 : 0);
     }

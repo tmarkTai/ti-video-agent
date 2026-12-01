@@ -38,6 +38,15 @@ const SAME = 0.05;
 /** Bụp cách sự kiện đứng trước dưới ngần này (giây) thì bỏ. */
 const SPARSE = 1.0;
 const PEAK_WINDOW = 0.05;
+/**
+ * Luật bụp của kênh (Kiểm duyệt 30/11): chỉ vài bụp ở chỗ chuyển ý, không phải ở mọi mép cắt.
+ *  - toi_da: tối đa ngần này bụp một clip (nhiều hơn thì giữ các bụp rải đều theo thời gian).
+ *  - cach_s: hai bụp cách nhau ít nhất ngần này giây.
+ *  - ha_db / ha_min_db / ha_max_db: mỗi bụp hạ thêm (dưới muc_db) mặc định 11 dB, tối thiểu 10, tối đa 13 — đủ để bụp không nổi
+ *    hơn lời + nhạc (che_db của --kiem-tieng ≥ 0, chừa du_db); cần hạ quá ha_max_db mới che được thì bỏ bụp đó.
+ *  - nghi_db: lời ở cửa sổ [mốc, mốc + nghi_s) thấp hơn mức chung của lời quá ngần này dB = khoảng nghỉ lời → bỏ bụp.
+ */
+export const BUP = Object.freeze({ toi_da: 7, cach_s: 2.5, ha_db: 11, ha_min_db: 10, ha_max_db: 13, du_db: 0.5, nghi_db: 15, nghi_s: 0.3 });
 export const BO_QUA = { bo_qua: "kenh.json chưa có am_thanh.duyet" };
 
 /** Gợi ý định dạng cho file .wav: tiếng sine đều có thể làm ffmpeg đoán nhầm là mpegts. */
@@ -115,9 +124,11 @@ export function catFields(cut) {
  *  - bup: scenes[i].start (i ≥ 1) và mép giữa hai đoạn video[] liền nhau; đúng mốc.
  *  - chuong: mỗi stat.start (object hay mảng), mốc + 0,05.  chuong_ket: endcard.start, mốc + 0,10.
  * Luật thưa: bụp trùng mốc lướt (±0,05) bị bỏ; bụp cách sự kiện đứng trước (theo mốc, mọi loại đã giữ) dưới 1,0 s bị bỏ.
+ * Rồi luật bụp của kênh (chonBupTheoLuat, BUP): bỏ bụp trong thẻ kết, bỏ bụp `locBup(m)` trả false, hai bụp cách nhau ≥ `cachS`,
+ * tối đa `toiDa` bụp.
  * Lướt, chuông, chuông kết không bao giờ bị bỏ (trùng mốc cùng loại thì chỉ một).
  */
-export function suKien(cut, { dinh = {} } = {}) {
+export function suKien(cut, { dinh = {}, locBup = null, toiDa = BUP.toi_da, cachS = BUP.cach_s } = {}) {
   const D = cut.duration;
   const inside = (t) => isNum(t) && t > 1e-6 && t < D - 1e-6;
   const luot = [], bup = [], chuong = [], ket = [];
@@ -146,6 +157,9 @@ export function suKien(cut, { dinh = {} } = {}) {
     if (m - prev < SPARSE - 1e-9) continue;
     keptBup.push(m);
   }
+  const chonBup = chonBupTheoLuat(keptBup, { ec, locBup, toiDa, cachS });
+  keptBup.length = 0;
+  keptBup.push(...chonBup);
   const off = isNum(dinh.luot) ? dinh.luot : 0;
   const ev = [
     ...L.map((m) => ({ loai: "luot", moc: m, bat_dau: r3(Math.max(0, m - off)) })),
@@ -154,6 +168,21 @@ export function suKien(cut, { dinh = {} } = {}) {
     ...K.map((m) => ({ loai: "chuong_ket", moc: m, bat_dau: r3(m + 0.1) })),
   ];
   return ev.sort((a, b) => a.moc - b.moc || ORDER.indexOf(a.loai) - ORDER.indexOf(b.loai));
+}
+
+/**
+ * Luật bụp của kênh trên danh sách ứng viên đã sắp: bỏ bụp trong thẻ kết (từ `ec`), bỏ bụp `locBup(m)` trả false (khoảng nghỉ lời,
+ * cần hạ quá mức mới che được), rồi giữ bụp cách bụp trước ≥ `cachS`, rồi nếu còn quá `toiDa` thì giữ `toiDa` bụp rải đều.
+ */
+export function chonBupTheoLuat(ung, { ec = null, locBup = null, toiDa = BUP.toi_da, cachS = BUP.cach_s } = {}) {
+  const loc = ung.filter((m) => !(ec !== null && m >= ec - SAME) && (!locBup || locBup(m)));
+  const gian = [];
+  for (const m of loc) if (!gian.length || m - gian[gian.length - 1] >= cachS - 1e-9) gian.push(m);
+  if (!(toiDa >= 0) || gian.length <= toiDa) return gian;
+  if (toiDa === 0) return [];
+  if (toiDa === 1) return [gian[0]];
+  const idx = [...new Set(Array.from({ length: toiDa }, (_, i) => Math.round((i * (gian.length - 1)) / (toiDa - 1))))];
+  return idx.map((i) => gian[i]);
 }
 
 /** Đọc file thành mẫu f32 48 kHz, `ch` kênh (mono → stereo chép nguyên mức ra hai kênh). */
@@ -251,13 +280,13 @@ function encodeF32(buf, out, kind) {
   }
 }
 
-/** Mẫu f32 stereo của lớp hiệu ứng: dài đúng D, mỗi sự kiện chép file của loại đó vào `bat_dau`, nhân `gainDb`. */
+/** Mẫu f32 stereo của lớp hiệu ứng: dài đúng D, mỗi sự kiện chép file của loại đó vào `bat_dau`, nhân `gainDb` − `ha_muc_db` (bụp). */
 function buildSfx(events, sources, D, gainDb) {
   const n = Math.round(D * SAMPLE_RATE);
   const buf = new Float32Array(n * 2);
-  const g = 10 ** (gainDb / 20);
   for (const e of events) {
     const src = sources[e.loai];
+    const g = 10 ** ((gainDb - (isNum(e.ha_muc_db) ? e.ha_muc_db : 0)) / 20);
     const at = Math.round(e.bat_dau * SAMPLE_RATE) * 2;
     for (let i = 0; i < src.length && at + i < buf.length; i++) buf[at + i] += src[i] * g;
   }
@@ -575,7 +604,6 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
     if (dir && existsSync(dir)) for (const l of thieu) warn(`thiếu ${join(dir, SFX_FILES[l])} — bỏ tiếng ${l}.`);
     else if (dir) warn(`không có thư mục hiệu ứng ${dir} — clip không có tiếng hiệu ứng.`);
     const dinh = files.luot ? { luot: dinhNangLuong(files.luot) } : {};
-    const events = suKien(cut, { dinh }).filter((e) => files[e.loai] && e.bat_dau < D);
     const sources = Object.fromEntries(Object.entries(files).map(([l, f]) => [l, decode(f, 2)]));
     // file hiệu ứng phải chuẩn đỉnh thật ≤ −1 dBFS: file nào vượt thì tự hạ riêng file đó về −1 (chỉ trong lần trộn này), ghi lại và cảnh báo
     const chuan_lai = {};
@@ -587,13 +615,33 @@ export function ghiAmThanh({ P, nhac, hieuUngDir, forbid = [], warn = () => {}, 
       for (let i = 0; i < src.length; i++) src[i] *= k;
       warn(`file hiệu ứng ${f} có đỉnh thật ${fmtDb(tp)} dBFS > ${fmtDb(PEAK_MAX)}: đã tự hạ ${fmtSo(-chuan_lai[l])} dB cho lần trộn này — nên chuẩn lại file theo đỉnh thật (true peak) −1 dBFS.`);
     }
-    const hasSfx = events.length > 0;
-
     // dựng ở mức danh định
     const tNhac = join(tmp, "nhac.mp3"), tSfx = join(tmp, "hieu-ung.wav");
     const n = Math.round(D * SAMPLE_RATE);
-    const sfxBuf = hasSfx ? buildSfx(events, sources, D, cfg.hieu_ung.muc_db) : null;
     if (coNhac) writeMusic(loc, loi, D, g, tNhac);
+    // bụp theo luật kênh: bỏ bụp rơi vào khoảng nghỉ lời; mỗi bụp hạ ha_db (10–13) dưới muc_db sao cho lời + nhạc che được nó
+    // (che_db ≥ du_db, đo như --kiem-tieng); cần hạ quá ha_max_db thì bỏ; rồi giãn cách và giới hạn số (chonBupTheoLuat)
+    const haBup = new Map();
+    let locBup = null;
+    if (files.bup) {
+      const ref = join(tmp, "tham-chieu.wav"), bupWav = join(tmp, "bup.wav");
+      const { inputs, graph } = mixGraph({ loi, nhac: coNhac ? tNhac : null, sfx: null, D });
+      ff([...inputs, "-filter_complex", graph, "-map", "[x]", "-c:a", "pcm_f32le", "-f", "wav", ref], "dựng bản tham chiếu");
+      encodeF32(sources.bup, bupWav, "wav");
+      const mucBup = mucHF(bupWav, { ss: 0, t: 0.1 }) + cfg.hieu_ung.muc_db;
+      const loiChung = bandMean(loi);
+      locBup = (m) => {
+        if (bandMean(loi, { ss: m, t: BUP.nghi_s }) < loiChung - BUP.nghi_db) return false; // khoảng nghỉ lời
+        const can = mucBup - mucHF(ref, { ss: m, t: 0.1 }) + BUP.du_db;              // phải hạ ngần này để che_db ≥ du_db
+        if (can > BUP.ha_max_db + 1e-9) return false;
+        haBup.set(m, r2(Math.max(BUP.ha_db, Math.max(BUP.ha_min_db, can))));
+        return true;
+      };
+    }
+    const events = suKien(cut, { dinh, locBup }).filter((e) => files[e.loai] && e.bat_dau < D)
+      .map((e) => (e.loai === "bup" && haBup.has(e.moc) ? { ...e, ha_muc_db: haBup.get(e.moc) } : e));
+    const hasSfx = events.length > 0;
+    const sfxBuf = hasSfx ? buildSfx(events, sources, D, cfg.hieu_ung.muc_db) : null;
     if (hasSfx) encodeF32(sfxBuf, tSfx, "wav");
     const measure = () => measureMix({ loi, nhac: coNhac ? tNhac : null, sfx: hasSfx ? tSfx : null, D });
 
@@ -826,8 +874,17 @@ export const cuaSo = (e, dinhLuot = 0) => (e.loai === "luot" ? { ss: r3(Math.max
  * Mất lớp hiệu ứng (`khong_su_kien_nao_noi`, để bắt cả clip chỉ có bup): có sự kiện không bị che, không cái nào có, và gộp các cửa
  * sổ đó bản xuất cao hơn tham chiếu chưa tới MAT_LOP_DB (`tang_khong_che_db`). Mọi sự kiện đều bị che thì không kết luận được:
  * `tat_ca_bi_che`, vẫn đạt. Clip không nhạc: tham chiếu chỉ có lời.
- * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, ky_vong_db, nguong_db, co, che_db, bi_che, ha_boi_gioi_han_db}], thieu:[…], tang_khong_che_db, …}.
+ * Bụp có `che_db` < 0 (nổi hơn lời + nhạc) → `bup_noi` [`bup@mốc (che_db x)`], ok false (luật kênh: bụp nằm dưới lời 10–13 dB).
+ * luot, chuong, chuong_ket che_db âm là bình thường (tiếng bắt buộc phải nổi), không vào `bup_noi`.
+ * Trả BO_QUA, {ok, su_kien:[{loai, moc, tang_db, ky_vong_db, nguong_db, co, che_db, bi_che, ha_boi_gioi_han_db}], thieu:[…], tang_khong_che_db, bup_noi?, …}.
  */
+/** Mức dải 2–8 kHz (mean_volume, dB) của một cửa sổ; chỉ dùng trên wav PCM (tua chính xác tới mẫu). Lặng → −120. */
+function mucHF(f, { ss, t }) {
+  const r = sp("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", String(t), "-f", "wav", "-i", f, "-vn", "-af", `${HF},volumedetect`, "-f", "null", "-"], { encoding: "utf8", what: `đo ${f}` });
+  const m = /mean_volume:\s*(-?[\d.]+)/.exec(String(r.stderr));
+  return m ? Number(m[1]) : -120;
+}
+
 export function kiemTieng({ P, file } = {}) {
   P = resolve(P);
   const { cfg, read } = readProject(P);
@@ -842,12 +899,7 @@ export function kiemTieng({ P, file } = {}) {
     const { inputs, graph } = mixGraph({ loi: join(P, "media", "loi.wav"), nhac: rec.nhac != null ? join(P, "media", "nhac.mp3") : null, sfx: null, D: cut.duration });
     ff([...inputs, "-filter_complex", graph, "-map", "[x]", "-c:a", "pcm_f32le", "-f", "wav", ref], "dựng bản tham chiếu");
     ff([...inWav(file), "-i", file, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", "-f", "wav", xuat], "giải mã bản xuất");
-    // mức dải 2–8 kHz của một cửa sổ; chỉ đo trên wav PCM (tua chính xác tới mẫu)
-    const lv = (f, { ss, t }) => {
-      const r = sp("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(ss), "-t", String(t), "-f", "wav", "-i", f, "-vn", "-af", `${HF},volumedetect`, "-f", "null", "-"], { encoding: "utf8", what: `đo ${f}` });
-      const m = /mean_volume:\s*(-?[\d.]+)/.exec(String(r.stderr));
-      return m ? Number(m[1]) : -120;
-    };
+    const lv = mucHF;
     const stem = join(P, "media", "hieu-ung.wav");
     if (ev.length && !existsSync(stem)) throw fail(`Không có ${stem} mà data/am-thanh.json có sự kiện hiệu ứng — chạy lại am-thanh.mjs`);
     const nl = (db) => 10 ** (db / 10);
@@ -867,10 +919,14 @@ export function kiemTieng({ P, file } = {}) {
     const khongChe = su_kien.filter((e) => !e.bi_che);
     const tang_khong_che_db = khongChe.length ? r2(10 * Math.log10(tongXuat / tongRef)) : null;
     const khong_noi = khongChe.length > 0 && !khongChe.some((e) => e.co) && tang_khong_che_db < MAT_LOP_DB;
+    // bụp nổi hơn lời + nhạc (che_db < 0) là lỗi chặn (luật kênh: bụp phải nằm dưới lời). luot, chuong, chuong_ket là tiếng bắt
+    // buộc phải nổi nên che_db âm của chúng là bình thường, không chặn.
+    const bup_noi = su_kien.filter((e) => e.loai === "bup" && e.che_db < 0).map((e) => `bup@${e.moc} (che_db ${e.che_db})`);
     const canh_bao = su_kien.filter((e) => BAT_BUOC.has(e.loai) && e.ha_boi_gioi_han_db > HA_CANH_BAO_DB)
       .map((e) => `${e.loai}@${e.moc}: bộ giới hạn đã hạ ${fmtDb(e.ha_boi_gioi_han_db)} dB (quá ${HA_CANH_BAO_DB}) lúc trộn — tiếng này có thể không nổi`);
     return {
-      ok: thieu.length === 0 && !khong_noi, su_kien, thieu, tang_khong_che_db,
+      ok: thieu.length === 0 && !khong_noi && bup_noi.length === 0, su_kien, thieu, tang_khong_che_db,
+      ...(bup_noi.length ? { bup_noi } : {}),
       ...(canh_bao.length ? { canh_bao } : {}),
       ...(su_kien.length > 0 && khongChe.length === 0 ? { tat_ca_bi_che: true } : {}),
       ...(khong_noi ? { khong_su_kien_nao_noi: true } : {}),

@@ -147,3 +147,32 @@ test("Fix E6 CLI so-clip: kenh.json dem_theo ngay_dang → tap theo Ngày đăng
   assert.match(t.stderr, /0912-03.*trùng/);
   assert.equal(run(f, "--code", "0912-02", "--kenh", k).status, 0, "mã khác vẫn chạy");
 });
+
+test("Lỗi 4 so-clip: nhãn ngày cao hơn 1 là do cấu hình moc_ngay, không do phép đếm — dữ liệu mẫu Clip 5…15 (đăng mỗi ngày, Clip 10 ngày 02/12)", async () => {
+  const { clipNumbers, tapTheoNgayDang: theoNgay, tapTheoSoClip: theoSo } = await import("../scripts/lib/schedule.mjs");
+  const { nhanTap } = await import("../scripts/so-clip.mjs");
+  // Clip 1–4 rồi Clip 5 = 2612-03 … Clip 15 = 2612-13, mỗi ngày một clip; Clip 10 (2612-08) lên 02/12
+  const ma = ["2612-01", "2611-01", "2611-02", "2612-02", ...Array.from({ length: 11 }, (_, i) => `2612-${String(i + 3).padStart(2, "0")}`)];
+  const ngay = (i) => new Date(Date.UTC(2026, 10, 23 + i)).toISOString().slice(0, 10); // Clip 1 = 23/11
+  const rows = ma.map((m, i) => ({ "Mã": m, "Ngày đăng": ngay(i), "Giờ": "20:00", "Duyệt": "Duyệt" }));
+  const so = clipNumbers(rows);
+  const mong = { 5: "4/90", 10: "9/90", 11: "10/90", 12: "11/90", 13: "12/90", 14: "13/90", 15: "14/90" };
+  // cấu hình kênh đang dùng (ngay_0 22/11, đếm theo ngày đăng): ra cao hơn đúng 1 ở mọi clip — nguyên nhân off-by-one
+  const dangDung = { dem_theo: "ngay_dang", ngay_0: "2026-11-22", tong: 90, tong_tu_ngay: "2026-11-26" };
+  for (const [n, nhan] of Object.entries(mong)) {
+    const i = Number(n) - 1;
+    assert.equal(so[ma[i]], Number(n));
+    const [a, b] = nhan.split("/");
+    assert.equal(theoNgay(rows[i]["Ngày đăng"], dangDung), `${Number(a) + 1}/${b}`, `Clip ${n} với cấu hình đang dùng`);
+  }
+  // hai cách sửa cấu hình (không sửa code): (1) đếm theo số Clip, lech −1 từ Clip 5 — không lệch khi ngày đăng dời;
+  // (2) giữ đếm theo ngày đăng nhưng ngay_0 = ngày lên Clip 1 (23/11), tong_tu_ngay = ngày lên Clip 5 (27/11)
+  const theoSoClip = { theo_so_clip: true, lech: -1, tu_clip: 5 };
+  const theoNgaySua = { dem_theo: "ngay_dang", ngay_0: "2026-11-23", tong: 90, tong_tu_ngay: "2026-11-27" };
+  for (const [n, nhan] of Object.entries(mong)) {
+    const i = Number(n) - 1;
+    assert.equal(nhanTap("Ngày {n}/90", theoSo(so[ma[i]], theoSoClip)), `Ngày ${nhan}`, `Clip ${n} theo số Clip`);
+    assert.equal(nhanTap("Ngày {n}", theoNgay(rows[i]["Ngày đăng"], theoNgaySua)), `Ngày ${nhan}`, `Clip ${n} theo ngày đăng đã sửa mốc`);
+  }
+  assert.equal(theoSo(4, theoSoClip), null, "Clip 4 chưa có nhãn /90");
+});
