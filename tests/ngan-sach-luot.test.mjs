@@ -92,6 +92,21 @@ test("mô tả lượt: thời điểm hỏng thì bỏ đoạn phút, vẫn ghi
   assert.doesNotMatch(s, /NaN|undefined/);
 });
 
+// Hai test dưới đi vào nhánh "không truyền giờ, lấy đồng hồ máy". Mốc tính lùi từ
+// chính lúc chạy test, không viết cứng ngày nào, nên chúng không có hạn sử dụng.
+test("không truyền bayGio thì đo theo đồng hồ máy", () => {
+  const lui = (n) => new Date(Date.now() - n * 60000).toISOString();
+  assert.equal(conNhanViecMoi({ batDauLuc: lui(95), cheDo: "hang-ngay" }).nhan, false);
+  const vua = conNhanViecMoi({ batDauLuc: lui(1), cheDo: "hang-ngay" });
+  assert.equal(vua.nhan, true);
+  assert.equal(vua.da_chay_phut, 1);
+});
+
+test("mô tả lượt: không truyền lúc kết thúc thì tính tới bây giờ", () => {
+  const s = moTaLuot({ batDauLuc: new Date(Date.now() - 73 * 60000).toISOString(), soClip: 2, sha: "abc1234" });
+  assert.equal(s, "HEAD abc1234 · 73 phút · 2 clip");
+});
+
 test("mô tả lượt: số clip không phải số thì ghi 0, không ghi NaN", () => {
   for (const x of [undefined, null, "bốn", -2]) {
     assert.match(moTaLuot({ batDauLuc: DAU, ketThucLuc: phut(5), soClip: x, sha: "abc1234" }), /· 0 clip$/, String(x));
