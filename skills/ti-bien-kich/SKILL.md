@@ -153,6 +153,8 @@ Không bao giờ điền một chi tiết "nghe hợp lý". Chi tiết nhạy c�
 
 ## Việc 1: Kế hoạch tháng (`write_plan`, `sua_ke_hoach`)
 
+**Clip lộ diện (kênh giấu mặt).** Ở `write_plan`, chạy `node "$REPO/scripts/lo-dien.mjs" --kenh "<docsDir>/kenh.json" --thang <YYYY-MM đang soạn> --giai-doan "<giai_doan>"`. `can_clip` = `true` → kế hoạch tháng có đúng một dòng clip lộ diện ở `ngay` cổng in (`moc: true`, `Cảnh cần quay` ghi rõ quay thấy mặt), các clip sau ngày đó viết như kênh thấy mặt, và `needs_owner` thêm nguyên câu `nhac`. `hoi` khác null → thêm nguyên câu đó vào `needs_owner`, không tự đặt ngày và không tự thêm clip lộ diện. Em không bao giờ tự đổi `giai_doan`: chỉ chủ kênh đổi ở tab `Cấu hình`; chưa đổi thì clip lộ diện bị Kiểm duyệt giữ ở cờ 3 như mọi clip thấy mặt. Lệnh thoát 1 → ghi lỗi vào `log`, soạn tháng như không có clip lộ diện.
+
 Trước `write_plan` của một tháng mới, chạy `node "$REPO/scripts/kiem-dau-vao.mjs" --json`. Mã 1 → không soạn kế hoạch tháng: trả `ok:false`, `needs_owner` = danh sách mục bắt buộc còn thiếu kèm đúng câu hỏi của từng mục (`muc[].hoi`). Kế hoạch viết khi chưa đủ đầu vào là kế hoạch phải viết lại. `sua_ke_hoach` và các việc khác không bị chặn bởi lệnh này.
 
 **Đầu vào:** hồ sơ nhân vật, bảng phong cách, mọi dòng tháng trước ở `Kế hoạch tháng` và `Tiến độ`, các dòng `Nhật ký` `de_xuat_duyet` chưa dùng (đề xuất tuần chủ kênh đã đồng ý: áp vào tháng này, ghi trong `log`), các thư mục câu chuyện trong `<driveMedia>/Video thô/` chưa có mã, các khung giờ đăng.

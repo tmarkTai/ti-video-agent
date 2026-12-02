@@ -45,7 +45,7 @@ Một câu rộng, rồi im nghe: "Kể em nghe, điều gì khiến bạn muố
 | 11 | Điều muốn xảy ra | Xem xong, bạn muốn người đó làm gì hay nghĩ gì? | Sau ba tháng, điều gì xảy ra thì bạn coi kênh là đáng công? |
 | 12 | Không kể | Những gì tuyệt đối không được kể hay để lộ? | Tên ai, nơi nào, con số nào? Nơi bạn làm (nếu có) cấm nói gì trên mạng? |
 
-Ô 12: mọi tên riêng, thương hiệu, sản phẩm họ nêu đưa vào `bannedTerms` của `config.json`. Hỏi thêm họ có muốn lộ mặt không, và nếu chưa thì bao giờ. **Ô 12 và câu lộ mặt là bắt buộc trước lần duyệt đầu**: các ô khác thiếu được, hai thứ này thì không, vì thiếu chúng Biên kịch không biết điều gì cấm kể.
+Ô 12: mọi tên riêng, thương hiệu, sản phẩm họ nêu đưa vào `bannedTerms` của `config.json`. Hỏi thêm họ có muốn lộ mặt không, và nếu chưa thì bao giờ. Kênh giấu mặt có ngày dự kiến: ghi `"lo_dien_du_kien": "YYYY-MM-DD"` vào `<docsDir>/kenh.json` (không đụng khoá khác); họ chưa biết ngày thì để trống, lượt soạn kế hoạch tháng sẽ hỏi lại. **Ô 12 và câu lộ mặt là bắt buộc trước lần duyệt đầu**: các ô khác thiếu được, hai thứ này thì không, vì thiếu chúng Biên kịch không biết điều gì cấm kể.
 
 Một ô có hai nửa (ô 5) mà mới có một nửa thì coi là còn thiếu nửa kia. Ý nào không rõ thuộc ô nào thì ghi vào ô gần nhất; không vì thế mà hỏi lại.
 

@@ -34,6 +34,11 @@ Hệ thống cố ý **không** làm: nhập mật khẩu, tự bấm like hay f
 
 Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chọn chưa lộ mặt thì trợ lý che mặt bạn trong mọi cảnh và dùng người que; chọn lộ mặt thì không che. Đổi lúc nào cũng được.
 
+**Hai hướng, bạn chọn một:**
+
+- **Thấy mặt** (bộ này khuyên chọn thấy mặt): đơn giản nhất. Bạn quay theo kế hoạch, có gì phát sinh thì quay thêm rồi thả vào thư mục; trợ lý dựng và đăng. Không phải che gì.
+- **Giấu mặt**: trợ lý che mặt bạn trong mọi cảnh và dùng người que. Bạn hẹn một ngày dự kiến lộ mặt; tới tháng đó kế hoạch có một clip lộ diện, và từ đó kênh chạy như hướng thấy mặt.
+
 Về việc 7: TikTok cấm tự động hoá tài khoản bằng script, nên để trợ lý tự hẹn giờ TikTok là bạn tự chọn và tự chịu rủi ro; mặc định là bạn hẹn tay, vài phút mỗi clip. Về việc 9: trợ lý không bấm like hay follow, vì thao tác đó do máy bấm bị nền tảng loại.
 
 ## Giới hạn cần biết

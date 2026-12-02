@@ -472,6 +472,15 @@ Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăn
 - `moc`: các mốc được làm clip mốc (`clip.json.moc: true`, dài tới 80 s). Không khai = kênh không có clip mốc.
 - Chưa có `chien_luoc` → `nguon` = `"mau"`: bộ mẫu của kênh tư vấn viên (bảy loại, ba mốc), để kênh cài trước bản 1.11.0 chạy như cũ. Khai sai → lệnh thoát 1, không tự quay về bộ mẫu.
 
+## Clip lộ diện của kênh giấu mặt
+
+Hai hướng kênh: thấy mặt (`giai_doan` = `lo_dien`, bộ cài khuyên) và giấu mặt (`an_danh`). Kênh giấu mặt khai khoá `lo_dien_du_kien` trong `kenh.json` = `"YYYY-MM-DD"` (để trống khi chưa biết).
+
+- **Cổng quyết:** `node scripts/lo-dien.mjs --kenh <docsDir>/kenh.json --thang YYYY-MM --giai-doan an_danh|lo_dien` in `{ok, can_clip, ngay, qua_han, nhac, hoi}`.
+- `can_clip` = `true` khi kênh còn `an_danh` và ngày dự kiến nằm trong tháng đang soạn: Biên kịch đặt một clip lộ diện đúng `ngay` và chuyển `nhac` cho chủ kênh.
+- `hoi` khác null khi chưa có ngày hoặc ngày đã qua mà kênh vẫn giấu mặt: hỏi chủ kênh, không tự đặt ngày.
+- Không vai nào tự đổi `giai_doan`. Chủ kênh đổi ở tab `Cấu hình` và làm lại bước quy định công ty trước ngày lộ diện; từ đó kênh chạy như hướng thấy mặt.
+
 ## Cảnh báo thiếu nguồn
 
 Chủ kênh muốn luôn được nhắc clip nào sắp tới cần quay/thu: còn 3 ngày nữa mà chưa có nguồn dựng là việc gấp. Điều phối chạy cổng này ở lượt 08:00 của `hang-ngay` và đặt kết quả lên đầu tin nguyên liệu.

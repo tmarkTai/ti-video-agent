@@ -30,7 +30,7 @@ Làm trước buổi cài, khoảng 30 đến 60 phút. Thiếu mục nào thì 
 
 **Thứ chỉ bạn có**
 
-- Ý tưởng kênh nói được trong vài câu, và quyết định lộ mặt hay chưa.
+- Ý tưởng kênh nói được trong vài câu, và quyết định lộ mặt hay chưa. Bộ này khuyên thấy mặt vì đơn giản hơn; chọn giấu mặt thì hẹn luôn ngày dự kiến làm clip lộ diện.
 - Nếu có: bài viết, ghi chú hay ghi âm bạn từng kể về mình.
 - Văn bản quy định của công ty bạn về việc đăng bài trên mạng (xin quản lý hoặc bộ phận tuân thủ).
 

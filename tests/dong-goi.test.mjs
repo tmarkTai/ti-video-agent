@@ -46,6 +46,8 @@ const DOCS = [
   "scripts/lib/canh-bao-nguon.mjs",
   "scripts/chien-luoc.mjs",
   "scripts/lib/chien-luoc.mjs",
+  "scripts/lo-dien.mjs",
+  "scripts/lib/lo-dien.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -241,7 +243,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 
 test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
   const v = JSON.parse(read("package.json")).version;
-  assert.equal(v, "1.11.0");
+  assert.equal(v, "1.12.0");
   assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
@@ -553,4 +555,24 @@ test("lệnh kiểm đầu vào hỏi loại chuyện của kênh (không bắt 
   writeFileSync(cfg, read("config.example.json"));
   const r = spawnSync("node", [join(REPO, "scripts", "kiem-dau-vao.mjs"), "--config", cfg, "--cau-hoi"], { encoding: "utf8", env: { ...process.env, HOME } });
   assert.match(r.stdout, /loại chuyện.*\(không bắt buộc\)/i);
+});
+
+test("hai hướng kênh: bộ cài khuyên thấy mặt (đơn giản hơn) nhưng vẫn để chủ kênh chọn; giấu mặt thì hỏi ngày dự kiến lộ mặt", () => {
+  const s = read("skills/ti-setup/SKILL.md");
+  assert.match(s, /5\. Lộ mặt hay không[^\n]*khuyên[^\n]*thấy mặt/i);
+  for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md", "docs/gui-nguoi-mua.md", "docs/huong-dan.md"]) {
+    const t = read(f);
+    assert.match(t, /khuyên[^\n]*thấy mặt|thấy mặt[^\n]*khuyên/i, `${f} chưa nói bộ này khuyên thấy mặt`);
+    assert.match(t, /giấu mặt[^\n]*lộ diện|lộ diện[^\n]*giấu mặt/i, `${f} chưa nói hướng giấu mặt có clip lộ diện`);
+  }
+  const k = read("skills/ti-setup/references/khai-mo-cau-chuyen.md");
+  assert.match(k, /lo_dien_du_kien/);
+});
+
+test("kế hoạch tháng của kênh giấu mặt hỏi cổng lo-dien: tới tháng dự kiến thì có clip lộ diện, chủ kênh tự đổi giai đoạn", () => {
+  const bk = read("skills/ti-bien-kich/SKILL.md");
+  assert.match(bk, /scripts\/lo-dien\.mjs/);
+  assert.match(bk, /`can_clip`/);
+  assert.match(bk, /không (bao giờ )?tự đổi `giai_doan`/);
+  assert.match(read("docs/hop-dong-du-lieu.md"), /`lo_dien_du_kien`/);
 });

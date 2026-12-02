@@ -1,5 +1,12 @@
 # Ghi chú thay đổi
 
+## 1.12.0 (2026-12-02)
+
+- **Hai hướng kênh nói rõ ngay từ đầu** (chủ kênh chốt 02/12/2026): thấy mặt và giấu mặt. Bộ cài **khuyên thấy mặt** vì đơn giản hơn (quay theo kế hoạch, phát sinh thì quay thêm, thả vào thư mục, trợ lý dựng và đăng); chủ kênh vẫn là người chọn.
+- **Kênh giấu mặt có clip lộ diện.** Lúc cài, trợ lý hỏi ngày dự kiến lộ mặt và ghi `kenh.json.lo_dien_du_kien`. Cổng `scripts/lo-dien.mjs` (thư viện `scripts/lib/lo-dien.mjs`) quyết: tới tháng chứa ngày đó, kế hoạch có một clip lộ diện đúng ngày; chưa có ngày hoặc ngày đã qua thì hỏi chủ kênh, không tự đặt.
+- Không vai nào tự đổi `giai_doan`: chủ kênh đổi ở tab `Cấu hình` và làm lại bước quy định công ty trước ngày lộ diện.
+- README, trang tổng quan, thư gửi người mua và hướng dẫn một trang cùng nêu hai hướng này.
+
 ## 1.11.0 (2026-12-02)
 
 - **Loại chuyện và mốc đi theo từng kênh** (chủ kênh chốt 02/12/2026: không phải kênh nào cũng giống kênh gốc). Trước đây bảy loại chuyện, ba mốc và các loại "tin vui" của kênh tư vấn viên viết cứng trong `ti-phan-canh` và `ti-bien-kich`, nên kênh mới nạp hồ sơ riêng mà kế hoạch vẫn xếp theo chuyện của người khác.

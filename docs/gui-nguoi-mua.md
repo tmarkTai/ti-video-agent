@@ -27,7 +27,7 @@ Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì 
 - Bộ này chặn sẵn các lỗi phổ biến (con số thu nhập, lời hứa kết quả, tài liệu nội bộ) nhưng không chứa và không thay được quy định của công ty bạn. Trước khi đăng, bạn hỏi bộ phận tuân thủ của mình rồi khai các điều cấm cho trợ lý.
 - Bộ này không cam kết lượt xem hay số người theo dõi. Các luật về câu mở, độ dài, bìa, giờ đăng là điểm bắt đầu có nguồn, được chỉnh dần theo số liệu của chính kênh bạn.
 - Tên kênh do bạn tự đặt, cùng tên nhân vật và màu của kênh; bộ này không gắn sẵn tên kênh nào.
-- Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Chưa lộ mặt thì trợ lý che mặt và dùng hình người que.
+- Lộ mặt hay không là bạn chọn, theo ý tưởng kênh của bạn. Bộ này khuyên thấy mặt vì đơn giản hơn: quay, thả vào thư mục, trợ lý dựng và đăng. Chọn giấu mặt thì trợ lý che mặt và dùng hình người que, tới ngày bạn hẹn sẽ có một clip lộ diện.
 - Chưa có clip nào cũng bắt đầu được: clip mẫu đầu tiên chỉ cần một đoạn ghi âm 30 đến 60 giây.
 - Câu chuyện nào cũng làm được kênh: lúc cài, trợ lý hỏi để bạn kể ra chuyện của mình; có sẵn bài viết hay ghi âm thì đưa cho nó đọc trước.
 - Trợ lý không bao giờ nhập mật khẩu, không tự like hay follow, không đăng thứ bạn chưa duyệt.
