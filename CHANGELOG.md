@@ -1,6 +1,6 @@
 # Ghi chú thay đổi
 
-## 1.8.0 (2026-12-01)
+## 1.9.0 (2026-12-02)
 
 - Thêm **hướng dẫn một trang** `docs/huong-dan.md`: chuẩn bị, cài đặt, dùng mỗi ngày, dùng cho hiệu quả, khi kẹt.
 - Câu lệnh mở đầu cho người mới rút còn một câu ngắn; `BAT-DAU.md` cho cài công cụ chạy nền trong lúc hỏi, và hỏi theo danh sách của `kiem-dau-vao.mjs --cau-hoi`.
@@ -23,6 +23,16 @@
 - **Số ngày trên nhãn (`so-clip`):** mã đúng; lệch +1 do cấu hình `moc_ngay` của kênh sau khi dời ngày đăng. Thêm test và ghi chú cách khai trong `docs/hop-dong-du-lieu.md`.
 - `tao-bia`: tự tạo thư mục `renders/` (hết ENOENT).
 - `ti-dung`: ghi chú không tách cảnh chữ lớn thành hai (gây `line_unread`).
+
+## 1.8.0 (2026-12-02)
+
+- **Trần phút cho một lượt chạy** (chủ kênh chốt 02/12/2026): hạn mức Claude là của cả ngày, không của một lượt, nên một lượt chạy dài có thể ăn hết hạn mức rồi lượt sau và các phiên chăm sóc kênh không chạy được — mà không ai biết trước. Giờ hết trần thì Điều phối **không nhận clip mới** vào lượt đó.
+- Cổng ngân sách (`scripts/lib/ngan-sach-luot.mjs`, CLI `scripts/ngan-sach-luot.mjs`) quyết, không phải agent: `hang-ngay` 90 phút, `soan-ke-hoach` và `tuan-content-hinh` 30, `bao-cao-tuan` và `quet-trend` 20, `khoa-ke-hoach` và `so-lieu-24h` 15, `nhac-duyet` 10, chế độ lạ 30. Thoát 3 là hết trần.
+- **Hết trần không phải bỏ giữa:** clip đang dở làm xong khối hiện tại rồi đóng lượt (ghi Sheet, nhả khoá). Bỏ giữa để lại trạng thái lệch. Dòng chưa được giao giữ nguyên trạng thái, vào báo cáo "để lượt sau: hết trần phút".
+- **Ngày 25 hai đồng hồ riêng:** lượt `hang-ngay` chạy thêm `khoa-ke-hoach` thì việc thêm có mốc bắt đầu và trần riêng, không ăn vào trần của lượt chính.
+- **Cổng đo không được không làm dừng cả bộ:** thiếu hoặc hỏng thời điểm bắt đầu thì vẫn nhận việc, chỉ ghi lý do vào `Nhật ký`.
+- Mỗi lượt để lại một dòng `Nhật ký` cuối: `Ghi chú` = `HEAD abc1234 · 73 phút · 4 clip`. Chủ kênh thấy ngay lượt nào đắt, và chỉnh trần được theo số thật chứ không theo cảm giác.
+- **Lùi dữ liệu khi trợ lý ghi sai:** `docs/an-toan-may.md` có mục mới chỉ cách dùng lịch sử phiên bản của Google Sheet và của Drive. Bộ cài không tự chụp bản sao — Google đã giữ sẵn, viết thêm script là làm lại việc đã có.
 
 ## 1.7.0 (2026-12-01)
 

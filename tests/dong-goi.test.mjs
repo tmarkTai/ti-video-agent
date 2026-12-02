@@ -40,6 +40,8 @@ const DOCS = [
   "scripts/lib/bai-hinh.mjs",
   "scripts/tin-facebook.mjs",
   "scripts/lib/tin-facebook.mjs",
+  "scripts/ngan-sach-luot.mjs",
+  "scripts/lib/ngan-sach-luot.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -233,9 +235,10 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
   assert.deepEqual(bad, []);
 });
 
-test("phiên bản 1.8.0 và CHANGELOG ghi phiên bản đó", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.8.0");
-  assert.match(read("CHANGELOG.md"), /^## 1\.8\.0 /m);
+test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
+  const v = JSON.parse(read("package.json")).version;
+  assert.equal(v, "1.9.0");
+  assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
 test("uninstall.sh: chỉ gỡ liên kết skill trỏ vào bộ cài này, không đụng thứ khác, không xoá dữ liệu", () => {

@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdi
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chonDuongTiktok, batDau, bam, ketQua, CHROME_UPLOAD_MAX_BYTES } from "../scripts/tiktok-chrome.mjs";
+import { chonDuongTiktok, batDau, bam as bamGoc, ketQua as ketQuaGoc, CHROME_UPLOAD_MAX_BYTES } from "../scripts/tiktok-chrome.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, "..", "scripts", "tiktok-chrome.mjs");
@@ -40,6 +40,10 @@ function setup({ bytes = 1000, mode = "chrome", maxBytes, review = true } = {}) 
   return { root, P, F, out, CAP: join(out, "caption.txt"), R: join(P, "tiktok-ket-qua.json"), config, configPath };
 }
 const start = (e, extra = {}) => batDau({ file: e.F, captionFile: e.CAP, schedule: SCHEDULE, account: "kenh_ti", resultFile: e.R, project: e.P, config: e.config, now: NOW, ...extra });
+// `bam` và `ketQua` mặc định lấy Date.now(). Test phải tất định: mọi lệnh gọi đi qua `NOW` trừ khi
+// nói rõ giờ khác. Thiếu chốt này thì test chỉ xanh tới khi đồng hồ thật vượt SCHEDULE rồi đỏ hàng loạt.
+const bam = (o) => bamGoc({ now: NOW, ...o });
+const ketQua = (o) => ketQuaGoc({ now: NOW, ...o });
 const rec = (e) => JSON.parse(readFileSync(e.R, "utf8"));
 
 // ---------- F1: chọn đường theo dung lượng ----------
