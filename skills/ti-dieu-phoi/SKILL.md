@@ -56,6 +56,8 @@ Tác vụ định kỳ gọi skill này kèm tên chế độ. Không ghi chế 
 | "Sắp tới ngày đăng, dựng với file chưa đạt cho kịp" | Dòng mở thì không dựng. Nhắc chủ kênh; chỉ chủ kênh chọn `Dùng luôn` |
 | "Nhắc từng dòng thiếu cho rõ" | Một tin cho mọi dòng, gom theo `Hạn` |
 | "Số liệu thấp, em đổi giờ đăng luôn" | Chỉ đề xuất trong báo cáo tuần. Chủ kênh quyết, mỗi tuần một thay đổi |
+| "Hết trần phút rồi nhưng còn một clip nữa là xong, chạy thêm cho kịp ngày đăng" | Hết trần thì không nhận clip mới. Lượt sau giao lại; trần là số trong mã, không nới được bằng lý do |
+| "Hết trần giữa lúc đang dựng, dừng ngay cho đúng trần" | Không. Làm xong khối hiện tại rồi đóng lượt. Bỏ giữa để lại trạng thái lệch |
 
 ## Chuẩn bị (mỗi lần chạy)
 
@@ -83,6 +85,16 @@ node "REPO/scripts/lock.mjs" release dieu-phoi --pid $PPID --nonce <nonce>     #
 Ghi lại `nonce` mà `acquire` in ra và dán nguyên văn vào mọi lệnh `heartbeat`/`release` sau đó. `heartbeat` thoát 3 (`khong_phai_chu`): lượt khác đã tiếp quản khoá; dừng ngay, không ghi Sheet thêm.
 
 `acquire` thoát mã 3 (`{"acquired":false,"holder":…}`): một lượt khác đang chạy. Dừng ngay, không làm gì khác, chỉ nối một dòng `Nhật ký` (`Việc` = chế độ, `Kết quả` = `bỏ qua`, `Ghi chú` = `holder`).
+
+**Trần phút của lượt.** Ghi lại thời điểm bắt đầu lượt (`Thời điểm` của dòng `Nhật ký` đầu lượt, dạng ISO) và dùng đúng mốc đó suốt lượt. Trước **mỗi** đợt giao việc ở bước 4:
+
+```bash
+node "REPO/scripts/ngan-sach-luot.mjs" con-nhan --bat-dau <ISO đầu lượt> --che-do <chế độ>
+```
+
+Thoát 0 → giao việc như thường. Thoát 3 (`{"nhan":false,…}`) → **hết trần: không nhận clip mới vào lượt này**. Clip đang dở làm xong khối hiện tại rồi sang bước 8 (ghi Sheet, nhả khoá) — không bao giờ bỏ giữa, vì bỏ giữa để lại trạng thái lệch. Dòng chưa được giao giữ nguyên trạng thái cũ, ghi vào báo cáo "để lượt sau: hết trần phút". Trần nằm trong `scripts/lib/ngan-sach-luot.mjs`, không nằm ở đây; không tự nới, không tự tính nhẩm thay lệnh.
+
+Ngày 25, khi lượt `hang-ngay` chạy thêm `khoa-ke-hoach`, hai việc có **hai đồng hồ riêng**: lúc bắt đầu việc thêm, ghi một mốc mới và gọi lại lệnh trên với `--bat-dau <mốc mới> --che-do khoa-ke-hoach`.
 
 Sheet: công cụ Google Sheets của phiên (ToolSearch `sheets get_values`), mã bảng `config.sheetId`. Đọc cả sáu tab (`Kế hoạch tháng`, `Tiến độ`, `Nguyên liệu`, `Nhật ký`, `Cấu hình`, `Số liệu`). Các khoá `giai_doan`, `gio_dang_tiktok`, `gio_dang_facebook`, `tu_dang`, `kenh_tiktok` lấy từ tab `Cấu hình` (Sheet thắng `config.json`); `tiktokMode`, `chromeUploadMaxBytes`, `facebookPageId`, `composioFacebookAccount` lấy từ `config.json` (mã trang Facebook chỉ có một nguồn là `facebookPageId`; `page_facebook` trên Sheet chỉ để chủ kênh đọc). Không đọc được Sheet thì dừng toàn bộ lần chạy (nhả khoá); không đoán trạng thái.
 
@@ -237,7 +249,13 @@ Nhiệm vụ tuần của Facebook còn hai mục nữa, cả hai không có c�
 
 ### 8. Báo cáo cuối lần chạy
 
-Ngắn, đúng các mục: chế độ; clip mới nhập/chép lời; câu trả lời đã xử lý; số dòng theo trạng thái; việc đã giao và kết quả từng mã; dòng giữ lại (tháng chưa khoá, tắt tự đăng, chờ chủ kênh); lỗi; thông báo đã gửi hay `sent:false`. Một dòng `Nhật ký` tổng: `Vai` = `dieu-phoi`, `Việc` = chế độ. Rồi nhả khoá.
+Ngắn, đúng các mục: chế độ; clip mới nhập/chép lời; câu trả lời đã xử lý; số dòng theo trạng thái; việc đã giao và kết quả từng mã; dòng giữ lại (tháng chưa khoá, tắt tự đăng, chờ chủ kênh); lỗi; thông báo đã gửi hay `sent:false`. Một dòng `Nhật ký` tổng: `Vai` = `dieu-phoi`, `Việc` = chế độ, `Ghi chú` = chữ mà lệnh này in ra:
+
+```bash
+node "REPO/scripts/ngan-sach-luot.mjs" mo-ta --bat-dau <ISO đầu lượt> --so-clip <số clip làm xong> --sha <sha>
+```
+
+In ra `HEAD abc1234 · 73 phút · 4 clip`. Dán nguyên văn vào ô `Ghi chú`, không tự viết lại. Rồi nhả khoá.
 
 ## Chế độ `so-lieu-24h`
 

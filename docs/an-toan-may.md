@@ -23,6 +23,16 @@ Hai điều nên biết trước:
 
 Bộ cài không sửa cài đặt hệ thống, không dùng quyền quản trị (sudo), không chạy ngầm khi app Claude đóng. Riêng Homebrew, nếu máy chưa có, bạn tự cài theo trang của nó và nó hỏi mật khẩu máy một lần. `install.sh` chạy lại bao nhiêu lần cũng cho cùng kết quả và không sửa `config.json` đã có.
 
+## Lùi lại khi trợ lý ghi sai
+
+Mã nguồn thì git giữ: mỗi bản đều lưu mốc, và trợ lý **không bắt đầu lượt** khi bộ cài đang sửa dở. Dữ liệu thì Google giữ, không phải bộ cài này:
+
+- **Google Sheet "Kế hoạch video":** mở Sheet, *Tệp → Lịch sử phiên bản → Xem lịch sử phiên bản*, chọn mốc trước lúc ghi sai rồi *Khôi phục phiên bản này*.
+- **Thư mục media và thư mục tài liệu kênh trên Drive:** bấm phải vào file, chọn *Quản lý các phiên bản* (file bạn tải lên) hoặc *Lịch sử phiên bản* (tài liệu Google).
+- **File trong `~/VideoAgent/work/`** là file làm việc tạm, không có lịch sử: dựng lại từ clip thô là xong. Clip gốc thì trợ lý không bao giờ sửa hay xoá.
+
+Lùi Sheet xong, nhắn trợ lý biết đã lùi tới mốc nào, để nó đọc lại Sheet thay vì tin trạng thái nó nhớ.
+
 ## Những việc trợ lý không bao giờ làm
 
 - Nhập mật khẩu, mã xác minh, token; tạo tài khoản; chấp nhận điều khoản; giải CAPTCHA. Gặp là dừng và báo bạn.
