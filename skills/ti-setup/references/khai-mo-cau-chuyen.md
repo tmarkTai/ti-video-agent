@@ -86,6 +86,20 @@ Ghi nguyên ý họ vào dòng "Kiểu nội dung muốn làm" của hồ sơ. R
 - Giải thích kiến thức, hỏi đáp, đánh giá sản phẩm, phỏng vấn người khác: chưa có khuôn riêng. Làm được một phần bằng cách kể kiến thức đó qua một lần cụ thể của chính họ (một clip `tam_su` hoặc `hanh_trinh`). Không hứa hơn thế.
 - Kiểu họ muốn mà chưa có khuôn: ghi vào "Còn thiếu" để người bán bộ này biết khi họ phản hồi.
 
+## Loại chuyện và mốc của kênh
+
+Mỗi kênh có loại chuyện riêng. Bộ này có sẵn một bộ mẫu cho kênh tư vấn viên; kênh nào chưa khai thì máy dùng bộ mẫu đó, nên kênh khác ngách **phải** khai để kế hoạch không bị xếp theo chuyện của người khác.
+
+Làm sau khi hồ sơ đã được duyệt:
+
+1. Từ các ô "Bây giờ", "Các mốc", "Đang dang dở", "Người xem" và dòng "Kiểu nội dung muốn làm", em đề xuất **3 đến 9 loại chuyện** sẽ lặp lại trên kênh này (những việc chủ kênh thật sự làm hằng tuần và quay được), mỗi loại một tên ngắn bằng chữ của họ, kèm một ví dụ lấy từ lời họ kể. Loại cuối luôn là loại chung cho mọi thứ còn lại (ví dụ "đời thường").
+2. Đề xuất các **mốc** đáng làm clip dài hơn (lần đầu, con số tròn, hết một chặng). Kênh không có mốc thì để trống.
+3. Đọc cả hai danh sách cho chủ kênh, hỏi "Bạn duyệt các loại chuyện và mốc này không?". Sửa theo lời họ rồi hỏi lại. Không thêm loại họ không nhận.
+4. Chủ kênh duyệt → thêm khoá `chien_luoc` vào `<docsDir>/kenh.json` (không đụng khoá khác): `{"loai_chuyen": [{"so": 1, "ten": "…", "vi_du": "…"}, …], "moc": ["…"]}`; `so` liền nhau từ 1. Kênh có khoe con số tiến độ (tab `Tiến độ nghề`) thì hỏi thêm loại nào là "tin vui" đáng hiện con số, và thêm `"tin_vui": true` vào các loại đó.
+5. Kiểm: `node "REPO/scripts/chien-luoc.mjs" --kenh "<docsDir>/kenh.json"` phải thoát 0 và in `"nguon":"kenh"`. Thoát 1 thì sửa theo lỗi nó in.
+
+Chủ kênh là tư vấn viên và nhận nguyên bộ mẫu: vẫn ghi `chien_luoc` bằng đúng nội dung bộ mẫu (lệnh trên chạy không có file sẽ in bộ mẫu), để sau này họ sửa được.
+
 ## Mẫu hồ sơ
 
 Lưu `<docsDir>/ho-so-nhan-vat.md` theo khung này. Mỗi ý là nguyên lời họ, trong ngoặc kép, kèm nguồn trong ngoặc đơn (tên file chất liệu hoặc "phỏng vấn"); ý chưa được phép thì thêm nhãn `[chưa được phép lên kênh]` ở đầu dòng:

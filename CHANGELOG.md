@@ -1,5 +1,13 @@
 # Ghi chú thay đổi
 
+## 1.11.0 (2026-12-02)
+
+- **Loại chuyện và mốc đi theo từng kênh** (chủ kênh chốt 02/12/2026: không phải kênh nào cũng giống kênh gốc). Trước đây bảy loại chuyện, ba mốc và các loại "tin vui" của kênh tư vấn viên viết cứng trong `ti-phan-canh` và `ti-bien-kich`, nên kênh mới nạp hồ sơ riêng mà kế hoạch vẫn xếp theo chuyện của người khác.
+- Khoá mới `kenh.json.chien_luoc` = `{loai_chuyen: [{so, ten, vi_du?, tin_vui?}], moc: [...]}`. Cổng `scripts/chien-luoc.mjs` (thư viện `scripts/lib/chien-luoc.mjs`) quyết; skill không tự liệt kê. Khai sai thì lệnh thoát 1, không lặng lẽ quay về bộ mẫu.
+- **Kênh đã cài không đổi gì:** chưa có `chien_luoc` thì cổng trả bộ mẫu tư vấn viên (bảy loại, ba mốc, tin vui 1, 4, 5) như trước.
+- `ti-setup` bước 8: sau khi hồ sơ được duyệt, trợ lý đề xuất 3 đến 9 loại chuyện và các mốc từ chính lời chủ kênh, chủ kênh duyệt rồi mới ghi. Lệnh kiểm đầu vào có mục mới "Loại chuyện và mốc riêng của kênh" (không bắt buộc).
+- Mô tả ở `docs/hop-dong-du-lieu.md`, mục "Loại chuyện và mốc của kênh".
+
 ## 1.10.0 (2026-12-02)
 
 - **Cảnh báo thiếu nguồn 3 ngày** (chủ kênh chốt 02/12/2026): mỗi sáng, lượt 08:00 của `hang-ngay` mở đầu tin nguyên liệu bằng khối `[WARNING]` liệt kê mọi clip đã duyệt sẽ đăng trong 3 ngày tới (kể cả đã quá ngày) mà chưa có nguồn dựng hoặc còn dòng `Quay`/`Thu âm` chưa quyết. Mỗi clip một dòng dễ đọc: `Clip N · tiêu đề · đăng thứ, ngày · cần quay/thu gì`.

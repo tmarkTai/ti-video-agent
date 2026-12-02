@@ -44,6 +44,8 @@ const DOCS = [
   "scripts/lib/ngan-sach-luot.mjs",
   "scripts/canh-bao-nguon.mjs",
   "scripts/lib/canh-bao-nguon.mjs",
+  "scripts/chien-luoc.mjs",
+  "scripts/lib/chien-luoc.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -239,7 +241,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 
 test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
   const v = JSON.parse(read("package.json")).version;
-  assert.equal(v, "1.10.0");
+  assert.equal(v, "1.11.0");
   assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
@@ -523,4 +525,32 @@ test("không skill, script hay khuôn nào gọi nhân vật bằng tên riêng 
     readFileSync(join(REPO, f), "utf8").split("\n").forEach((l, i) => { if (ten.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
   }
   assert.deepEqual(bad, []);
+});
+
+test("loại chuyện và mốc đi theo từng kênh: skill vận hành hỏi cổng chien-luoc, không tự liệt kê loại chuyện của kênh tư vấn viên", () => {
+  const pc = read("skills/ti-phan-canh/SKILL.md"), bk = read("skills/ti-bien-kich/SKILL.md");
+  for (const [ten, s] of [["ti-phan-canh", pc], ["ti-bien-kich", bk]]) {
+    assert.match(s, /scripts\/chien-luoc\.mjs/, `${ten} chưa gọi cổng chien-luoc`);
+    for (const cung of ["tuyển được", "họp team", "hoa hồng đầu", "hợp đồng đầu", "hợp đồng mới", "hợp đồng/tư vấn"]) assert.ok(!s.includes(cung), `${ten} còn viết cứng: ${cung}`);
+  }
+  assert.match(pc, /`mac_dinh`/, "Phân cảnh: không rõ loại thì ghi mac_dinh của cổng");
+  assert.match(bk, /`moc`/, "Biên kịch: clip mốc theo danh sách moc của cổng");
+});
+
+test("lúc cài, trợ lý rút loại chuyện và mốc từ hồ sơ của chủ kênh, chủ kênh duyệt rồi mới ghi kenh.json.chien_luoc", () => {
+  const k = read("skills/ti-setup/references/khai-mo-cau-chuyen.md");
+  assert.match(k, /^## Loại chuyện và mốc của kênh$/m);
+  const muc = k.slice(k.indexOf("## Loại chuyện và mốc của kênh"));
+  for (const w of ["chien_luoc", "loai_chuyen", "moc", "scripts/chien-luoc.mjs", "duyệt", "3 đến 9", "bộ mẫu"]) assert.ok(muc.includes(w), `mục thiếu: ${w}`);
+  assert.match(read("skills/ti-setup/SKILL.md"), /Loại chuyện và mốc của kênh/);
+  assert.match(read("docs/hop-dong-du-lieu.md"), /`chien_luoc`/);
+});
+
+test("lệnh kiểm đầu vào hỏi loại chuyện của kênh (không bắt buộc: chưa khai thì dùng bộ mẫu tư vấn viên)", () => {
+  const HOME = home();
+  mkdirSync(join(HOME, "VideoAgent"), { recursive: true });
+  const cfg = join(HOME, "VideoAgent", "config.json");
+  writeFileSync(cfg, read("config.example.json"));
+  const r = spawnSync("node", [join(REPO, "scripts", "kiem-dau-vao.mjs"), "--config", cfg, "--cau-hoi"], { encoding: "utf8", env: { ...process.env, HOME } });
+  assert.match(r.stdout, /loại chuyện.*\(không bắt buộc\)/i);
 });

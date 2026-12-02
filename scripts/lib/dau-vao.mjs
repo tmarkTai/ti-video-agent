@@ -2,6 +2,7 @@
 // Chỉ đọc, không ghi gì. Mỗi mục có câu hỏi để hỏi chủ kênh và bước ti-setup lo mục đó.
 import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
+import { docChienLuoc } from "./chien-luoc.mjs";
 import { join } from "node:path";
 
 export const TEN_KENH_MAU = "Kênh Mẫu Hư Cấu";
@@ -87,6 +88,12 @@ export function kiemDauVao({ configPath, home = homedir() } = {}) {
   them("skill-bo-cai", "Công cụ", "Skill của bộ cài đã liên kết", true,
     !cuaBoCai.length ? "không đọc được thư mục skills của bộ cài (config.repoPath)" : thieuTi.length ? `chưa liên kết: ${thieuTi.join(", ")}` : "",
     "Em chạy lại install.sh để liên kết skill nhé?", "Bước 1");
+
+  // Loại chuyện của kênh (không bắt buộc: chưa khai thì máy dùng bộ mẫu của kênh tư vấn viên)
+  const cl = docChienLuoc(kenh);
+  them("loai-chuyen", "Kênh", "Loại chuyện và mốc riêng của kênh", false,
+    !cl.ok ? `kenh.json.chien_luoc khai sai: ${cl.loi.join("; ")}` : cl.nguon === "mau" ? "chưa khai (kenh.json.chien_luoc), đang dùng bộ mẫu của kênh tư vấn viên" : "",
+    "Em đề xuất các loại chuyện sẽ lặp lại trên kênh của bạn từ hồ sơ, bạn duyệt giúp em nhé?", "Bước 8");
 
   // Chăm sóc kênh (không bắt buộc: tài khoản không có loại Dashboard vẫn lên kế hoạch được)
   const tt = coDocs ? doc(trong("tuong-tac.json")) : null;

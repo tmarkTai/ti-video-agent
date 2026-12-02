@@ -183,7 +183,9 @@ Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và đi�
 
 Ô "Không kể": mọi tên riêng, thương hiệu, sản phẩm họ nêu đưa vào `bannedTerms` và cập nhật `config.json`. Đưa bản tóm tắt cho chủ kênh đọc. Hỏi thêm: có muốn để vài ảnh mặt mình vào `<docsDir>/mat-chu-kenh/` không (không bắt buộc; không có thì mọi mặt người lớn kiểu tự quay đều bị gắn cờ).
 
-**Kiểm:** file tồn tại, có ô "Không kể" và dòng "Lộ mặt" đã trả lời, và chủ kênh trả lời "duyệt" hồ sơ.
+Hồ sơ được duyệt rồi thì làm tiếp mục "Loại chuyện và mốc của kênh" của bài khai mở: đề xuất loại chuyện và mốc từ hồ sơ, chủ kênh duyệt, ghi `kenh.json.chien_luoc` (file `kenh.json` chưa có thì tạo với riêng khoá này; bước 9 thêm các khoá khác, không ghi đè).
+
+**Kiểm:** file tồn tại, có ô "Không kể" và dòng "Lộ mặt" đã trả lời, chủ kênh trả lời "duyệt" hồ sơ, và `scripts/chien-luoc.mjs` in `"nguon":"kenh"`.
 
 ## Bước 8b: Quy định của công ty
 

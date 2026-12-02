@@ -94,7 +94,7 @@ node "REPO/scripts/risk-frames.mjs" "<workDir>/_inbox/<tên>/proxy.mp4" --out "$
 }
 ```
 
-- `loai_chuyen` (số 1–7, chiến lược vlog nghề): 1 hợp đồng mới / tư vấn khách, 2 chia sẻ nghề, 3 đi học cho nghề, 4 tiền về, 5 tuyển được tư vấn viên mới, 6 họp team, 7 đời thường. Ghi cho mọi thư mục thô mới; không rõ thì 7. Biên kịch dùng nó để xếp cảnh thô vào ngày đăng (luồng 2).
+- `loai_chuyen` (số): loại chuyện **của kênh này**, không phải danh sách cố định. Lấy danh sách bằng `node "REPO/scripts/chien-luoc.mjs" --kenh "<docsDir>/kenh.json"` (in `loai_chuyen` = `[{so, ten, vi_du?}]`, `mac_dinh`, `nguon`); em không tự liệt kê hay thêm loại. Ghi cho mọi thư mục thô mới số của loại khớp nhất; không rõ thì ghi `mac_dinh`. Lệnh thoát 1 (kênh khai sai) → không ghi `loai_chuyen`, nêu lỗi trong `log`. Biên kịch dùng nó để xếp cảnh thô vào ngày đăng (luồng 2).
 
 - Thời gian là giây của file gốc. `usable` bỏ đoạn rung mạnh, tối đen, che ống kính, tiếng gió át lời.
 - Chữ `lowConfidence` ở chỗ ảnh hưởng nghĩa (số, tên, phủ định, động từ chính) → một rủi ro cờ 7, `box: null`, `note` "nghe thành: <chữ>".

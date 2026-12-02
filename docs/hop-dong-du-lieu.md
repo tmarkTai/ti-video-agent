@@ -463,6 +463,15 @@ Mỗi clip có một `cover.jpg` 1080×1920 do `node tools/tao-bia.mjs` của d�
 
 Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăng bài").
 
+## Loại chuyện và mốc của kênh
+
+`<docsDir>/kenh.json` có khoá `chien_luoc` = `{"loai_chuyen": [{"so", "ten", "vi_du"?}], "moc": ["…"]}`, chủ kênh duyệt lúc cài (bài khai mở của `ti-setup`).
+
+- **Cổng quyết:** `node scripts/chien-luoc.mjs --kenh <docsDir>/kenh.json` in `{ok, nguon, loai_chuyen, moc, mac_dinh, cau}`. Không vai nào tự liệt kê loại chuyện hay mốc.
+- `loai_chuyen`: 3 đến 9 loại, `so` liền nhau từ 1, tên không trùng. Loại cuối là loại chung; `mac_dinh` = số của nó. Loại có `tin_vui: true` (cổng in ở `tin_vui`) là loại được hiện dòng tiến độ. Phân cảnh ghi `canh.json.loai_chuyen` bằng một `so` trong danh sách; Biên kịch dùng nó để xếp cảnh thô vào ngày đăng.
+- `moc`: các mốc được làm clip mốc (`clip.json.moc: true`, dài tới 80 s). Không khai = kênh không có clip mốc.
+- Chưa có `chien_luoc` → `nguon` = `"mau"`: bộ mẫu của kênh tư vấn viên (bảy loại, ba mốc), để kênh cài trước bản 1.11.0 chạy như cũ. Khai sai → lệnh thoát 1, không tự quay về bộ mẫu.
+
 ## Cảnh báo thiếu nguồn
 
 Chủ kênh muốn luôn được nhắc clip nào sắp tới cần quay/thu: còn 3 ngày nữa mà chưa có nguồn dựng là việc gấp. Điều phối chạy cổng này ở lượt 08:00 của `hang-ngay` và đặt kết quả lên đầu tin nguyên liệu.
