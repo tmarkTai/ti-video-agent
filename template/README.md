@@ -514,6 +514,7 @@ hộp chữ, hộp người que) để kiểm và báo cáo.
 | `loi_keu_goi` | thẻ kết, chữ lớn trên dải màu nhấn |
 | `dong_phu_endcard` | thẻ kết, dòng dưới dải màu nhấn (nên ≤ 6 chữ để kịp đọc) |
 | `ten_nhan_vat` (không bắt buộc) | ghép trước nhãn tập: `Bin · Ngày 1` |
+| `nguoi_que` (không bắt buộc) | `false` = kênh thấy mặt: bìa và thẻ kết không vẽ người que, `nap-cat` từ chối `stickman[]` và cảnh có `figure`. Không có hoặc `true` = dùng người que như thường |
 | `tu_cam` (không bắt buộc) | mảng từ không được lên ảnh bìa (tên công ty, sản phẩm…), cộng với `--banned` của `tao-bia` |
 | `captions` (không bắt buộc) | vị trí phụ đề chủ kênh đã duyệt. Theo kiểu hình, ví dụ dạng ghi (giá trị là của từng kênh, không phải giá trị đã duyệt sẵn): `{"canh": {"day_phu_de": 692, "co_chu": 76}, "nguoi_que": {"day_phu_de": 1300, "co_chu": 64}}` — `canh` cho clip có cảnh quay (kể cả trộn cảnh người que), `nguoi_que` cho clip chỉ có cảnh người que. Dạng phẳng cũ `{"day_phu_de", "co_chu"}` vẫn đọc được, dùng cho mọi clip. `nap-cat` cảnh báo khi `cat.json.captions` khác vị trí đã duyệt; sai dạng thì thoát mã 2 |
 

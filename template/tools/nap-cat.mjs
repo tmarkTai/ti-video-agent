@@ -607,6 +607,11 @@ export function validateCut(cut, kenh = {}, opt = {}) {
   if (kenh && typeof kenh !== "object") err("kenh.json phải là một object JSON.");
   else if (kenh) {
     for (const k of KENH_TEXT_KEYS) if (kenh[k] != null && typeof kenh[k] !== "string") err(`kenh.json: ${k} phải là chữ, đang là ${JSON.stringify(kenh[k])}.`);
+    if (kenh.nguoi_que != null && typeof kenh.nguoi_que !== "boolean") err("kenh.json: nguoi_que phải là true hoặc false (false = kênh thấy mặt, không dùng người que).");
+    if (kenh.nguoi_que === false) {
+      if (Array.isArray(cut.stickman) && cut.stickman.length) err("stickman: kênh thấy mặt (kenh.json nguoi_que: false) không dùng người que — bỏ stickman[].");
+      (Array.isArray(cut.scenes) ? cut.scenes : []).forEach((sc, i) => { if (sc && sc.figure) err(`scenes #${i + 1}: kênh thấy mặt (kenh.json nguoi_que: false) không dùng người que — đặt figure: null (cảnh chữ) hoặc dùng cảnh quay.`); });
+    }
     if (kenh.tu_cam != null && (!Array.isArray(kenh.tu_cam) || !kenh.tu_cam.every((x) => typeof x === "string"))) err("kenh.json: tu_cam phải là mảng chữ, vd. [\"tên công ty\", \"tên sản phẩm\"].");
     if (!kenhCaptionsOk(kenh.captions))
       err(`kenh.json: captions phải là {"day_phu_de", "co_chu"} hoặc theo kiểu hình {"canh": {…}, "nguoi_que": {…}} (day_phu_de 692..1400, co_chu 56..96), đang là ${JSON.stringify(kenh.captions)}.`);
@@ -887,6 +892,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
           anh: kieu === "nen" ? "" : COVER_BG,
           tu_the: c.pose || (kieu === "nen" && sc ? sc.figure.pose : "cui_dau"),
           do_vat: kieu === "nen" ? c.prop || (sc && ((sc.props || []).find((p) => p && p.name !== "ghe") || {}).name) || "" : "",
+          nguoi: kenh && kenh.nguoi_que === false ? "khong" : "co",
         },
       }),
       6,
@@ -894,7 +900,7 @@ export function buildBlocks(cut, kenh = {}, opt = {}) {
   }
 
   const figs = (cut.stickman || []).map((s) => ({ ...s }));
-  if (cut.endcard && cut.endcard.stickman !== false) {
+  if (cut.endcard && cut.endcard.stickman !== false && !(kenh && kenh.nguoi_que === false)) {
     const s0 = Math.min(D - 0.5, cut.endcard.start + 0.3);
     figs.push({ start: s0, end: D, pose: "vay", side: "right", height: 320, endcard: true });
   }

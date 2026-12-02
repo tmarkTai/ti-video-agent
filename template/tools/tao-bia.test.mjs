@@ -269,3 +269,33 @@ test("Fix E8: loadScanner nạp nhóm giai đoạn theo config của repo (sensi
   assert.equal(hong.scanText, null);
   assert.match(hong.error, /list\.json/);
 });
+
+// ---------------- Kênh thấy mặt: bìa không người que ----------------
+test("bìa không người que (nguoi: \"khong\"): không vẽ người, không có hộp người, mọi kiểm tra đạt, chữ giữ cỡ lớn nhất", { timeout: 120000 }, async () => {
+  const tieu_de = "Ai mà nghe|một thằng|[Bin khóc?]";
+  const co = await renderCover({ tieu_de, nhan: "Bin · Ngày 1", kieu: "nen", tu_the: "gio_tay", chan_y: 1300 }, KENH, join(TMP, "nq-co.jpg"));
+  const khong = await renderCover({ tieu_de, nhan: "Bin · Ngày 1", kieu: "nen", tu_the: "gio_tay", chan_y: 1300, nguoi: "khong" }, KENH, join(TMP, "nq-khong.jpg"));
+  assert.equal(jpegSize(join(TMP, "nq-khong.jpg")), "mjpeg,1080,1920");
+  assert.notEqual(co.figureBox, null);
+  assert.equal(khong.figureBox, null);
+  assert.deepEqual(khong.propBoxes, []);
+  assert.equal(khong.figureShrunk, false);
+  assert.ok(Object.values(khong.checks).every(Boolean), JSON.stringify(khong.checks));
+  assert.ok(khong.fontSize >= co.fontSize, `chữ không được nhỏ đi khi bỏ người: ${khong.fontSize} < ${co.fontSize}`);
+  assert.notDeepEqual(readFileSync(join(TMP, "nq-co.jpg")), readFileSync(join(TMP, "nq-khong.jpg")));
+});
+
+test("dòng lệnh: kenh.json có nguoi_que: false → bìa không người que; nguoi_que không phải true/false → mã 2", { timeout: 120000 }, () => {
+  const kenh = join(TMP, "kenh-thay-mat.json");
+  writeFileSync(kenh, JSON.stringify({ ten_kenh: "Kênh Thấy Mặt", nhan_tap: "Ngày {n}", nguoi_que: false }));
+  const out = join(TMP, "thay-mat.jpg");
+  const r = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--kenh", kenh, "--title", "Ai mà [nghe]", "--kieu", "nen", "--out", out, "--json"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{")));
+  assert.equal(j.boxes.figure, null);
+  assert.equal(j.nguoi_que, false);
+  writeFileSync(kenh, JSON.stringify({ nguoi_que: "không" }));
+  const s = spawnSync(process.execPath, [join(ROOT, "tools/tao-bia.mjs"), "--kenh", kenh, "--title", "Ai mà [nghe]", "--kieu", "nen", "--out", join(TMP, "x2.jpg")], { encoding: "utf8" });
+  assert.equal(s.status, 2, s.stderr);
+  assert.match(s.stderr, /nguoi_que/);
+});

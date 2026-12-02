@@ -185,6 +185,8 @@ Nói trước: `--dry-run` tải video đen 5 giây lên TikTok Studio và đi�
 
 Hồ sơ được duyệt rồi thì làm tiếp mục "Loại chuyện và mốc của kênh" của bài khai mở: đề xuất loại chuyện và mốc từ hồ sơ, chủ kênh duyệt, ghi `kenh.json.chien_luoc` (file `kenh.json` chưa có thì tạo với riêng khoá này; bước 9 thêm các khoá khác, không ghi đè).
 
+Chủ kênh chọn thấy mặt (`phase` = `lo_dien`) → thêm `"nguoi_que": false` vào `<docsDir>/kenh.json` (không đụng khoá khác): bìa, thẻ kết, cảnh và bài hình của kênh không dùng người que, và bước 9 không hỏi tên nhân vật người que. Chọn giấu mặt → không ghi khoá này (kênh dùng người que); sau clip lộ diện họ muốn bỏ người que thì thêm khoá lúc đó.
+
 **Kiểm:** file tồn tại, có ô "Không kể" và dòng "Lộ mặt" đã trả lời, chủ kênh trả lời "duyệt" hồ sơ, và `scripts/chien-luoc.mjs` in `"nguon":"kenh"`.
 
 ## Bước 8b: Quy định của công ty

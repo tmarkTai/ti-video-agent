@@ -576,3 +576,14 @@ test("kế hoạch tháng của kênh giấu mặt hỏi cổng lo-dien: tới t
   assert.match(bk, /không (bao giờ )?tự đổi `giai_doan`/);
   assert.match(read("docs/hop-dong-du-lieu.md"), /`lo_dien_du_kien`/);
 });
+
+test("kênh thấy mặt bỏ người que: cài đặt ghi nguoi_que: false, Biên kịch và Dựng không dùng người que, tài liệu nói rõ", () => {
+  const st = read("skills/ti-setup/SKILL.md"), bk = read("skills/ti-bien-kich/SKILL.md"), du = read("skills/ti-dung/SKILL.md");
+  assert.match(st, /"nguoi_que": ?false/, "ti-setup: chọn thấy mặt thì ghi nguoi_que: false vào kenh.json");
+  assert.match(bk, /`nguoi_que`[^\n]*`false`[^\n]*(xin|`Quay`)/, "Biên kịch: kênh nguoi_que false thì thiếu hình phải xin Quay, không viết cảnh người que");
+  assert.match(du, /`nguoi_que`[^\n]*`false`[^\n]*`stickman\[\]`/, "Dựng: kênh nguoi_que false thì không stickman[], không cảnh người que");
+  assert.match(read("skills/ti-lam-hinh/SKILL.md"), /`nguoi_que`[^\n]*`false`/);
+  assert.match(read("docs/hop-dong-du-lieu.md"), /`nguoi_que`[^\n]*`false`[^\n]*thấy mặt/);
+  assert.match(read("template/README.md"), /`nguoi_que`/);
+  for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md"]) assert.match(read(f), /Thấy mặt[^\n]*không (dùng|có) người que/i, f);
+});

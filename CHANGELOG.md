@@ -6,6 +6,7 @@
 - **Kênh giấu mặt có clip lộ diện.** Lúc cài, trợ lý hỏi ngày dự kiến lộ mặt và ghi `kenh.json.lo_dien_du_kien`. Cổng `scripts/lo-dien.mjs` (thư viện `scripts/lib/lo-dien.mjs`) quyết: tới tháng chứa ngày đó, kế hoạch có một clip lộ diện đúng ngày; chưa có ngày hoặc ngày đã qua thì hỏi chủ kênh, không tự đặt.
 - Không vai nào tự đổi `giai_doan`: chủ kênh đổi ở tab `Cấu hình` và làm lại bước quy định công ty trước ngày lộ diện.
 - README, trang tổng quan, thư gửi người mua và hướng dẫn một trang cùng nêu hai hướng này.
+- **Kênh thấy mặt bỏ người que** (chủ kênh chốt 02/12/2026): khoá `kenh.json.nguoi_que` = `false`, cài đặt ghi khi chủ kênh chọn thấy mặt. `tao-bia` làm bìa không người que; `nap-cat` không tự thêm người que vẫy tay ở thẻ kết và từ chối `stickman[]`, cảnh có `figure`; Biên kịch thiếu hình thì xin quay thay vì viết cảnh người que. Kênh không có khoá này chạy y như cũ.
 
 ## 1.11.0 (2026-12-02)
 

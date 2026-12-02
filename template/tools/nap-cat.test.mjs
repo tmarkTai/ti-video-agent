@@ -621,3 +621,31 @@ test("tien_do: bộ quét thật bắt bannedTerms của config và cụm hứa 
   assert.equal(loi("Tháng 1 ở HangA").length, 1);
   assert.deepEqual(loi("Tháng 1 nghề mới · 1 hợp đồng"), []);
 });
+
+// ---------------- Kênh thấy mặt: kenh.json nguoi_que: false ----------------
+const THAY_MAT = { ...KENH, nguoi_que: false };
+const khongNguoi = () => { const c = base(); delete c.stickman; return c; };
+
+test("kênh thấy mặt (nguoi_que: false): cat.json có người que đè cảnh quay hay cảnh nền có người que thì bị từ chối", () => {
+  assert.deepEqual(validateCut(khongNguoi(), THAY_MAT).errors, []);
+  const e1 = validateCut(base(), THAY_MAT).errors;
+  assert.ok(e1.some((m) => /stickman/.test(m) && /nguoi_que/.test(m)), JSON.stringify(e1));
+  const c = khongNguoi();
+  c.video = [{ src: "media/a.mp4", in: 0, out: 6, at: 0 }];
+  c.scenes = [{ start: 6, end: 9.5, bg: "nen", figure: { pose: "ngoi" } }];
+  const e2 = validateCut(c, THAY_MAT).errors;
+  assert.ok(e2.some((m) => /scenes/.test(m) && /nguoi_que/.test(m)), JSON.stringify(e2));
+  assert.ok(validateCut(base(), { ...KENH, nguoi_que: "không" }).errors.some((m) => /nguoi_que phải là true hoặc false/.test(m)));
+});
+
+test("kênh thấy mặt (nguoi_que: false): thẻ kết không tự thêm người que vẫy tay, bìa khung đầu không vẽ người; kênh thường vẫn có", () => {
+  const co = applyBlocks(SKELETON, buildBlocks(khongNguoi(), KENH));
+  const khong = applyBlocks(SKELETON, buildBlocks(khongNguoi(), THAY_MAT));
+  assert.match(co, /\(màn kết\)/);
+  assert.doesNotMatch(khong, /\(màn kết\)/);
+  assert.doesNotMatch(khong, /compositions\/stickman\.html/);
+  const cut = { ...khongNguoi(), cover: { title: "Ai mà [nghe]", kieu: "toi", still: "media/khung.jpg", asFirstFrame: true } };
+  const bia = (k) => applyBlocks(SKELETON, buildBlocks(cut, k)).match(/id="bia"[\s\S]*?data-variable-values='([^']*)'/)[1];
+  assert.equal(JSON.parse(bia(THAY_MAT).replace(/&quot;/g, '"')).nguoi, "khong");
+  assert.equal(JSON.parse(bia(KENH).replace(/&quot;/g, '"')).nguoi, "co");
+});

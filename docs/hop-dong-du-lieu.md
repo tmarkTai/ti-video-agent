@@ -115,6 +115,8 @@ Mọi skill và script trong repo dùng đúng tên, đường dẫn và cột �
 
 ## Âm thanh
 
+Khoá `nguoi_que` trong `<docsDir>/kenh.json`: `false` = kênh thấy mặt, không dùng người que ở bìa, thẻ kết, cảnh và bài hình (`tao-bia` và `nap-cat` tự bỏ và chặn); không có hoặc `true` = dùng người que. Cài đặt ghi `false` khi chủ kênh chọn thấy mặt.
+
 Tuỳ chọn trong `<docsDir>/kenh.json` (Dựng chép sang `data/kenh.json` của dự án):
 
 ```json

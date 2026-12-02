@@ -16,7 +16,7 @@
 //   --still <ảnh> | --src <video> --at <giây>    khung hình lấy từ clip (bắt buộc với toi/canh)
 //   --tap N     số tập → nhãn "<ten_nhan_vat> · <nhan_tap>" từ kenh.json, vd. "Bin · Ngày N" (không có --tap thì không có nhãn)
 //   --pose      tư thế người que (mặc định cui_dau);  --prop  đồ vật cạnh người que (chỉ kiểu nen)
-//   --kenh      data/kenh.json (màu, tên nhân vật, nhãn tập, tu_cam)
+//   --kenh      data/kenh.json (màu, tên nhân vật, nhãn tập, tu_cam; `nguoi_que: false` = kênh thấy mặt, bìa không vẽ người que)
 //   --banned    file cấu hình JSON có "bannedTerms" (vd. config.json của repo) hoặc mảng JSON viết thẳng
 //   --cat       đọc cover trong cat.json; nếu cover.asFirstFrame thì ghi luôn ảnh nền đã làm tối vào media/bia-nen.jpg
 //   --nen-out   ghi ảnh nền đã làm tối ra file này (để clip dùng làm khung đầu)
@@ -175,6 +175,7 @@ export function kenhErrors(kenh) {
   if (!kenh || typeof kenh !== "object" || Array.isArray(kenh)) return ["kenh.json phải là một object JSON."];
   for (const k of Object.keys(COLOR_KEYS)) if (kenh[k] != null && (typeof kenh[k] !== "string" || !HEX_RE.test(kenh[k]))) errs.push(`kenh.json: ${k} phải là mã màu dạng #RRGGBB, đang là ${JSON.stringify(kenh[k])}.`);
   for (const k of KENH_TEXT_KEYS) if (kenh[k] != null && typeof kenh[k] !== "string") errs.push(`kenh.json: ${k} phải là chữ.`);
+  if (kenh.nguoi_que != null && typeof kenh.nguoi_que !== "boolean") errs.push("kenh.json: nguoi_que phải là true hoặc false (false = kênh thấy mặt, bìa và hình không dùng người que).");
   if (kenh.tu_cam != null && (!Array.isArray(kenh.tu_cam) || !kenh.tu_cam.every((x) => typeof x === "string"))) errs.push("kenh.json: tu_cam phải là mảng chữ.");
   return errs;
 }
@@ -376,6 +377,7 @@ export async function main(argv) {
       anh: anh ? pathToFileURL(anh).href : "",
       tu_the: c.pose || "cui_dau",
       do_vat: c.kieu === "nen" ? c.prop || "" : "",
+      nguoi: kenh.nguoi_que === false ? "khong" : "co",
     };
     const out = resolve(a.out);
     const shot = join(tmp, "bia.jpg");
@@ -401,6 +403,7 @@ export async function main(argv) {
       brightness: bg ? bg.brightness : null,
       contrast: bg ? bg.contrast : Math.round(contrast(textHex, colors.mau_nen) * 100) / 100,
       label: vars.nhan,
+      nguoi_que: kenh.nguoi_que !== false,
       boxes: { title: info.titleBox, figure: info.figureBox, label: info.labelBox, props: info.propBoxes },
     };
     publish({ cover: shot, out, checks, bg: anh || null, nenOut: nenOut ? resolve(nenOut) : null, result: res });
@@ -409,7 +412,7 @@ export async function main(argv) {
     else
       console.log(
         `Đã tạo ${out}: kiểu ${c.kieu}${bg ? ` (độ sáng ${Math.round(bg.brightness * 100)}%, tương phản ${bg.contrast}:1)` : ""}, ` +
-          `${v.lines.length} dòng cỡ ${info.fontSize} px${info.gianDong && info.gianDong.length ? ` (giãn ${info.gianDong.map((g) => `${g.px} px trên dòng ${g.dong}`).join(", ")} để nền nhấn không chạm dấu)` : ""}, người que cao ${info.figureHeight} px${info.figureShrunk ? " (đã thu nhỏ để không chạm chữ)" : ""}.`,
+          `${v.lines.length} dòng cỡ ${info.fontSize} px${info.gianDong && info.gianDong.length ? ` (giãn ${info.gianDong.map((g) => `${g.px} px trên dòng ${g.dong}`).join(", ")} để nền nhấn không chạm dấu)` : ""}${kenh.nguoi_que === false ? ", không người que (kênh thấy mặt)" : ""}, người que cao ${info.figureHeight} px${info.figureShrunk ? " (đã thu nhỏ để không chạm chữ)" : ""}.`,
       );
     return 0;
   } finally {

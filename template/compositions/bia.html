@@ -27,7 +27,8 @@
     {"id":"do_vat","type":"string","label":"Đồ vật cạnh người que (chỉ kiểu nen; trống = không có)","default":""},
     {"id":"cao","type":"number","label":"Chiều cao người que từ đỉnh đầu tới chân (px)","default":645,"min":430,"max":900,"step":5},
     {"id":"chan_y","type":"number","label":"Bàn chân ở y (px)","default":1500,"min":1300,"max":1680,"step":10},
-    {"id":"tam_x","type":"number","label":"Tâm người que theo x (px)","default":750,"min":400,"max":900,"step":10}
+    {"id":"tam_x","type":"number","label":"Tâm người que theo x (px)","default":750,"min":400,"max":900,"step":10},
+    {"id":"nguoi","type":"string","label":"Người que: co hoặc khong (kênh thấy mặt, kenh.json nguoi_que: false)","default":"co"}
   ]'
 >
   <head>
@@ -262,6 +263,9 @@
             if (s !== svg) s.parentNode.removeChild(s);
           });
           var nguoi = document.querySelector(".bia-nguoi");
+          // kênh thấy mặt: không vẽ người que và đồ vật (ẩn, vẫn giữ hình học để phần đo không đổi), không tính va chạm
+          var khongNguoi = v.nguoi === "khong";
+          if (khongNguoi) nguoi.style.visibility = "hidden";
 
           function rectOf(els) {
             var r = null;
@@ -282,6 +286,7 @@
           // cao = đỉnh đầu → chân (px); khung SVG 400×600, chân ở y 560
           var bb0 = svg.querySelector(".sm-fig").getBBox();
           var dovatSvg = document.querySelector(".bia-dovat");
+          if (khongNguoi) dovatSvg.style.visibility = "hidden";
           var NS = "http://www.w3.org/2000/svg";
           function libProp(name) {
             return document.querySelector('.bia-lib [data-prop="' + name + '"]');
@@ -328,6 +333,7 @@
             return box;
           }
           function figHit(fig, r) {
+            if (khongNguoi) return false;
             if (hit(fig, r)) return true;
             return (fig.props || []).some(function (p) { return p && hit(p, r); });
           }
@@ -451,7 +457,7 @@
               chu_trong_vung: title.x0 >= Z.x0 - 0.5 && title.x1 <= Z.x1 + 0.5 && title.y0 >= Z.y0 - 0.5 && title.y1 <= Z.y1 + 0.5,
               nhan_dung_cho: !nhanR || (nhanR.x0 >= Z.x0 - 0.5 && nhanR.y0 >= 519.5 && nhanR.y1 <= 580.5 && nhanR.x1 <= Z.x1),
               nguoi_khong_de_chu: !figHit(fig, khoi),
-              nguoi_trong_khung: [fig].concat(fig.props || []).every(function (r) { return !r || (r.x0 >= 0 && r.x1 <= 1080 && r.y0 >= 0 && r.y1 <= 1920); }),
+              nguoi_trong_khung: khongNguoi || [fig].concat(fig.props || []).every(function (r) { return !r || (r.x0 >= 0 && r.x1 <= 1080 && r.y0 >= 0 && r.y1 <= 1920); }),
               nhan_khong_cham_dau: cham.length === 0,
             };
             window.__bia = {
@@ -471,8 +477,8 @@
               figureShrunk: cao < cao0,
               feetY: chanY,
               titleBox: round(title),
-              figureBox: round(fig),
-              propBoxes: (fig.props || []).map(round),
+              figureBox: khongNguoi ? null : round(fig),
+              propBoxes: khongNguoi ? [] : (fig.props || []).map(round),
               labelBox: round(nhanR),
               checks: checks,
               ready: true,
