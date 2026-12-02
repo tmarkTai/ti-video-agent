@@ -463,6 +463,25 @@ Mỗi clip có một `cover.jpg` 1080×1920 do `node tools/tao-bia.mjs` của d�
 
 Ghi `facebook-ket-qua.json` trước và sau lời gọi (mục "Bản ghi đăng bài").
 
+## Cảnh báo thiếu nguồn
+
+Chủ kênh muốn luôn được nhắc clip nào sắp tới cần quay/thu: còn 3 ngày nữa mà chưa có nguồn dựng là việc gấp. Điều phối chạy cổng này ở lượt 08:00 của `hang-ngay` và đặt kết quả lên đầu tin nguyên liệu.
+
+- **Cổng quyết:** `node scripts/canh-bao-nguon.mjs --in <file> [--hom-nay YYYY-MM-DD]` (giờ Việt Nam; không có `--hom-nay` thì lấy `hom_nay` trong file, không có nữa thì đồng hồ máy). Ngưỡng `SO_NGAY_CANH_BAO` = 3 nằm ở đầu `scripts/lib/canh-bao-nguon.mjs`; đổi ngưỡng thì sửa hằng số đó, không sửa lời skill. Thoát 0 kể cả khi không có gì, 2 khi đầu vào sai.
+- **Đầu vào** (Điều phối chép từ Sheet, giữ nguyên tên cột, không lọc trước):
+  - `ke_hoach`: mọi dòng `Kế hoạch tháng`, mọi tháng — `Mã`, `Ngày đăng`, `Giờ`, `Tiêu đề vàng`, `Cảnh cần quay`, `Duyệt`. Cần đủ mọi tháng để đánh số "Clip N" theo thứ tự lên sóng (cùng cách `scripts/so-clip.mjs`).
+  - `tien_do`: dòng `Tiến độ` — `Mã`, `Trạng thái`, `Trạng thái trước`.
+  - `clip_tho`: mảng mã đã có clip thô gán (`canh.json.assigned` của thư mục `_inbox`). Tuỳ chọn.
+  - `nguyen_lieu`: dòng tab `Nguyên liệu` — `Mã`, `STT`, `Loại`, `Cần gì`, `Trạng thái`, `Anh quyết`, và `Đóng` = `true` cho dòng đã đóng bằng `Nhật ký` (`<mã>#<STT> bỏ, kế hoạch đã sửa` hay `<mã>#<STT> không thu lại: cat`). Không có `Đóng` thì dòng đóng khi `Trạng thái` là `Đã có` hoặc `Dùng luôn` (mục "Dòng mở và dòng đóng").
+- **Luật:**
+  - Xét clip **đã duyệt**: ô `Duyệt` = `Duyệt`, hoặc `Tiến độ` từ `Đã duyệt` trở đi (dòng `Chờ anh`/`Lỗi` xét theo `Trạng thái trước`; clip trend không có ô `Duyệt` vẫn được xét). Bỏ dòng `Duyệt` = `Bỏ` và dòng `Đã đăng`.
+  - `Ngày đăng` ≤ hôm nay + 3, kể cả ngày đã qua (ghi `QUÁ HẠN`).
+  - Cảnh báo khi (a) **chưa có nguồn dựng**: mã không có trong `clip_tho` và trạng thái xét còn trước `Có clip thô`; hoặc (b) còn dòng `Quay`/`Thu âm` mở mà `Anh quyết` chưa là `Bỏ`/`Dùng luôn` (`Sẽ làm lại` vẫn tính là còn thiếu).
+  - Clip có dòng mở mà **mọi** dòng mở đã được chủ kênh chọn `Bỏ` hoặc `Dùng luôn` → không cảnh báo (việc đã ở phía Biên kịch/Điều phối).
+  - Sắp theo `Ngày đăng`, rồi `Giờ` (quá hạn tự đứng đầu).
+- **Ra:** `{hom_nay, den_ngay, canh_bao:[{ma, so_clip, tieu_de, ngay_dang, con_ngay, qua_han, can:[...], dong}], tin, bo_qua}`. `can` = mỗi dòng nguyên liệu chưa quyết một vế "quay …"/"thu âm …" (từ `Cần gì`); chưa có dòng nào thì một vế từ `Cảnh cần quay`. `dong` là câu gửi thẳng chủ kênh: `[QUÁ HẠN · ]Clip N · <tiêu đề> · đăng <thứ>, <DD/MM> (còn n ngày | trễ n ngày) · cần …`, hôm nay thì `đăng hôm nay, <DD/MM>`. Cổng bỏ mã clip, mã dòng (`#STT`) và tên file khỏi `dong`. `tin` = dòng `[WARNING] Còn ≤3 ngày mà chưa có nguồn dựng — cần làm gấp:` rồi các `dong`; rỗng khi không có gì. `bo_qua` = dòng kế hoạch sai (`Ngày đăng` sai dạng, mã trùng), không đoán.
+- Không có trạng thái "đã nhắc": cổng liệt kê lại mỗi sáng tới khi clip có nguồn hoặc chủ kênh quyết `Bỏ`/`Dùng luôn`.
+
 ## Tin Facebook
 
 Nhiệm vụ tuần Facebook giao cho Trang có mục "Tạo 7 tin mới". Kênh làm đủ bằng cách chia sẻ chính Reel đã lên sóng của Trang lên Tin của Trang: vừa đủ số, vừa kéo người xem Tin về clip. Chủ kênh chốt cách này 30/11/2026.

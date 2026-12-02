@@ -226,15 +226,28 @@ Mọi `needs_owner` mới trong lần chạy (dòng vừa dừng, dòng hỏi m�
 
 Không báo lại câu hỏi đã báo; báo cáo tuần nhắc lại những câu còn mở.
 
-**Tin nguyên liệu: một tin cho tất cả**, không mỗi dòng một tin. Gồm (a) mọi dòng vừa thành `Nên làm lại` trong lần chạy, kèm nguyên `Yêu cầu` và `Nhận xét`; (b) chỉ ở lượt 08:00: mọi dòng mở của clip đã duyệt (từ `Đã duyệt` trở đi) có `Hạn` trong 2 ngày tới hoặc đã qua, kể cả dòng `Sẽ làm lại`. Gom theo `Hạn`, quá hạn trước:
+**Tin nguyên liệu: một tin cho tất cả**, không mỗi dòng một tin. Gồm (a) mọi dòng vừa thành `Nên làm lại` trong lần chạy, kèm nguyên `Yêu cầu` và `Nhận xét`; (b) chỉ ở lượt 08:00: mọi dòng mở của clip đã duyệt (từ `Đã duyệt` trở đi) có `Hạn` trong 2 ngày tới hoặc đã qua, kể cả dòng `Sẽ làm lại`. Gom theo `Hạn`, quá hạn trước.
+
+**Cảnh báo thiếu nguồn (chỉ lượt 08:00, đứng ĐẦU tin nguyên liệu).** Mỗi sáng, kể cả khi (a) và (b) rỗng:
+
+1. Dựng file đầu vào theo `docs/hop-dong-du-lieu.md` mục "Cảnh báo thiếu nguồn": `ke_hoach` = mọi dòng `Kế hoạch tháng` (mọi tháng; cột `Mã`, `Ngày đăng`, `Giờ`, `Tiêu đề vàng`, `Cảnh cần quay`, `Duyệt`), `tien_do` = mọi dòng `Tiến độ` (`Mã`, `Trạng thái`, `Trạng thái trước`), `clip_tho` = các mã có trong `canh.json.assigned` của thư mục `_inbox`, `nguyen_lieu` = mọi dòng tab `Nguyên liệu` (`Mã`, `STT`, `Loại`, `Cần gì`, `Trạng thái`, `Anh quyết`, và `Đóng` = `true` cho dòng đã đóng bằng `Nhật ký`). Chép nguyên giá trị ô, không lọc trước.
+2. `node "REPO/scripts/canh-bao-nguon.mjs" --in <file>` (không truyền `--hom-nay`: cổng lấy ngày giờ Việt Nam của máy). `canh_bao` rỗng → không thêm khối, không phải lỗi.
+3. `canh_bao` có mục → đặt nguyên `tin` mà cổng in (dòng `[WARNING] Còn ≤3 ngày mà chưa có nguồn dựng — cần làm gấp:` rồi mỗi clip một `dong`) lên **đầu** tin nguyên liệu, cùng một tin, gửi theo mục "Báo chủ kênh" (Telegram qua `notify.mjs`). Chỉ có khối này thì tin chỉ gồm khối này. Không viết lại `dong`, không thêm mã clip hay tên file vào khối. Nối `Nhật ký` (`Vai` = `dieu-phoi`, `Việc` = `canh_bao_nguon`, `Ghi chú` = các `ma` cách dấu phẩy).
+4. Nhắc lại mỗi sáng tới khi clip có nguồn (clip thô gán, mọi dòng `Quay`/`Thu âm` đóng) hoặc chủ kênh chọn `Bỏ`/`Dùng luôn` cho mọi dòng mở của clip, hoặc `Bỏ` cả clip — cổng tự thôi liệt kê, em không tự nhớ đã nhắc. **Không tự chọn clip thay cổng**, không thêm hay bớt dòng của khối.
 
 ```
+[WARNING] Còn ≤3 ngày mà chưa có nguồn dựng — cần làm gấp:
+QUÁ HẠN · Clip 41 · <Tiêu đề vàng> · đăng thứ Hai, 04/01 (trễ 1 ngày) · cần quay <Cần gì>
+Clip 43 · <Tiêu đề vàng> · đăng hôm nay, 05/01 · cần thu âm <Cần gì>
+Clip 45 · <Tiêu đề vàng> · đăng thứ Năm, 07/01 (còn 2 ngày) · cần quay/thu: <Cảnh cần quay>
 [Nguyên liệu] Buổi 2027-01-04 (còn 1 ngày):
  2701-03#1 Thu âm: <Cần gì>. <Yêu cầu>
  2701-05#2 Quay (làm lại: <Nhận xét>): <Yêu cầu>
 [Quá hạn] 2701-02#1 Quay, hạn 2027-01-01, đăng 2027-01-06: <Yêu cầu>
 Không làm lại được: ghi Dùng luôn hoặc Bỏ ở ô Anh quyết, tab Nguyên liệu.
-``` Riêng `tu_dang_tiktok`: nhắc lại một lần mỗi ngày (lượt 08:00) tới khi chủ kênh trả lời, kèm giờ hẹn và đường dẫn `dang-tiktok.txt`, và câu "Facebook vẫn lên đúng giờ của nó"; giờ hẹn đã qua thì ghi rõ "đã qua giờ hẹn". Quá giờ hẹn 7 ngày: thôi nhắc hằng ngày, chỉ báo cáo tuần liệt kê.
+```
+
+Riêng `tu_dang_tiktok`: nhắc lại một lần mỗi ngày (lượt 08:00) tới khi chủ kênh trả lời, kèm giờ hẹn và đường dẫn `dang-tiktok.txt`, và câu "Facebook vẫn lên đúng giờ của nó"; giờ hẹn đã qua thì ghi rõ "đã qua giờ hẹn". Quá giờ hẹn 7 ngày: thôi nhắc hằng ngày, chỉ báo cáo tuần liệt kê.
 
 ### 7. Tin Facebook (chỉ lượt tối)
 
