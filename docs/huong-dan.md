@@ -74,6 +74,8 @@ Khoảng 20 phút mỗi ngày, mở bảng điều hành kênh:
 | Chiều | Duyệt comment đợt hai, trả lời bình luận trên kênh mình |
 | Tối | Trả lời câu hỏi đang chờ về clip, hẹn giờ TikTok nếu bạn chọn tự hẹn, thả clip mới quay vào thư mục `Video thô` |
 
+Mỗi sáng 8:00 trợ lý nhắn Telegram danh sách thứ cần quay, cần thu. Clip nào còn 3 ngày nữa đăng mà chưa có nguồn thì đứng đầu tin, gắn `[WARNING]`, và được nhắc lại mỗi sáng tới khi bạn thả file vào hoặc chọn bỏ.
+
 Mỗi tuần: một đến hai buổi quay và thu theo danh sách, duyệt bảy bài hình nếu bạn có làm bài hình, đọc báo cáo tuần. Mỗi tháng: ngày 20 đến 25 duyệt kế hoạch tháng sau.
 
 Máy phải thức và app Claude phải mở thì lịch mới chạy: [Treo máy](treo-may.md). Bảng giờ đầy đủ: [Lịch hằng ngày](lich-hang-ngay.md).

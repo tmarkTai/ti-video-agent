@@ -42,6 +42,8 @@ const DOCS = [
   "scripts/lib/tin-facebook.mjs",
   "scripts/ngan-sach-luot.mjs",
   "scripts/lib/ngan-sach-luot.mjs",
+  "scripts/canh-bao-nguon.mjs",
+  "scripts/lib/canh-bao-nguon.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -237,7 +239,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 
 test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
   const v = JSON.parse(read("package.json")).version;
-  assert.equal(v, "1.9.0");
+  assert.equal(v, "1.10.0");
   assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
