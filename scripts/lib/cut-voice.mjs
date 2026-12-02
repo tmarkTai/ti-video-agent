@@ -261,20 +261,43 @@ export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = tr
   };
   for (const k of keep) if (resolve(voiceOf(k.inbox)) === outAbs) throw fail("--out không được trùng voice.wav nguồn");
 
+  // Đoạn cùng nguồn chồng nhau (Lỗi 9): hai đoạn liền nhau trên timeline (keep[i−1], keep[i]) cùng nguồn mà chồng → gộp thành một
+  // đoạn (bo riêng của hai đoạn vẫn áp), ghi `gop`. Đoạn không liền nhau mà chồng lên đoạn cùng nguồn đã dùng → cắt phần chồng ở đoạn
+  // sau để không lặp tiếng (nằm trọn thì bỏ cả đoạn), ghi `chong`. Không còn lỗi "chồng".
+  const gop = [], chong = [];
+  const norm = [];
+  for (const [i, k] of keep.entries()) {
+    const key = resolve(voiceOf(k.inbox));
+    const last = norm[norm.length - 1];
+    if (last && last.key === key && k.start >= last.k.start - 1e-6 && k.start < last.k.end - 1e-6) {
+      last.k = { ...last.k, end: Math.max(last.k.end, k.end), ...(last.k.bo || k.bo ? { bo: [...(last.k.bo ?? []), ...(k.bo ?? [])] } : {}) };
+      last.idx.push(i);
+      continue;
+    }
+    norm.push({ k: { ...k }, key, idx: [i] });
+  }
+  for (const g of norm) if (g.idx.length > 1) gop.push({ keep: g.idx, start: g.k.start, end: g.k.end });
+
   const input = [];
   const spans = new Map();
-  for (const [i, k] of keep.entries()) {
+  for (const { k, key, idx } of norm) {
+    const i = idx[0];
     const src = source(k.inbox);
     const dur = src.length / SAMPLE_RATE;
     if (k.start >= dur || k.end > dur + 0.001) throw fail(`keep[${i}] ${k.start}–${k.end} nằm ngoài file ${voiceOf(k.inbox)} (dài ${r3(dur)} s)`);
     const { bo: own = [], ...rest } = k;
     checkBo(own, `keep[${i}].bo`, dur);
     checkBo(bo, "bo", dur);
-    const key = resolve(voiceOf(k.inbox));
-    for (const o of spans.get(key) ?? []) if (k.start < o.end - 1e-6 && o.start < k.end - 1e-6) throw fail(`keep[${i}] ${k.start}–${k.end} chồng lên đoạn ${o.start}–${o.end} cùng nguồn (sẽ lặp tiếng)`);
-    spans.set(key, [...(spans.get(key) ?? []), { start: k.start, end: k.end }]);
+    const used = spans.get(key) ?? [];
+    let parts = [{ start: k.start, end: Math.min(k.end, dur) }];
+    const o = used.find((u) => k.start < u.end - 1e-6 && u.start < k.end - 1e-6);
+    if (o) {
+      parts = subtractRanges(parts, used);
+      chong.push({ keep: i, start: r3(Math.max(k.start, o.start)), end: r3(Math.min(k.end, o.end)), voi: o.i, ...(parts.length ? {} : { bo_ca_doan: true }) });
+    }
+    spans.set(key, [...used, { start: k.start, end: k.end, i }]);
     const allBo = [...bo, ...own];
-    for (const piece of buildKeep([{ ...rest, end: Math.min(k.end, dur) }], { bo: allBo, clamp })) input.push({ ...piece, src, _bo: allBo, _key: key, _dur: dur });
+    for (const part of parts) for (const piece of buildKeep([{ ...rest, ...part }], { bo: allBo, clamp })) input.push({ ...piece, src, _bo: allBo, _key: key, _dur: dur });
   }
   if (!input.length) throw fail("Sau khi trừ các khoảng bo không còn đoạn nào để giữ");
   const snapInfo = snap ? snapEdges(input, { radius: snapRadius }) : null;
@@ -284,7 +307,7 @@ export async function cutVoice({ inbox, keep, bo = [], clamp, out, loudnorm = tr
   encode(samples, outAbs, { loudnorm });
   const expectedDuration = r3(samples.length / SAMPLE_RATE);
   const duration = r3((await probe(outAbs)).duration);
-  return { out, duration, expectedDuration, ...(loudnorm ? { lufs: measureLufs(outAbs) } : {}), pieces, ...(snapInfo ? { snap: snapInfo } : {}) };
+  return { out, duration, expectedDuration, ...(loudnorm ? { lufs: measureLufs(outAbs) } : {}), pieces, ...(snapInfo ? { snap: snapInfo } : {}), ...(gop.length ? { gop } : {}), ...(chong.length ? { chong } : {}) };
 }
 
 /**

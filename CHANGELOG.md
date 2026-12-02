@@ -1,5 +1,21 @@
 # Ghi chú thay đổi
 
+## Chưa phát hành — sửa công cụ dựng và kiểm duyệt
+
+- **Bìa:** nhãn và tiêu đề dời vào vùng chữ y 480–1440 (nhãn top 520, tiêu đề top 626, vùng chữ `Z.y0` 520; phép kiểm `nhan_dung_cho` theo toạ độ mới). Người que còn chạm khối chữ sau khi thu nhỏ thì hạ chân tiếp tới y 1680.
+- **Cảnh chữ lớn (`canh-nen`):** thu cỡ chữ bằng ước số dòng (canvas `measureText`) thay vì `scrollHeight` (cảnh còn ẩn lúc dựng nên đo ra 0 → chữ tràn mép trên).
+- **Thẻ kết:** nút lời kêu gọi dùng `power2.out` và co giãn từ mép trái, không còn vượt vùng an toàn.
+- **Tiếng bụp (`am-thanh.mjs`):** không còn bụp ở mọi mép cảnh. Công cụ tự chọn theo luật: tối đa 7 bụp, cách nhau ≥ 2,5 s, không bụp trong thẻ kết, không bụp rơi vào khoảng nghỉ lời, mỗi bụp hạ 10–13 dB dưới nền (cần hạ hơn 13 dB thì bỏ bụp đó).
+- **`--kiem-tieng`:** bụp có `che_db` âm thì thoát khác 0 và liệt kê ở `bup_noi`.
+- **`cut-voice`:** hai cảnh cùng nguồn chồng nhau không còn báo lỗi: kề nhau thì gộp (`gop`), không kề thì cắt phần chồng ở đoạn sau (`chong`).
+- **`cut-plan`:** không còn nuốt tiếng nói nhỏ sát lời to (vd. "Úi") khi rút khoảng lặng dài.
+- **`caption-sync-check`:** lời có tiếng ồn nền không còn ra `coverage` 0: tự dò ngưỡng lặng (`nguong_lang_db`) và nêu chỗ cần kiểm tay (`kiem_tay`).
+- **Hộp che:** CLI mới `scripts/hop-che.mjs` kiểm và kẹp `covers[].box` / `risks[].box` vào khung 1080×1920 (`--kep`, `--toa-do`); `references/che.md` kẹp bằng `kepHop`.
+- **`checkedAt`:** CLI mới `scripts/ghi-review.mjs` ghi `review.json` với giờ máy hiện tại (giờ địa phương có múi), không còn giờ tương lai.
+- **Số ngày trên nhãn (`so-clip`):** mã đúng; lệch +1 do cấu hình `moc_ngay` của kênh sau khi dời ngày đăng. Thêm test và ghi chú cách khai trong `docs/hop-dong-du-lieu.md`.
+- `tao-bia`: tự tạo thư mục `renders/` (hết ENOENT).
+- `ti-dung`: ghi chú không tách cảnh chữ lớn thành hai (gây `line_unread`).
+
 ## 1.8.0 (2026-12-02)
 
 - **Trần phút cho một lượt chạy** (chủ kênh chốt 02/12/2026): hạn mức Claude là của cả ngày, không của một lượt, nên một lượt chạy dài có thể ăn hết hạn mức rồi lượt sau và các phiên chăm sóc kênh không chạy được — mà không ai biết trước. Giờ hết trần thì Điều phối **không nhận clip mới** vào lượt đó.
