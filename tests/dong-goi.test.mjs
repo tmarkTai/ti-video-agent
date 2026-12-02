@@ -512,3 +512,15 @@ test("tác vụ bài hình chỉ tạo sau khi chủ kênh chọn làm bài hìn
   const b = s.slice(s.indexOf("## Bước 12:"), s.indexOf("## Bước 12b"));
   assert.match(b, /ti-tuan-content-hinh[^\n]*chỉ tạo[^\n]*12f/);
 });
+
+test("không skill, script hay khuôn nào gọi nhân vật bằng tên riêng của một kênh cụ thể (tên lấy từ kenh.json.ten_nhan_vat)", () => {
+  // "Ti" đứng riêng thành một từ (không phải Tiến, Tiêu, TikTok, ti-setup…) là tên nhân vật của kênh gốc.
+  const ten = /(?<![\p{L}\p{N}_-])Ti(?![\p{L}\p{N}_-])/u;
+  const bad = [];
+  for (const f of tracked()) {
+    if (!/^(skills|scripts|template|examples|dashboard|docs)\//.test(f) && !/^(BAT-DAU|README|CLAUDE)\.md$/.test(f)) continue;
+    if (/\.(ttf|png|jpg|mp3|svg|wav)$/.test(f)) continue;
+    readFileSync(join(REPO, f), "utf8").split("\n").forEach((l, i) => { if (ten.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
+  }
+  assert.deepEqual(bad, []);
+});

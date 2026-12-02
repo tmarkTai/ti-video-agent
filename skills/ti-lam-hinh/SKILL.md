@@ -22,10 +22,10 @@ Chủ kênh chốt 30/11/2026: một bộ icon + khuôn + chữ hay dùng, mỗi
 
 ## Luật cứng
 
-1. **Không đổi nhận diện.** Màu lấy từ `kenh.json` (`mau_nen`, `mau_chu`, `mau_nhan`). Cam **chỉ** cho từ khoá, con số, cọng tóc Ti. Chữ Montserrat: ExtraBold tiêu đề, SemiBold tiêu đề phụ, Regular nội dung.
+1. **Không đổi nhận diện.** Màu lấy từ `kenh.json` (`mau_nen`, `mau_chu`, `mau_nhan`). Cam **chỉ** cho từ khoá, con số, cọng tóc của nhân vật. Chữ Montserrat: ExtraBold tiêu đề, SemiBold tiêu đề phụ, Regular nội dung.
 2. **Khuôn trước, sinh sau.** Luôn thử `khuon.json` + icon có sẵn trước. Sinh hình mới **chỉ** khi tra `icon/muc-luc.json` không ra, và chỉ sinh đúng cái icon thiếu — không sinh cả bài.
 3. **Sinh xong phải lưu lại.** Icon mới: lưu vào `icon/`, thêm một dòng vào `muc-luc.json` (`tu_khoa`, `file`, `ngay`, `nguon`). Không lưu là lần sau sinh lại, vừa tốn vừa lệch nét.
-4. **Không mặt người thật.** Người que Ti giữ đúng nét gốc: mặt tròn, kính tròn, cọng tóc. Không ảnh người thật, không ảnh stock có mặt.
+4. **Không mặt người thật.** Người que của kênh (`kenh.json.ten_nhan_vat`) giữ đúng nét gốc: mặt tròn, kính tròn, cọng tóc. Không ảnh người thật, không ảnh stock có mặt.
 5. **Không logo, không tên hãng.** Kể cả icon sinh ra cũng không được có chữ hãng, logo, hình sản phẩm bảo hiểm.
 6. **Chữ trên hình đúng dấu tiếng Việt.** Sai dấu là làm lại, không đăng.
 7. **Một cỡ duy nhất: vuông.** Mọi khuôn là `1080x1080` (1:1), dùng chung cho Facebook, Instagram và chuỗi ảnh TikTok (chủ kênh chốt 30/11/2026). Không tự đổi cỡ khuôn, không xuất khổ khác.

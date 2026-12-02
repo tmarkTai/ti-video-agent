@@ -5,6 +5,7 @@
 - **Cảnh báo thiếu nguồn 3 ngày** (chủ kênh chốt 02/12/2026): mỗi sáng, lượt 08:00 của `hang-ngay` mở đầu tin nguyên liệu bằng khối `[WARNING]` liệt kê mọi clip đã duyệt sẽ đăng trong 3 ngày tới (kể cả đã quá ngày) mà chưa có nguồn dựng hoặc còn dòng `Quay`/`Thu âm` chưa quyết. Mỗi clip một dòng dễ đọc: `Clip N · tiêu đề · đăng thứ, ngày · cần quay/thu gì`.
 - Cổng `scripts/canh-bao-nguon.mjs` (thư viện `scripts/lib/canh-bao-nguon.mjs`) quyết, không phải agent; ngưỡng 3 ngày là hằng số `SO_NGAY_CANH_BAO`. Không có trạng thái "đã nhắc": nhắc lại mỗi sáng tới khi clip có nguồn hoặc chủ kênh chọn `Bỏ`/`Dùng luôn`.
 - Tin gửi qua `scripts/notify.mjs` (Telegram), `Nhật ký` ghi `Việc` = `canh_bao_nguon`. Mô tả đầy đủ ở `docs/hop-dong-du-lieu.md`, mục "Cảnh báo thiếu nguồn".
+- Ba chỗ trong `ti-bien-kich` và `ti-lam-hinh` còn gọi nhân vật bằng tên của kênh gốc: đổi sang tên lấy từ `kenh.json.ten_nhan_vat`. Thêm test chặn tên riêng của một kênh lọt vào skill, script, khuôn và tài liệu.
 
 ## 1.9.0 (2026-12-02)
 
