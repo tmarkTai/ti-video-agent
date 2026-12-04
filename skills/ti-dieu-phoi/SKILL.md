@@ -156,7 +156,20 @@ node "REPO/scripts/clean-voice.mjs" "<thư mục inbox>"
 | `Đã đăng` | `node "REPO/scripts/cleanup.mjs" --posted <mã> --days 14` (tự từ chối khi chưa đủ 14 ngày; chỉ xoá `<workDir>/<mã>/`, không bao giờ đụng `_inbox`) |
 | `Lỗi` | `Trạng thái trước` không phải `Sẵn sàng`/`Đã hẹn giờ TikTok`, `Lý do` là lỗi tạm (mạng, file đang đồng bộ, hết thời gian) và `Nhật ký` chưa có lần tự thử lại hôm nay → về `Trạng thái trước`, xử lý như dòng thường. Còn lại chờ chủ kênh (`Chờ vì` = `loi`) |
 
-**`accepted` cho Đăng bài.** Dòng `Nhật ký` `anh_quyet` `Duyệt` mới nhất của mã có `Ghi chú` bắt đầu bằng `kiem_duyet` → phần JSON sau `accepted=`, truyền nguyên văn. Không có dòng đó → không truyền (cửa đăng chỉ mở khi `review.json.pass` = `true`). Clip có bản cắt Facebook: `accepted_facebook` dựng y như vậy từ dòng `Nhật ký` có `Mã` = `<mã>-fb`. Không bao giờ dựng `accepted` từ `review.json`.
+**`accepted` cho Đăng bài.** Dòng `Nhật ký` mới nhất của mã thuộc một trong hai loại: `anh_quyet` `Duyệt` có `Ghi chú` bắt đầu bằng `kiem_duyet`, hoặc `tu_duyet` do cổng tự đăng sau khi dựng cho ghi (mục dưới) → phần JSON sau `accepted=`, truyền nguyên văn. Không có dòng đó → không truyền (cửa đăng chỉ mở khi `review.json.pass` = `true`). Clip có bản cắt Facebook: `accepted_facebook` dựng y như vậy từ dòng `Nhật ký` có `Mã` = `<mã>-fb`. Không bao giờ dựng `accepted` từ `review.json`.
+
+**Tự đăng sau khi dựng** (khoá `tu_dang_sau_dung` ở tab `Cấu hình`, mặc định `tắt`; hợp đồng, mục "Tự đăng sau khi dựng"). Trước khi dừng một dòng ở `Chờ anh` với `Chờ vì` = `kiem_duyet` theo (e), hỏi cổng, không tự quyết:
+
+```bash
+node "REPO/scripts/tu-dang-sau-dung.mjs" --in <file.json>   # {"khoa": "<tu_dang_sau_dung>", "nhat_ky": [mọi dòng Nhật ký], "co": [số cờ của review.json], "mau_dau": true|false}
+```
+
+- `tu_duyet` = `true` → không dừng hỏi. Nối `Nhật ký`: `Việc` = `tu_duyet`, `Kết quả` = `Duyệt`, `Ghi chú` = `kiem_duyet | tu_dang_sau_dung: <ly_do> | accepted=` + JSON một dòng `{"sha256":"<review.json.sha256>","flags":[<số cờ>]}` (cùng dạng với dòng `anh_quyet`). Từ đó (e) và (f) coi dòng này như một lần chủ kênh Duyệt bản đó; bản cắt Facebook hỏi cổng riêng với cờ của nó, `Mã` = `<mã>-fb`.
+- `tu_duyet` = `false` → dừng hỏi như (e), y như khi chưa có chức năng này. `mau_dau` = `true` cho clip là mẫu đầu tiên của một kiểu (mục "Mẫu đầu tiên"): mẫu luôn hỏi.
+- Lệnh thoát 1 → coi như `tu_duyet` = `false`, ghi lỗi vào `Nhật ký`.
+- **Báo sau khi đăng.** Clip có dòng `tu_duyet` vừa được Đăng bài hẹn giờ xong → báo chủ kênh một tin (mục "Báo chủ kênh"): `Clip <N> · <tiêu đề>: đã tự hẹn đăng. TikTok <thứ, DD/MM HH:MM>, Facebook <thứ, DD/MM HH:MM>, link <link nếu đã có>. Caption: <caption nguyên văn>. Bìa: <đường dẫn cover.jpg>. Tự duyệt vì: <ly_do>.` Clip nặng ở đường đăng tay vẫn giao gói TikTok cho chủ kênh như cũ.
+- **Mời bật.** Cuối bước 6 của `hang-ngay`, chạy cổng một lần với `co: []`. `nen_hoi` = `true` → gửi nguyên `cau_hoi` cho chủ kênh và nối `Nhật ký` `Việc` = `moi_tu_dang_sau_dung`, `Kết quả` = `đã gửi` (cổng dựa vào dòng này để chỉ hỏi lại sau 10 clip nữa).
+- Em không bao giờ ghi `tu_dang_sau_dung`: chỉ chủ kênh đổi ở tab `Cấu hình`. `tu_dang` = `tắt` vẫn thắng: clip tự duyệt lên `Sẵn sàng` rồi giữ ở đó (Luật cứng 4). Cổng không gỡ luật nào khác: tháng chưa khoá, nguyên liệu mở, cửa `review-gate`, cờ 9 vẫn như cũ.
 
 **Mẫu đầu tiên.** Trước khi giao `ti-dung` cho một dòng, suy các kiểu của clip từ `clip.json` (hợp đồng: `bia:<kiểu>`, `giong:<cutMode>`, `nguoi_que`, `clip_dau`). Kiểu nào chưa có `mau_duyet` trong `Nhật ký`: chỉ dòng có `Ngày đăng` sớm nhất **trong các dòng sẵn sàng dựng** (ở `Có clip thô`, mọi dòng nguyên liệu đã đóng, qua Luật cứng 3) mang kiểu đó được dựng; dòng đang chờ nguyên liệu không giữ chỗ mẫu; dòng khác để nguyên ở `Có clip thô`, ghi báo cáo "giữ lại chờ mẫu <kiểu>". Kiểm duyệt trả `Sẵn sàng` cho một mẫu → ghi `Chờ anh` thay vì `Sẵn sàng`, `Chờ vì` = `kiem_duyet`, `Câu hỏi` = "Mẫu đầu tiên của <kiểu>: xem <xem-nhanh.mp4> và cover.jpg. Duyệt = dùng kiểu này cho các clip sau, Sửa = dựng lại theo ghi chú, Bỏ = bỏ clip".
 

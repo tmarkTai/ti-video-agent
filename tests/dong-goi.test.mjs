@@ -48,6 +48,8 @@ const DOCS = [
   "scripts/lib/chien-luoc.mjs",
   "scripts/lo-dien.mjs",
   "scripts/lib/lo-dien.mjs",
+  "scripts/tu-dang-sau-dung.mjs",
+  "scripts/lib/tu-dang-sau-dung.mjs",
   "skills/ti-tuong-tac/references/tac-vu-dinh-ky.md",
   "examples/tuong-tac.mau.json",
   "dashboard/index.html",
@@ -243,7 +245,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 
 test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
   const v = JSON.parse(read("package.json")).version;
-  assert.equal(v, "1.12.0");
+  assert.equal(v, "1.13.0");
   assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
@@ -586,4 +588,18 @@ test("kênh thấy mặt bỏ người que: cài đặt ghi nguoi_que: false, Bi
   assert.match(read("docs/hop-dong-du-lieu.md"), /`nguoi_que`[^\n]*`false`[^\n]*thấy mặt/);
   assert.match(read("template/README.md"), /`nguoi_que`/);
   for (const f of ["README.md", "docs/tong-quan-va-chi-phi.md"]) assert.match(read(f), /Thấy mặt[^\n]*không (dùng|có) người que/i, f);
+});
+
+test("tự đăng sau khi dựng: Điều phối hỏi cổng trước khi dừng hỏi duyệt clip, ghi dòng tu_duyet, báo sau khi đăng, mời bật qua cổng; không tự bật khoá", () => {
+  const dp = read("skills/ti-dieu-phoi/SKILL.md");
+  assert.match(dp, /scripts\/tu-dang-sau-dung\.mjs/);
+  assert.match(dp, /`tu_duyet`/);
+  assert.match(dp, /`nen_hoi`/);
+  assert.match(dp, /không bao giờ (tự )?(ghi|đổi|bật) `tu_dang_sau_dung`/);
+  assert.match(dp, /`accepted` cho Đăng bài[^\n]*`tu_duyet`/, "accepted lấy được từ dòng tu_duyet của cổng");
+  assert.match(dp, /Clip <N>[^\n]*(link|giờ)/, "báo chủ kênh sau khi clip tự duyệt được hẹn đăng");
+  const hd = read("docs/hop-dong-du-lieu.md");
+  assert.match(hd, /`tu_dang_sau_dung` \(`bật` hoặc `tắt`/);
+  assert.match(hd, /^## Tự đăng sau khi dựng$/m);
+  assert.match(read("skills/ti-setup/SKILL.md"), /`tu_dang_sau_dung`[^\n]*`tắt`/);
 });

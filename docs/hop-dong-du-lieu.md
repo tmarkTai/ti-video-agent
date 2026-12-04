@@ -225,7 +225,7 @@ Câu hỏi không gắn với mã nào là một **dòng hỏi** ở tab `Nguyê
 
 **Tab `Cấu hình`** (hai cột `Khoá` | `Giá trị`)
 
-`giai_doan` (`an_danh` hoặc `lo_dien`), `tu_dang` (`bật` hoặc `tắt`), `gio_dang_tiktok` (`HH:MM`), `gio_dang_facebook` (`HH:MM`), `kenh_tiktok` (tên tài khoản, không có @), `page_facebook` (mã số của trang, chỉ để chủ kênh đọc: mã trang dùng khi đăng luôn lấy từ `config.facebookPageId`), `ten_page_facebook`, `khoa_ke_hoach_thang` (tháng đã khoá, dạng `YYYY-MM`).
+`giai_doan` (`an_danh` hoặc `lo_dien`), `tu_dang` (`bật` hoặc `tắt`), `tu_dang_sau_dung` (`bật` hoặc `tắt`, trống = `tắt`; mục "Tự đăng sau khi dựng"), `gio_dang_tiktok` (`HH:MM`), `gio_dang_facebook` (`HH:MM`), `kenh_tiktok` (tên tài khoản, không có @), `page_facebook` (mã số của trang, chỉ để chủ kênh đọc: mã trang dùng khi đăng luôn lấy từ `config.facebookPageId`), `ten_page_facebook`, `khoa_ke_hoach_thang` (tháng đã khoá, dạng `YYYY-MM`).
 
 Giờ chạy định kỳ: hằng ngày 08:00 và 20:00; các việc ngày 20, 23, 24, 25 chạy lúc 09:00; báo cáo tuần Chủ nhật 20:00.
 
@@ -482,6 +482,16 @@ Hai hướng kênh: thấy mặt (`giai_doan` = `lo_dien`, bộ cài khuyên) v�
 - `can_clip` = `true` khi kênh còn `an_danh` và ngày dự kiến nằm trong tháng đang soạn: Biên kịch đặt một clip lộ diện đúng `ngay` và chuyển `nhac` cho chủ kênh.
 - `hoi` khác null khi chưa có ngày hoặc ngày đã qua mà kênh vẫn giấu mặt: hỏi chủ kênh, không tự đặt ngày.
 - Không vai nào tự đổi `giai_doan`. Chủ kênh đổi ở tab `Cấu hình` và làm lại bước quy định công ty trước ngày lộ diện; từ đó kênh chạy như hướng thấy mặt.
+
+## Tự đăng sau khi dựng
+
+Clip không có cờ vốn đi thẳng từ Kiểm duyệt sang đăng. Clip có cờ dừng ở `Chờ anh` (`Chờ vì` = `kiem_duyet`) chờ chủ kênh. Khoá `tu_dang_sau_dung` ở tab `Cấu hình` (chỉ chủ kênh đổi, mặc định `tắt`) cho clip chỉ có **cờ nhẹ** bỏ qua bước chờ đó.
+
+- **Cổng quyết:** `node scripts/tu-dang-sau-dung.mjs --in <file.json>` in `{ok, tu_duyet, ly_do, dem, nen_hoi, cau_hoi, viec_moi}`.
+- **Cờ nhẹ** = hằng số `CO_TU_DUYET` ở đầu `scripts/lib/tu-dang-sau-dung.mjs`, hiện chỉ có cờ 6 (kịch bản khác kế hoạch: clip quay tự do, clip phát sinh). Cờ 1, 2, 3, 4, 5, 7, 8, cờ 9 và mẫu đầu tiên của một kiểu **luôn** dừng hỏi, kể cả khi khoá bật.
+- `tu_duyet` = `true` → Điều phối nối `Nhật ký` `Việc` = `tu_duyet` (có `accepted=` như dòng `anh_quyet`), clip đi tiếp tới `Sẵn sàng` và đăng theo `Ngày đăng`, `Giờ` của kế hoạch; hẹn xong thì báo chủ kênh Clip N, giờ, link, caption, bìa.
+- **Mời bật:** cổng đếm số lần chủ kênh `Duyệt` liền nhau ở bước duyệt clip (`anh_quyet` có `Ghi chú` bắt đầu bằng `kiem_duyet`; `Sửa` hay `Bỏ` thì đếm lại từ 0; bản cắt `<mã>-fb` không cộng thêm). Đủ 10 và khoá chưa bật → `nen_hoi`, Điều phối gửi `cau_hoi` và nối `Nhật ký` `Việc` = `moi_tu_dang_sau_dung`. Chủ kênh không bật thì hỏi lại sau 10 clip duyệt liền nữa.
+- Không vai nào ghi `tu_dang_sau_dung`. `tu_dang` = `tắt` vẫn giữ mọi clip ở `Sẵn sàng`.
 
 ## Cảnh báo thiếu nguồn
 
