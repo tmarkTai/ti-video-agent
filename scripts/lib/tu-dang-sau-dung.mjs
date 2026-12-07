@@ -1,10 +1,11 @@
 // Tự đăng sau khi dựng (khoá `tu_dang_sau_dung` ở tab Cấu hình, mặc định tắt, chỉ chủ kênh đổi).
 // Bật: clip chỉ có cờ nhẹ (CO_TU_DUYET) không dừng hỏi chủ kênh ở bước duyệt clip; đăng xong thì báo.
-// Mọi cờ an toàn khác, cờ 9 và mẫu đầu tiên của một kiểu vẫn luôn dừng hỏi.
+// Cờ 1, 2, 3, 4, 5, cờ 9 và mẫu đầu tiên của một kiểu vẫn luôn dừng hỏi.
 // Mời bật: khi chủ kênh đã Duyệt ngay SO_CLIP_MOI_HOI clip liền nhau ở bước duyệt clip (Sửa/Bỏ thì đếm lại).
 
-/** Cờ được tự duyệt khi khoá bật. Cờ 6 = kịch bản khác kế hoạch (clip quay tự do, clip phát sinh). Đổi danh sách thì sửa ở đây. */
-export const CO_TU_DUYET = Object.freeze([6]);
+/** Cờ được tự duyệt khi khoá bật (chủ kênh chốt 07/12/2026). 6 = kịch bản khác kế hoạch (clip quay tự do, clip phát sinh);
+ * 7 = chép lời có chỗ nghe không rõ; 8 = Kiểm duyệt không chắc, hoặc hình cho biết nhà, nơi làm. Đổi danh sách thì sửa ở đây. */
+export const CO_TU_DUYET = Object.freeze([6, 7, 8]);
 export const SO_CLIP_MOI_HOI = 10;
 const VIEC_MOI = "moi_tu_dang_sau_dung";
 
@@ -55,6 +56,6 @@ export function xetTuDang({ khoa, nhat_ky, co, mau_dau = false } = {}) {
 
   return {
     ok: true, tu_duyet, ly_do, dem, nen_hoi, viec_moi: VIEC_MOI,
-    cau_hoi: nen_hoi ? `${dem} clip liền bạn duyệt ngay, không sửa. Muốn clip dựng xong tự đăng luôn rồi báo lại (cờ an toàn và mẫu mới vẫn hỏi bạn) thì đổi tu_dang_sau_dung thành bật ở tab Cấu hình. Chưa muốn thì để nguyên; em hỏi lại sau ${SO_CLIP_MOI_HOI} clip nữa.` : null,
+    cau_hoi: nen_hoi ? `${dem} clip liền bạn duyệt ngay, không sửa. Muốn clip dựng xong tự đăng luôn rồi báo lại (clip lộ tên công ty, lộ mặt, biển số, từ nhạy cảm và mẫu mới vẫn hỏi bạn) thì đổi tu_dang_sau_dung thành bật ở tab Cấu hình. Chưa muốn thì để nguyên; em hỏi lại sau ${SO_CLIP_MOI_HOI} clip nữa.` : null,
   };
 }

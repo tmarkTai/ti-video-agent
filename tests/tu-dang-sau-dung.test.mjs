@@ -49,17 +49,20 @@ test("mời bật: đã hỏi rồi thì chỉ hỏi lại sau khi có thêm 10 
 });
 
 test("tự duyệt: khoá bật và clip chỉ có cờ nhẹ thì qua; khoá tắt thì luôn dừng hỏi", () => {
-  assert.deepEqual(CO_TU_DUYET, [6]);
+  assert.deepEqual(CO_TU_DUYET, [6, 7, 8]);
   const bat = (co, them = {}) => xetTuDang({ khoa: "bật", nhat_ky: [], co, ...them });
   assert.equal(bat([6]).tu_duyet, true);
+  assert.equal(bat([7]).tu_duyet, true);
+  assert.equal(bat([8]).tu_duyet, true);
+  assert.equal(bat([6, 7, 8]).tu_duyet, true);
   assert.equal(xetTuDang({ khoa: "tắt", nhat_ky: duyet(20), co: [6] }).tu_duyet, false);
   assert.equal(xetTuDang({ khoa: "", nhat_ky: [], co: [6] }).tu_duyet, false);
   // không cờ thì không cần tự duyệt: clip sạch vốn đã đi thẳng
   assert.equal(bat([]).tu_duyet, false);
 });
 
-test("tự duyệt: cờ an toàn (1, 2, 3, 4, 5, 7, 8) và cờ 9 luôn dừng hỏi dù đã bật, kể cả khi đi kèm cờ nhẹ", () => {
-  for (const c of [1, 2, 3, 4, 5, 7, 8, 9]) {
+test("tự duyệt: cờ 1, 2, 3, 4, 5 và cờ 9 luôn dừng hỏi dù đã bật, kể cả khi đi kèm cờ nhẹ", () => {
+  for (const c of [1, 2, 3, 4, 5, 9]) {
     const r = xetTuDang({ khoa: "bật", nhat_ky: [], co: [c] });
     assert.equal(r.tu_duyet, false, `cờ ${c}`);
     assert.match(r.ly_do, new RegExp(`cờ ${c}`));

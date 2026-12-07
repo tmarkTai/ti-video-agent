@@ -2,8 +2,8 @@
 
 ## 1.13.0 (2026-12-04)
 
-- **Tự đăng sau khi dựng** (chủ kênh chốt 04/12/2026). Khoá mới `tu_dang_sau_dung` ở tab `Cấu hình`, mặc định `tắt`, chỉ chủ kênh đổi. Bật thì clip chỉ có cờ nhẹ (hiện là cờ 6: clip quay tự do, clip phát sinh) không dừng chờ duyệt nữa: tự hẹn đăng đúng ngày giờ của kế hoạch rồi báo lại Clip N, giờ, link, caption, bìa.
-- **Vẫn luôn dừng hỏi dù đã bật:** cờ an toàn 1, 2, 3, 4, 5, 7, 8, cờ 9 và mẫu đầu tiên của một kiểu.
+- **Tự đăng sau khi dựng** (chủ kênh chốt 04/12/2026). Khoá mới `tu_dang_sau_dung` ở tab `Cấu hình`, mặc định `tắt`, chỉ chủ kênh đổi. Bật thì clip chỉ có cờ nhẹ (cờ 6: clip quay tự do, clip phát sinh; cờ 7: chỗ nghe không rõ; cờ 8: Kiểm duyệt chưa chắc) không dừng chờ duyệt nữa: tự hẹn đăng đúng ngày giờ của kế hoạch rồi báo lại Clip N, giờ, link, caption, bìa.
+- **Vẫn luôn dừng hỏi dù đã bật:** cờ 1, 2, 3, 4, 5, cờ 9 và mẫu đầu tiên của một kiểu.
 - **Mời bật sau 10 clip duyệt dễ:** cổng đếm số clip chủ kênh Duyệt liền nhau ở bước duyệt clip (Sửa hay Bỏ thì đếm lại); đủ 10 thì hỏi chủ kênh có bật không, không bật thì hỏi lại sau 10 clip nữa.
 - Cổng `scripts/tu-dang-sau-dung.mjs` (thư viện `scripts/lib/tu-dang-sau-dung.mjs`) quyết; `ti-dieu-phoi` ghi dòng `Nhật ký` `tu_duyet` để cửa đăng `review-gate` vẫn nhận đúng một bản ghi chấp nhận. Kênh chưa có khoá chạy y như cũ.
 - Sheet đã có: thêm một dòng `tu_dang_sau_dung` | `tắt` vào tab `Cấu hình`.
