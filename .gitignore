@@ -1,6 +1,7 @@
 .superpowers/
 node_modules/
 config.json
+tests/rieng.local.json
 *.mp4
 *.mov
 *.wav

@@ -1,5 +1,11 @@
 # Ghi chú thay đổi
 
+## 1.14.0 (2026-12-09)
+
+- **Bộ cài công khai.** Không cần tài khoản GitHub hay lời mời: trợ lý lấy bộ cài bằng `git clone https://github.com/…`, không còn bước `gh auth login`. Câu lệnh mở đầu bỏ chữ "dùng gh". Tài liệu chuẩn bị bỏ mục GitHub.
+- **Lời mời lớp hướng dẫn chuyên sâu** ở README, thư gửi người mới, hướng dẫn một trang và cuối buổi cài: liên hệ qua Zalo.
+- Phép kiểm "repo không chứa thông tin riêng" không còn tự ghi chữ riêng trong file test: mẫu chung nằm trong test, chữ riêng của người bảo trì nằm ở `tests/rieng.local.json` (không vào repo). File test giờ cũng bị quét.
+
 ## 1.13.0 (2026-12-04)
 
 - **Tự đăng sau khi dựng** (chủ kênh chốt 04/12/2026). Khoá mới `tu_dang_sau_dung` ở tab `Cấu hình`, mặc định `tắt`, chỉ chủ kênh đổi. Bật thì clip chỉ có cờ nhẹ (cờ 6: clip quay tự do, clip phát sinh; cờ 7: chỗ nghe không rõ; cờ 8: Kiểm duyệt chưa chắc) không dừng chờ duyệt nữa: tự hẹn đăng đúng ngày giờ của kế hoạch rồi báo lại Clip N, giờ, link, caption, bìa.

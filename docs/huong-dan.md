@@ -19,7 +19,6 @@ Làm trước buổi cài, khoảng 30 đến 60 phút. Thiếu mục nào thì 
 | Tài khoản | Để làm gì | Trả tiền |
 |---|---|---|
 | Claude gói Max | Trợ lý chạy mọi việc | Có, 100 USD/tháng (giá kiểm 22/11/2026) |
-| GitHub, đã nhận lời mời vào repo | Lấy bộ cài | Không |
 | Google | Chứa clip, bảng kế hoạch | Không |
 | TikTok và fanpage Facebook bạn là quản trị viên | Nơi đăng | Không |
 | Composio | Hẹn giờ Reels lên fanpage | Không |
@@ -41,14 +40,14 @@ Chi tiết và link: [Chuẩn bị và cài đặt](chuan-bi-va-cai-dat.md), [T�
 Dành một buổi 3 đến 4 giờ liền. Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link repo, xuống dòng rồi dán đúng một câu:
 
 ```text
-Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
+Cài giúp tôi bộ này: lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
 
 Từ đó trợ lý làm lần lượt:
 
 | Trợ lý làm | Bạn làm |
 |---|---|
-| Lấy bộ cài về máy | Đăng nhập GitHub một lần |
+| Lấy bộ cài về máy | Bấm cho phép |
 | Kể cho bạn hệ thống có gì, tốn bao nhiêu | Trả lời đồng ý hay không |
 | Cài công cụ và tải model (chạy nền 20 đến 40 phút) | Gõ mật khẩu máy nếu phải cài Homebrew |
 | Hỏi ý tưởng kênh, câu chuyện của bạn | Kể, đưa bài viết hay ghi âm có sẵn |
@@ -102,3 +101,7 @@ Máy phải thức và app Claude phải mở thì lịch mới chạy: [Treo m�
 | TikTok hay Facebook đòi đăng nhập, xác minh | Bạn tự làm trong Chrome; trợ lý đã tự dừng trên nền tảng đó |
 | Không chắc còn thiếu gì | Ở phiên "Cài đặt", bảo trợ lý chạy `scripts/kiem-dau-vao.mjs` |
 | Muốn gỡ | `bash ~/VideoAgent/repo/uninstall.sh`, rồi làm theo danh sách nó in ra: [An toàn cho máy](an-toan-may.md) |
+
+## 6. Cần người kèm
+
+Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755.

@@ -11,11 +11,13 @@ Bạn chỉ làm: đưa ý tưởng kênh, bấm cho phép những gì cần, du
 
 Được đưa link repo này và nhờ dẫn một người mới: đọc [BAT-DAU.md](BAT-DAU.md) và làm đúng thứ tự trong đó. Không tự điền con số nào tài liệu không ghi.
 
-Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu dưới đây. Người bán gửi câu này cùng các việc cần làm trước; bản đó ở [docs/gui-nguoi-mua.md](docs/gui-nguoi-mua.md).
+Nếu bạn là người mới: mở app Claude trên máy Mac, vào mục Code, dán link repo này kèm câu dưới đây. Bộ cài này công khai và miễn phí, không cần tài khoản GitHub. Các việc cần làm trước ở [docs/gui-nguoi-mua.md](docs/gui-nguoi-mua.md).
 
 ```text
-Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
+Cài giúp tôi bộ này: lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
+
+> **Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755.** Bộ cài dùng tự do; lớp dành cho người muốn được kèm cài đặt và khai thác hết các chức năng.
 
 ## Mười hai việc bộ này làm
 
@@ -74,7 +76,7 @@ Mỗi giai đoạn kết thúc bằng một mẫu để bạn duyệt. Chưa duy
 
 ## Chuẩn bị
 
-Máy Mac chip Apple còn trống 10 GB, điện thoại quay dọc, hai bài nhạc nền có quyền dùng, ý tưởng kênh, danh sách điều công ty bạn cấm nói. Tài khoản: Claude gói Max, GitHub, Google, TikTok, fanpage Facebook, Composio, Telegram. App tự cài trước: Claude, Google Chrome kèm tiện ích Claude in Chrome, Google Drive cho máy tính, Homebrew. Một bộ skill ngoài cần cài thêm là HyperFrames (`npx skills add heygen-com/hyperframes --all`, `install.sh` kiểm và nhắc); không cần repo hay plugin nào khác. Các công cụ còn lại do `install.sh --install` cài.
+Máy Mac chip Apple còn trống 10 GB, điện thoại quay dọc, hai bài nhạc nền có quyền dùng, ý tưởng kênh, danh sách điều công ty bạn cấm nói. Tài khoản: Claude gói Max, Google, TikTok, fanpage Facebook, Composio, Telegram. App tự cài trước: Claude, Google Chrome kèm tiện ích Claude in Chrome, Google Drive cho máy tính, Homebrew. Một bộ skill ngoài cần cài thêm là HyperFrames (`npx skills add heygen-com/hyperframes --all`, `install.sh` kiểm và nhắc); không cần repo hay plugin nào khác. Các công cụ còn lại do `install.sh --install` cài.
 
 Danh sách đầy đủ kèm link và từng bước của buổi cài: [Chuẩn bị và cài đặt](docs/chuan-bi-va-cai-dat.md).
 

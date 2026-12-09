@@ -4,10 +4,9 @@ Người mua chưa vào được repo thì chưa đọc được tài liệu nà
 
 ## Làm trước, khoảng 30 phút
 
-1. Tạo tài khoản GitHub tại https://github.com/signup và gửi tên tài khoản cho người bán. Khi có email mời vào repo, bấm nhận lời mời.
-2. Mua Claude gói Max tại https://claude.com/pricing (100 USD mỗi tháng, giá kiểm ngày 22/11/2026).
-3. Cài app Claude cho Mac tại https://claude.com/download và đăng nhập. Hệ thống chỉ chạy trên máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB; không chạy trên Windows, web hay điện thoại.
-4. Xin quản lý hoặc bộ phận tuân thủ văn bản quy định việc đại lý, nhân viên đăng bài trên mạng xã hội. Lúc cài trợ lý sẽ xin file này để biết điều gì công ty bạn cấm.
+1. Mua Claude gói Max tại https://claude.com/pricing (100 USD mỗi tháng, giá kiểm ngày 22/11/2026).
+2. Cài app Claude cho Mac tại https://claude.com/download và đăng nhập. Hệ thống chỉ chạy trên máy Mac chip Apple (M1 trở lên), còn trống ít nhất 10 GB; không chạy trên Windows, web hay điện thoại.
+3. Xin quản lý hoặc bộ phận tuân thủ văn bản quy định việc đại lý, nhân viên đăng bài trên mạng xã hội. Lúc cài trợ lý sẽ xin file này để biết điều gì công ty bạn cấm.
 5. Dành sẵn một buổi 3 đến 4 giờ liền cho việc cài đặt.
 
 ## Bắt đầu
@@ -15,10 +14,10 @@ Người mua chưa vào được repo thì chưa đọc được tài liệu nà
 Mở app Claude trên máy Mac, vào mục Code, tạo phiên mới, dán link repo, xuống dòng rồi dán đúng một câu này:
 
 ```text
-Cài giúp tôi bộ này: dùng gh lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
+Cài giúp tôi bộ này: lấy repo ở link trên về ~/VideoAgent/repo, đọc BAT-DAU.md trong đó rồi làm hết phần còn lại, hỏi tôi mỗi lần một câu.
 ```
 
-Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có vài lần bạn phải tự gõ trong Terminal (cài Homebrew, đăng nhập GitHub, lưu mã bot Telegram); Claude đọc cho bạn từng dòng. Nếu Claude hỏi cách lấy bộ cài: máy cần Homebrew (https://brew.sh) và công cụ `gh`, rồi `gh auth login` bằng đúng tài khoản GitHub đã được mời. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.
+Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì và tốn bao nhiêu, hỏi bạn có đồng ý không, rồi mới cài. Có vài lần bạn phải tự gõ trong Terminal (cài Homebrew, lưu mã bot Telegram); Claude đọc cho bạn từng dòng. Bộ cài công khai nên Claude tự lấy về, bạn không cần tài khoản GitHub; máy hỏi cài bộ công cụ dòng lệnh thì bấm Install. Khi gõ mật khẩu máy trong Terminal, màn hình không hiện ký tự nào; cứ gõ rồi bấm Enter.
 
 ## Điều cần biết trước khi mua
 
@@ -32,3 +31,7 @@ Từ đó Claude dẫn bạn từng bước: cho bạn xem hệ thống có gì 
 - Câu chuyện nào cũng làm được kênh: lúc cài, trợ lý hỏi để bạn kể ra chuyện của mình; có sẵn bài viết hay ghi âm thì đưa cho nó đọc trước.
 - Trợ lý không bao giờ nhập mật khẩu, không tự like hay follow, không đăng thứ bạn chưa duyệt.
 - Sau buổi cài, việc của bạn khoảng 20 phút mỗi ngày và 1 đến 2 buổi quay mỗi tuần.
+
+## Cần người kèm
+
+Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755.

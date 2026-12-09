@@ -162,7 +162,8 @@ test("BAT-DAU.md: lối vào cho Claude mới, đi đúng thứ tự và không 
   const pos = order.map((w) => t.indexOf(w));
   assert.ok(pos.every((p) => p >= 0), `thiếu mốc: ${order.filter((_, i) => pos[i] < 0)}`);
   assert.deepEqual([...pos].sort((a, b) => a - b), pos, "các mốc phải theo đúng thứ tự");
-  for (const w of ["gh auth login", "gh repo clone", "mật khẩu", "mỗi lần một câu", "đồng ý chi phí", "ý tưởng kênh"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+  for (const w of ["git clone https://github.com/", "mật khẩu", "mỗi lần một câu", "đồng ý chi phí", "ý tưởng kênh"]) assert.ok(t.includes(w), `thiếu: ${w}`);
+  for (const w of ["gh auth login", "lời mời", "riêng tư; người bán"]) assert.ok(!t.includes(w), `bản công khai không còn: ${w}`);
 });
 
 test("CLAUDE.md gửi Claude mới tới BAT-DAU.md khi máy chưa cài", () => {
@@ -233,10 +234,13 @@ test("ti-setup có bước dashboard chung, bước tương tác và bước t�
 });
 
 test("repo không chứa thông tin riêng của bất kỳ kênh hay người nào", () => {
-  const ban = [/phaimuabaohiem/i, /tmark/i, /Ti U40/i, /anh Tài/i, /\bFWD\b/, /@gmail\.com/i, /1452689011268661/, /facebook_[a-z]+-[a-z]+/, /spreadsheets\/d\/1[\w-]{20,}/, /"spreadsheetId": *"1[\w-]{20,}"/, /artifact\/[A-Za-z0-9]{20,}/];
+  // Mẫu chung (dạng của dữ liệu riêng) nằm ngay đây. Chữ riêng của từng người (tên kênh, tên tài khoản, mã trang…) KHÔNG ghi
+  // vào repo: người bảo trì để trong tests/rieng.local.json (mảng chuỗi regex, đã nằm trong .gitignore); có file thì quét thêm.
+  const ban = [/@gmail\.com/i, /facebook_[a-z]+-[a-z]+/, /spreadsheets\/d\/1[\w-]{20,}/, /"spreadsheetId": *"1[\w-]{20,}"/, /artifact\/[A-Za-z0-9]{20,}/, /\/Users\/[a-z][\w.-]{2,}\//];
+  if (has("tests/rieng.local.json")) for (const s of JSON.parse(read("tests/rieng.local.json"))) ban.push(new RegExp(s, "i"));
   const bad = [];
   for (const f of tracked()) {
-    if (/\.(ttf|png|jpg|mp3|svg)$/.test(f) || f === "package-lock.json" || f === "tests/dong-goi.test.mjs") continue;
+    if (/\.(ttf|png|jpg|mp3|svg)$/.test(f) || f === "package-lock.json") continue;
     const t = readFileSync(join(REPO, f), "utf8");
     for (const re of ban) { const m = t.match(re); if (m) bad.push(`${f}: ${m[0]}`); }
   }
@@ -245,7 +249,7 @@ test("repo không chứa thông tin riêng của bất kỳ kênh hay người n
 
 test("phiên bản trong package.json và CHANGELOG ghi phiên bản đó", () => {
   const v = JSON.parse(read("package.json")).version;
-  assert.equal(v, "1.13.0");
+  assert.equal(v, "1.14.0");
   assert.match(read("CHANGELOG.md"), new RegExp(`^## ${v.replace(/\./g, "\\.")} `, "m"));
 });
 
@@ -288,11 +292,12 @@ test("uninstall.sh: tham số lạ thì thoát mã 2 và không gỡ gì", () =>
   assert.ok(lstatSync(join(skills, "ti-setup")).isSymbolicLink());
 });
 
-test("lời nhắn đầu tiên cho người mua: giống nhau ở README và thư gửi người mua, tự đủ để Claude lấy được repo riêng tư", () => {
+test("lời nhắn đầu tiên cho người mua: giống nhau ở README và thư gửi người mua, tự đủ để Claude lấy được repo công khai", () => {
   const m = read("docs/gui-nguoi-mua.md").match(/```text\n([^`]+)\n```/);
   assert.ok(m, "thư gửi người mua có khối lời nhắn");
   assert.ok(read("README.md").includes(m[1]), "README dùng đúng lời nhắn đó");
-  for (const w of ["gh", "~/VideoAgent/repo", "BAT-DAU.md", "mỗi lần một câu"]) assert.ok(m[1].includes(w), `lời nhắn thiếu: ${w}`);
+  for (const w of ["~/VideoAgent/repo", "BAT-DAU.md", "mỗi lần một câu"]) assert.ok(m[1].includes(w), `lời nhắn thiếu: ${w}`);
+  assert.ok(!/\bgh\b/.test(m[1]), "repo công khai: lời nhắn không đòi gh");
 });
 
 test("tài liệu không hứa điều install.sh không làm: skill HyperFrames phải cài bằng lệnh riêng", () => {
@@ -602,4 +607,19 @@ test("tự đăng sau khi dựng: Điều phối hỏi cổng trước khi dừn
   assert.match(hd, /`tu_dang_sau_dung` \(`bật` hoặc `tắt`/);
   assert.match(hd, /^## Tự đăng sau khi dựng$/m);
   assert.match(read("skills/ti-setup/SKILL.md"), /`tu_dang_sau_dung`[^\n]*`tắt`/);
+});
+
+test("bản công khai: không tài liệu nào còn đòi tài khoản GitHub hay lời mời vào repo; file chữ riêng không bị đưa vào repo", () => {
+  for (const f of ["README.md", "BAT-DAU.md", "docs/gui-nguoi-mua.md", "docs/huong-dan.md", "docs/chuan-bi-va-cai-dat.md"]) {
+    const m = read(f).match(/lời mời vào repo|mời (bạn|tài khoản GitHub của họ) vào|nhận lời mời|github\.com\/signup|gh auth login/i);
+    assert.equal(m, null, `${f}: ${m && m[0]}`);
+  }
+  assert.match(read(".gitignore"), /^tests\/rieng\.local\.json$/m);
+  assert.ok(!tracked().includes("tests/rieng.local.json") || !execFileSync("git", ["-C", REPO, "ls-files", "tests/rieng.local.json"], { encoding: "utf8" }).trim());
+});
+
+test("lời mời lớp hướng dẫn chuyên sâu: cùng một câu, có Zalo liên hệ, ở README, thư gửi người mua, hướng dẫn và lối vào cho Claude", () => {
+  const cau = "Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755.";
+  for (const f of ["README.md", "docs/gui-nguoi-mua.md", "docs/huong-dan.md", "BAT-DAU.md"]) assert.ok(read(f).includes(cau), `${f} thiếu lời mời lớp`);
+  assert.match(read("BAT-DAU.md"), /cuối buổi cài[^\n]*Zalo 0948117755/i, "Claude của người mới nói lời mời này một lần ở cuối buổi cài");
 });

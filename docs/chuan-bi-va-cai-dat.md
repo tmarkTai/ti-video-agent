@@ -18,7 +18,6 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 | Tài khoản | Đăng ký ở | Trả tiền |
 |---|---|---|
 | Claude, gói Max | https://claude.com/pricing | Có |
-| GitHub (để nhận bộ cài; người bán mời bạn vào repo) | https://github.com/signup | Không |
 | Google (Drive, Sheets) | https://accounts.google.com | Không |
 | TikTok, mở được TikTok Studio | https://www.tiktok.com/tiktokstudio | Không |
 | Fanpage Facebook mà bạn là quản trị viên | https://www.facebook.com/pages/create | Không |
@@ -34,7 +33,7 @@ Khâu cài đặt là khâu cực nhất. Dồn 3 đến 4 giờ liền cho xong
 - [ ] Google Drive cho máy tính, đã đăng nhập và đồng bộ: https://www.google.com/drive/download
 - [ ] Homebrew: https://brew.sh
 
-- [ ] GitHub CLI (`gh`) để lấy bộ cài: trợ lý cài bằng Homebrew ở bước đầu.
+- [ ] `git` để lấy bộ cài: máy Mac hỏi cài bộ công cụ dòng lệnh ở lần đầu, bấm Install.
 
 FFmpeg, Node, whisper, yt-dlp và model chép lời do `install.sh --install` cài. Bộ skill HyperFrames là thứ duy nhất lấy từ nơi khác: `install.sh` kiểm và nhắc lệnh `npx skills add heygen-com/hyperframes --all`, trợ lý chạy lệnh đó khi bạn đồng ý. Không cần repo hay plugin nào khác.
 

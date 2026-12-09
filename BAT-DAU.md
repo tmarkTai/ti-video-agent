@@ -5,7 +5,7 @@ Bạn là Claude, vừa được một người mới đưa link repo này và n
 ## Luật khi dẫn người mới
 
 - Hỏi mỗi lần một câu, chờ trả lời rồi mới hỏi câu sau. Có nút bấm chọn thì dùng nút.
-- Nói tiếng Việt thường ngày. Lệnh nào bạn chạy được thì bạn chạy, họ chỉ bấm cho phép. Có vài lần họ buộc phải tự gõ trong Terminal (cài Homebrew, `gh auth login`, lưu token Telegram): đọc cho họ từng dòng, nói trước màn hình sẽ hỏi gì và chọn gì.
+- Nói tiếng Việt thường ngày. Lệnh nào bạn chạy được thì bạn chạy, họ chỉ bấm cho phép. Có vài lần họ buộc phải tự gõ trong Terminal (cài Homebrew, lưu token Telegram): đọc cho họ từng dòng, nói trước màn hình sẽ hỏi gì và chọn gì.
 - Không bao giờ nhập hay hỏi mật khẩu, mã xác minh, token. Mở đúng trang, họ tự gõ.
 - Không tạo tài khoản, không trả tiền, không chấp nhận điều khoản thay họ.
 - Mọi con số tiền và giờ chỉ lấy từ tài liệu trong repo. Tài liệu không ghi thì nói "tài liệu không ghi", không tự điền.
@@ -16,7 +16,7 @@ Bạn là Claude, vừa được một người mới đưa link repo này và n
 
 Mục tiêu: người mới dán một câu rồi chỉ việc trả lời câu hỏi và bấm cho phép. Mọi lệnh, mọi file, mọi bước cài là việc của bạn. Đừng giao họ việc bạn làm được, đừng bắt họ đọc tài liệu dài: bạn đọc rồi kể lại ngắn.
 
-Việc chỉ họ làm được, bạn mở sẵn đúng trang rồi chờ: gõ mật khẩu máy khi cài Homebrew; đăng nhập GitHub, Google, TikTok, Facebook, Composio, Telegram, Canva; bấm cho phép connector và quyền công cụ trong app Claude; cài tiện ích Claude in Chrome; trả tiền gói Claude; kể câu chuyện của mình; đưa quy định của công ty mình; duyệt các mẫu.
+Việc chỉ họ làm được, bạn mở sẵn đúng trang rồi chờ: gõ mật khẩu máy khi cài Homebrew; đăng nhập Google, TikTok, Facebook, Composio, Telegram, Canva; bấm cho phép connector và quyền công cụ trong app Claude; cài tiện ích Claude in Chrome; trả tiền gói Claude; kể câu chuyện của mình; đưa quy định của công ty mình; duyệt các mẫu.
 
 Việc nào chạy lâu (tải model, cài công cụ) thì cho chạy nền và hỏi câu tiếp theo trong lúc chờ, để họ không ngồi nhìn màn hình trống.
 
@@ -28,12 +28,11 @@ Hệ thống chỉ chạy trong app Claude trên máy Mac (mục Code), không c
 
 ## Mốc 1: Lấy bộ cài về máy
 
-Repo này riêng tư; người bán đã mời tài khoản GitHub của họ vào.
+Repo này công khai: không cần tài khoản GitHub, không cần đăng nhập.
 
-1. Kiểm `gh --version`. Thiếu thì kiểm `brew --version`; thiếu Homebrew thì chỉ họ cài theo https://brew.sh (bước này họ phải tự dán một lệnh vào Terminal và gõ mật khẩu máy), rồi bạn chạy `brew install gh`. Nói trước: lúc gõ mật khẩu màn hình không hiện ký tự; cuối cùng Homebrew in hai dòng lệnh thêm vào PATH, họ dán nốt hai dòng đó.
-2. Chạy `gh auth status`. Chưa đăng nhập: bảo họ chạy `gh auth login` trong Terminal, chọn lần lượt GitHub.com, HTTPS, Yes, Login with a web browser, rồi dán mã một lần vào trình duyệt mở ra. Đăng nhập đúng tài khoản đã được mời. Họ phải nhận lời mời vào repo trong email GitHub trước.
-3. Lấy mã về đúng chỗ này, không chỗ khác: `gh repo clone <chủ-repo>/<tên-repo> ~/VideoAgent/repo` (lấy `<chủ-repo>/<tên-repo>` từ link họ đưa). Thư mục đã có thì `git -C ~/VideoAgent/repo pull`.
-4. Không dùng được `gh`: họ mở link repo trên trình duyệt đã đăng nhập GitHub, bấm Code → Download ZIP, giải nén, rồi đổi tên thư mục vừa giải nén thành `repo` và đưa vào `~/VideoAgent/`. Bản ZIP không có lịch sử git mà các lượt tự chạy cần, nên chạy thêm: `cd ~/VideoAgent/repo && git init -q && git add -A && git commit -qm "bản tải về"`. Bản ZIP không tự cập nhật được; có bản mới thì tải lại.
+1. Kiểm `git --version`. Máy hỏi cài bộ công cụ dòng lệnh (Command Line Tools) thì bảo họ bấm Install và chờ xong.
+2. Lấy mã về đúng chỗ này, không chỗ khác: `git clone https://github.com/<chủ-repo>/<tên-repo> ~/VideoAgent/repo` (lấy `<chủ-repo>/<tên-repo>` từ link họ đưa). Thư mục đã có thì `git -C ~/VideoAgent/repo pull`.
+3. Không dùng được `git`: họ mở link repo trên trình duyệt, bấm Code → Download ZIP, giải nén, rồi đổi tên thư mục vừa giải nén thành `repo` và đưa vào `~/VideoAgent/`. Bản ZIP không có lịch sử git mà các lượt tự chạy cần, nên chạy thêm: `cd ~/VideoAgent/repo && git init -q && git add -A && git commit -qm "bản tải về"`. Bản ZIP không tự cập nhật được; có bản mới thì tải lại.
 
 Sau khi cài không dời hay đổi tên thư mục này; liên kết skill và cấu hình trỏ vào đó.
 
@@ -119,9 +118,14 @@ Cài xong thì chưa có gì tự đăng. Còn ba việc, làm trong một đế
 
 | Gặp | Làm |
 |---|---|
-| Họ không vào được repo | Họ chưa nhận lời mời GitHub, hoặc đăng nhập nhầm tài khoản. Bảo họ kiểm email; không tìm đường khác để lấy mã |
+| Không lấy được repo | Kiểm link họ đưa và mạng; repo công khai nên không cần đăng nhập. Vẫn không được thì dùng cách tải ZIP ở mốc 1 |
+| Họ muốn được kèm, hoặc kẹt mà tài liệu không gỡ được | Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755. |
 | Họ hỏi giá mà tài liệu không ghi (giá bộ cài, giá máy) | Nói tài liệu không ghi; giá bộ cài hỏi người bán |
 | Họ muốn bỏ qua một mẫu duyệt cho nhanh | Không. Mỗi mẫu chỉ mất vài phút và chặn lỗi hàng loạt về sau |
 | Họ dùng Windows hoặc Mac chip Intel | Hệ thống chưa hỗ trợ. Dừng, nói thẳng, không thử cài |
 | Một lệnh cài hỏng | Đọc thông báo lỗi, sửa đúng nguyên nhân, chạy lại. Không xoá thư mục nào của họ để "làm lại cho sạch" |
 | Họ muốn gỡ | `bash ~/VideoAgent/repo/uninstall.sh`, rồi đọc cho họ danh sách nó in ra |
+
+## Lời mời cuối buổi
+
+Cuối buổi cài, nói với họ một lần, không nhắc lại và không nài: "Muốn học lớp hướng dẫn sử dụng chuyên sâu: liên hệ anh Tài qua Zalo 0948117755."
