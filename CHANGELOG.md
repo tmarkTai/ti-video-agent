@@ -1,10 +1,23 @@
 # Ghi chú thay đổi
 
-## 1.14.0 (2026-12-09)
+## 1.15.0 (2026-12-09)
 
 - **Bộ cài công khai.** Không cần tài khoản GitHub hay lời mời: trợ lý lấy bộ cài bằng `git clone https://github.com/…`, không còn bước `gh auth login`. Câu lệnh mở đầu bỏ chữ "dùng gh". Tài liệu chuẩn bị bỏ mục GitHub.
 - **Lời mời lớp hướng dẫn chuyên sâu** ở README, thư gửi người mới, hướng dẫn một trang và cuối buổi cài: liên hệ qua Zalo.
 - Phép kiểm "repo không chứa thông tin riêng" không còn tự ghi chữ riêng trong file test: mẫu chung nằm trong test, chữ riêng của người bảo trì nằm ở `tests/rieng.local.json` (không vào repo). File test giờ cũng bị quét.
+## 1.14.0 (2026-12-08)
+
+Chủ kênh chốt 08/12/2026.
+
+- **Dựng xong là duyệt.** Khoá `tu_dang_sau_dung` trống nay là `bật`. Bật thì clip có cờ 3, 5, 6, 7, 8 và cả mẫu đầu tiên tự duyệt, tự hẹn đăng; Điều phối ghi `Nhật ký` `anh_quyet` `Duyệt` kèm `nguon: tu_dang_sau_dung (…08/12/2026…)` (hằng `NGUON_TU_DUYET`). Dòng `tu_duyet` cũ vẫn được nhận.
+- **Quy định cứng tự xử lý, không hỏi:** cờ 1, 2, 4, 9 (`CO_TU_XU_LY`) → cổng trả `tu_xu_ly`, Điều phối giao Dựng bỏ đoạn hình hay câu, Biên kịch viết lại chữ hoặc tự quyết từ nhạy cảm (`giu` khi không vi phạm luật nền tảng, `che` hay ghi âm khác khi vi phạm). Tự sửa 3 lần một ngày không xong mới hỏi. Chỉ còn hỏi chủ kênh khi thiếu nguyên liệu.
+- **Không dùng khối che.** Dựng để `cat.json.covers` rỗng (`references/che.md` chỉ liệt kê rủi ro); `nap-cat --kiem` cảnh báo khi còn khối che; Kiểm duyệt coi `lop-che` còn trong `index.html` là lỗi kỹ thuật và chỉ cho đạt rủi ro khi đã cắt cảnh.
+- **Thương hiệu được để lộ:** khoá mới `thuongHieuChoLo` trong `config.json` (mảng tên). Logo, biển hiệu, áo, màn hình của thương hiệu đó trên hình không còn là cờ 1 hay cờ 8 (chỉ ghi `log`). Chữ do kênh viết vẫn quét `bannedTerms` như cũ.
+- **Việc giao chủ kênh luôn kèm lời đọc hay kịch bản:** `Yêu cầu` của dòng `Nguyên liệu` `Thu âm` có `LỜI ĐỌC:`, dòng `Quay` có `KỊCH BẢN QUAY:`; tin nhắc chép nguyên; `clip_ngan` kèm lời đọc sẵn.
+- **Gói tự đăng TikTok** luôn chép nguyên khối giờ hẹn và caption, kể cả khi Facebook dừng và khi nhắc lại hằng ngày.
+- **Clip lẻ tự đánh số:** clip không có dòng `Kế hoạch tháng` được thêm vào đầu vào `so-clip.mjs` theo ngày đăng để có Clip N và "Ngày N/90", không hỏi.
+- Skill mới `ti-bao-cao` (`/ti-bao-cao`) và script `scripts/bao-cao.mjs`: báo cáo chỉ đọc bốn phần.
+- Máy đang chạy: thêm `"thuongHieuChoLo": ["<tên>"]` vào `config.json` nếu muốn để lộ nhận diện nơi làm; chạy lại `install.sh` (hay tự link `skills/ti-bao-cao`).
 
 ## 1.13.0 (2026-12-04)
 

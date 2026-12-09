@@ -127,11 +127,12 @@ Tên kênh, nhãn tập, lời kêu gọi, dòng phụ thẻ kết và màu (`ma
 | Điều phối (`ti-dieu-phoi`) | Đọc Sheet, nhập clip thô, giao việc cho các vai khác chạy song song, ghi nhật ký, gửi thông báo |
 | Biên kịch (`ti-bien-kich`) | Kế hoạch tháng, kịch bản, tiêu đề, caption, hashtag |
 | Phân cảnh (`ti-phan-canh`) | Xem và nghe clip thô, gom thành câu chuyện, ghép với dòng kế hoạch |
-| Dựng (`ti-dung`) | Dựng clip bằng HyperFrames: cắt, phụ đề, tiêu đề, che vùng nhạy cảm, người que |
+| Dựng (`ti-dung`) | Dựng clip bằng HyperFrames: cắt, phụ đề, tiêu đề, người que; rủi ro nhìn thấy thì để nguyên hoặc cắt cảnh, không dùng khối che |
 | Kiểm duyệt (`ti-kiem-duyet`) | Rà 8 cờ rủi ro và thông số kỹ thuật trên bản nháp, rồi kiểm lại bản cuối được đăng |
 | Tương tác (`ti-tuong-tac`) | Hai phiên chăm sóc kênh mỗi ngày: đọc trang quản trị, tìm clip cùng ngách, soạn comment chờ duyệt, đăng comment đã duyệt |
 | Quét trend (`ti-trend`) | Ba ngày một lần: đọc hashtag và chủ đề đang nổi trên TikTok, Facebook, Instagram, đối chiếu số liệu kênh mình, chấm qua cổng trend trong máy; trend thật mạnh thì thêm một clip lẻ và mở lệnh quay |
 | Content hình (`ti-content-hinh`, `ti-lam-hinh`) | Mỗi tuần một lần: hỏi bạn mở tuần sau, soạn bảy bài hình qua cổng trong máy, bạn duyệt một lần, rồi lắp hình theo nhận diện và hẹn giờ đăng; mỗi ngày kênh có hai bài (một clip, một hình) |
+| Báo cáo (`ti-bao-cao`) | Gõ `/ti-bao-cao`: kế hoạch tới đâu, đã lên sóng và đã hẹn tới ngày mấy trên TikTok và Facebook, bạn cần bổ sung gì (kèm lời đọc hay kịch bản quay), trợ lý đang làm gì. Chỉ đọc Sheet |
 | Đăng bài (`ti-dang-bai`) | Chuẩn bị gói đăng TikTok cho bạn, hẹn giờ Reels trên fanpage Facebook (Composio) |
 
 ## Lịch tự chạy

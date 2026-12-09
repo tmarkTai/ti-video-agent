@@ -5,8 +5,9 @@
  *
  * <file.json> = {"khoa": "<tu_dang_sau_dung ở tab Cấu hình>", "nhat_ky": [mọi dòng tab Nhật ký, đúng thứ tự, tên cột làm khoá],
  *                "co": [số cờ của review.json], "mau_dau": true|false}
- * In một dòng JSON: {ok, tu_duyet, ly_do, dem, nen_hoi, cau_hoi, viec_moi}.
- *   tu_duyet = true: clip được coi như chủ kênh đã Duyệt ở bước duyệt clip (chỉ khi khoá bật và clip chỉ có cờ nhẹ).
+ * In một dòng JSON: {ok, tu_duyet, tu_xu_ly, ly_do, dem, nen_hoi, cau_hoi, viec_moi}.
+ *   tu_duyet = true: clip được coi như chủ kênh đã Duyệt ở bước duyệt clip (khoá bật hay trống, không dính quy định cứng).
+ *   tu_xu_ly = [cờ]: cờ quy định cứng (1, 2, 4, 9): Điều phối giao sửa cho an toàn rồi kiểm lại, không hỏi chủ kênh.
  *   nen_hoi = true: gửi `cau_hoi` cho chủ kênh và nối một dòng Nhật ký có Việc = `viec_moi`.
  * Thoát 1: sai cách dùng, file hỏng, dữ liệu sai dạng.
  */

@@ -19,6 +19,7 @@ const DEFAULTS = {
   fbDelayDays: 1,
   maxUploadsPerRun: 3,
   bannedTerms: [],
+  thuongHieuChoLo: [],
   holidays: [],
   vocabulary: "",
   profileDir: "~/VideoAgent/browser-profile",
@@ -81,6 +82,9 @@ export function loadConfig(path = DEFAULT_CONFIG_PATH) {
   }
   if (cfg.contentHinh.gio === cfg.postTimeFacebook) {
     throw new Error(`contentHinh.gio (${cfg.contentHinh.gio}) trùng giờ đăng Reel Facebook: bài hình và clip sẽ chen nhau, chọn giờ khác.`);
+  }
+  if (!Array.isArray(cfg.thuongHieuChoLo) || !cfg.thuongHieuChoLo.every((t) => typeof t === "string" && t.trim())) {
+    throw new Error(`thuongHieuChoLo không hợp lệ: ${JSON.stringify(cfg.thuongHieuChoLo)} (mảng tên thương hiệu được để lộ trên hình, ví dụ ["Hãng A"]).`);
   }
   if (!PHASES.includes(cfg.phase)) {
     throw new Error(`phase không hợp lệ: "${cfg.phase}" (chỉ nhận ${PHASES.join(" hoặc ")}).`);

@@ -17,6 +17,7 @@
   "channelHashtag": "",
   "maxUploadsPerRun": 3,
   "bannedTerms": [],
+  "thuongHieuChoLo": [],
   "holidays": [],
   "vocabulary": "",
   "sensitiveList": "~/PLACEHOLDER/tu-nhay-cam.json",

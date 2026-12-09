@@ -245,7 +245,7 @@ Hẹn xong: Duyệt (dán link vào Ghi chú nếu có). Chưa kịp: Sửa (em 
   - clip nhẹ mà công cụ Chrome không nhận file: "Clip <SO>: công cụ Chrome không nhận file (<lý do nguyên văn>) nên em không hẹn được: anh đăng tay TikTok clip này giúp em."
   Chủ kênh nhìn câu này là biết clip nào phần mình.
 - `ghi_lich` TikTok: `outputs` có `Hẹn TikTok` (giờ Việt Nam `YYYY-MM-DD HH:MM`, `bỏ` khi `Bỏ`) và `Link TikTok`. `ghi_lich` Facebook, `schedule_facebook`: `outputs` có `Hẹn Facebook`, `Link Facebook`.
-- Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` câu "Gói đăng TikTok đã sẵn ở <OUT>/dang-tiktok.txt, anh hẹn được ngay" (chế độ `chrome`: đặt câu mở đầu "Clip <SO> …" ở trên ngay trước câu này). Câu hỏi TikTok được hỏi sau khi Facebook xong.
+- Facebook dừng (`calling`, giờ ngoài khoảng, `Lỗi`): trả trạng thái dừng của Facebook như mục 4 và nối vào `needs_owner` nguyên **khối nhờ hẹn TikTok** ở trên (giờ và caption nguyên văn, bỏ dòng Facebook; chế độ `chrome`: đặt câu mở đầu "Clip <SO> …" ở trên ngay trước khối), không bao giờ chỉ một câu trỏ tới `dang-tiktok.txt`. Câu hỏi TikTok được hỏi sau khi Facebook xong.
 - Điều kiện mục 1 không đạt: `ok:false`, `next` = trạng thái hiện tại, `log` nêu điều kiện. Lỗi luôn kèm: nền tảng, chữ lỗi hoặc mã thoát nguyên văn, việc chủ kênh cần làm.
 
 ## 7. Lần đăng thử có chủ kênh theo dõi (trước khi bật tự đăng)

@@ -53,9 +53,10 @@ test("kiemFile + CLI: quét covers[].box (cat.json) và scenes[].risks[].box (cl
   assert.equal(r.status, 0, r.stdout);
 });
 
-test("lời skill: chỗ dựng covers.box (che.md) kẹp bằng kepHop; Kiểm duyệt ghi toạ độ đã kẹp", () => {
+test("lời skill: che.md liệt kê rủi ro bằng kepHop và không tạo khối che (08/12); Kiểm duyệt ghi toạ độ đã kẹp", () => {
   const che = readFileSync(join(import.meta.dirname, "..", "skills", "ti-dung", "references", "che.md"), "utf8");
   assert.match(che, /kepHop/);
+  assert.match(che, /cat\.covers = \[\]/);
   const kd = readFileSync(join(import.meta.dirname, "..", "skills", "ti-kiem-duyet", "SKILL.md"), "utf8");
   assert.match(kd, /hop-che\.mjs/);
 });

@@ -290,8 +290,8 @@ Mọi giây là **giây trên timeline đã cắt**. Tên trường đúng như 
 | `voice` | `{"src":"media/loi.wav"}` (phát từ 0 s) |
 | `music` | `{"src":"media/nhac.mp3","level_db":-19}` hoặc `null`. Kênh có `am_thanh.duyet`: `{"src":"media/nhac.mp3","tron":true}` đúng như `am-thanh.mjs` in (mục 3), không có `level_db` |
 | `sfx` | Chỉ kênh có `am_thanh.duyet`: `{"src":"media/hieu-ung.wav"}` khi `am-thanh.mjs` in khối đó; in `null` thì bỏ khối |
-| `punchIn[]` | Mỗi chỗ nối giữa hai đoạn `both` liền nhau cùng một file (bước nhảy hình): `{start: chỗ nối, end: +1,5–2,5 s, scale: 1.15–1.25, x, y}`; không chồng nhau, không chồng khối che. Có cảnh `video` hợp thì chèn cutaway thay vì zoom |
-| `covers[]` | Mục 5 |
+| `punchIn[]` | Mỗi chỗ nối giữa hai đoạn `both` liền nhau cùng một file (bước nhảy hình): `{start: chỗ nối, end: +1,5–2,5 s, scale: 1.15–1.25, x, y}`; không chồng nhau. Có cảnh `video` hợp thì chèn cutaway thay vì zoom |
+| `covers[]` | Luôn `[]` (mục 5: không dùng khối che) |
 | `stickman[]` | Người que nhỏ đè lên cảnh quay (bảng dưới); không trùng thời gian một cảnh `scenes` |
 | `title` | Từ `clip.json.title`: `text` = câu bỏ `[ ]`, `highlight` = cụm trong `[ ]`, `start` 0, `end` đặt vào một khoảng ngừng giữa hai từ trong 2,5–3,0 s. Lời liền mạch, không có khoảng ngừng nào trong 2,5–3,0 s: bỏ trống `end` (= 2,8 s); phụ đề bắt đầu đúng ở 2,8 s (`nap-phu-de` tự dời nhóm vắt qua) |
 | `cover` | Mục 6 |
@@ -315,13 +315,13 @@ Bảng trên cho `stickman[]` và cảnh người que đều theo **cảm xúc c
 
 **Phụ đề sau thẻ tiêu đề** [giả thuyết để thử, theo nghiên cứu kênh]: phụ đề hiện từ lúc thẻ tiêu đề tắt tới thẻ kết, không tắt giữa chừng. `nap-phu-de` đọc `title` trong `data/cat.json`: bỏ các từ kết thúc trước `title.end` (thẻ tiêu đề nói thay chúng), dời nhóm vắt qua tới đúng `title.end`, và nối liền hai nhóm cách nhau dưới 0,3 s; không sửa tay `phu-de.json` cho việc này. Chọn `title.end` ở khoảng ngừng để không cắt đôi một từ.
 
-## 5. Che vùng nhạy cảm (`covers`)
+## 5. Rủi ro nhìn thấy: không che, cắt cảnh khi phải cắt
 
-Chỉ rủi ro **nhìn thấy** mới thành khối che: cờ 2, 3, 4 (`box: null` = che cả khung, chỉ cho ba cờ này), và cờ 1, 8 khi có `box`. Cờ 1, 7 trong lời nói không che: cắt chữ đó bằng `scenes[].bo` (mục 3). Rủi ro của cảnh `use: "audio"` không bao giờ thành khối che. Viết `video[]` xong thì chạy lệnh trong `references/che.md`, rồi:
+**Không bao giờ dùng khối che** (mặt, bảng hiệu, giấy; chủ kênh chốt 08/12/2026): `cat.json.covers` luôn `[]`, không tạo `lop-che`; `nap-cat --kiem` cảnh báo nếu còn khối nào, Kiểm duyệt coi khối che còn trong `index.html` là lỗi kỹ thuật. Rủi ro nhìn thấy trong `risks` (cờ 1, 2, 3, 4, 8) xử lý theo `references/che.md`:
 
-- Che cả khung làm mất hình: ưu tiên bỏ đoạn đó khỏi `video[]` và lấp bằng cảnh khác hoặc một cảnh người que.
-- Khối che không bám chuyển động và tính toạ độ trên khung trước khi zoom.
-- Giai đoạn `an_danh`: mặt chủ kênh (cờ 3) che bằng `kind: "dau"` suốt thời gian thấy mặt, hoặc bỏ cảnh. Thấy vùng nhạy cảm mà `risks` không ghi: vẫn thêm khối che, ghi `log`.
+- **Để nguyên:** mặt chủ kênh (cờ 3), nhận diện thương hiệu trong `config.thuongHieuChoLo` (ví dụ nơi chủ kênh làm), tên người, số điện thoại, số tiền nhìn thấy mà không vi phạm luật nền tảng. Ghi `log`.
+- **Bỏ đoạn hình đó khỏi `video[]`** (lấp bằng cảnh khác hoặc một cảnh người que) khi dính quy định cứng: số thu nhập, hoa hồng, lương trên hình; thông tin khách (mặt khách, giấy tờ, hợp đồng, màn hình có thông tin khách); thông tin con; tài liệu nội bộ, đề thi (cờ 2); số tài khoản, số thẻ, mã QR; hoặc thứ vi phạm luật nền tảng. Thấy thứ như vậy mà `risks` không ghi: vẫn bỏ đoạn đó, ghi `log`.
+- Cờ 1, 7 trong lời nói không liên quan hình: cắt chữ đó bằng `scenes[].bo` (mục 3). Rủi ro của cảnh `use: "audio"` không bao giờ đụng tới hình.
 
 ## 6. Ảnh bìa (mọi clip)
 
@@ -373,7 +373,7 @@ node tools/nap-phu-de.mjs data/phu-de.json --tu-khoa "cụm 1, cụm 2" && node 
 ```bash
 cd "$P" && npx --yes hyperframes@0.9.77 check --snapshots
 D=".hyperframes/artifacts/snapshots/$(ls -t .hyperframes/artifacts/snapshots | head -1)"; ls "$D"
-npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và cuối mỗi khối che>,<mỗi punch-in>,<giữa mỗi cảnh người que>,<mỗi chỗ nối lời>
+npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<hai bên mỗi chỗ bỏ đoạn hình có rủi ro>,<mỗi punch-in>,<giữa mỗi cảnh người que>,<mỗi chỗ nối lời>
 ```
 
 `check` phải 0 lỗi. Rồi **mở bằng Read mọi ảnh** trong `$D` và các khung `snapshot --at`. Qua `check` mà chưa nhìn ảnh là chưa xong. Khung 0 phải là ảnh bìa.
@@ -384,11 +384,11 @@ npx --yes hyperframes@0.9.77 snapshot --at 0,0.2,<title.end + 0.2>,<đầu và c
 |---|---|
 | Thẻ kết báo `line_unread` | Khung `snapshot --at` ở cuối clip thấy đủ chữ thì bỏ qua, ghi `log` |
 | Chữ lớn báo `line_unread` sau khi tách một cảnh thành hai | Không tách cảnh có chữ lớn để giữ nhịp: cảnh mới hiện lại chữ từ đầu nên người xem không kịp đọc. Gộp lại một cảnh (chữ hiện một lần) và giữ nhịp ≤ 2,5 s bằng đồ vật / cử động trong cảnh đó; cảnh chữ lớn dài hơn 2,5 s mà `nap-cat` cảnh báo nhịp thì để nguyên, ghi `log` |
-| Khối che đến muộn, đi sớm | Khung `snapshot --at` ở hai đầu mỗi khối: nội dung đã bị che kín |
+| Đoạn rủi ro còn sót ở chỗ cắt | Khung `snapshot --at` ở hai bên mỗi chỗ bỏ đoạn hình: thứ phải cắt không còn ở khung nào |
 | Cảnh người que rối | `references/nguoi-que.md` (bảng "Kiểm") |
 | Tiếng vỡ hoặc nhạc át lời | Chuẩn độ to duy nhất: **lời `media/loi.wav` −16 LUFS** (`cut-voice` chuẩn hoá và in `lufs`; −17 đến −15 là đạt; đo trên clip mẫu: −16,4). Bản xuất với nhạc `level_db` −19: `ffmpeg -hide_banner -i renders/nhap.mp4 -af ebur128=peak=true -f null - 2>&1 \| tail -12` ra Integrated khoảng −13,4 LUFS (−14,5 đến −12,5), True peak ≤ −1 dBFS. Lệch thì xem lại lời hoặc `level_db`, không tự chỉnh mức của khuôn. Lời phải rõ hơn hẳn nhạc; không rõ thì hạ `level_db`. **Kênh có `am_thanh`:** chuẩn là `am-thanh.mjs --kiem` thoát 0, `data/am-thanh.json.dinh_tron_dbfs` ≤ −1, `nhac.duoi_loi_khi_noi_db` trong 4–12 (chỉ để bắt lỗi thô; `null` = clip quá ngắn để đo hay không nhạc, bỏ qua số này); bản xuất Integrated −14,5 tới −12 LUFS, True peak ≤ −1 dBFS (cao hơn `loi.wav` chừng 3 LU là bình thường: lời mono phát ra cả hai kênh). Lệch thì chạy lại `am-thanh.mjs`; vẫn lệch thì ghi `log`, không tự đổi `kenh.json.am_thanh` |
 | Giây đầu chết | Từ đầu tiên trong `phu-de.may.json` bắt đầu ≤ 0,3 s; khung 0,2 s có hình đang chạy và thẻ tiêu đề |
-| Độ dài lệch mục tiêu | 40–60 s, clip mốc (`clip.json.moc: true`) tối đa 80 s [sàn 40 s: clip rớt người xem thường do câu mở yếu, không phải do dài]: 60–80 s mà không phải clip mốc thì ghi `log` ("dài <D> s, Biên kịch nên cắt câu"). **Dài hơn 60 s** → không xuất: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"do_dai"`, `log` "dài <D> s" (Điều phối giao Biên kịch bỏ câu, rồi dựng lại). Em không tự cắt ý, không tăng tốc lời quá 1,1×. **Ngắn hơn 40 s** (bản nháp, mọi `loai`) → không chỉ ghi `log`: vẫn xuất nháp và bản cuối, rồi trả `needs_owner` = "Clip <mã> chỉ dài <D> s (dưới 40 s). Duyệt = đăng bản ngắn này, Sửa = thu thêm lời (ghi vào Ghi chú cần nói thêm gì)", `outputs["Chờ vì"]` = `clip_ngan`, `next` = `Chờ anh` (Điều phối hỏi chủ kênh trước Kiểm duyệt). `Nhật ký` của mã (trong lời giao việc) đã có `anh_quyet` `Duyệt` với `clip_ngan` → không hỏi lại |
+| Độ dài lệch mục tiêu | 40–60 s, clip mốc (`clip.json.moc: true`) tối đa 80 s [sàn 40 s: clip rớt người xem thường do câu mở yếu, không phải do dài]: 60–80 s mà không phải clip mốc thì ghi `log` ("dài <D> s, Biên kịch nên cắt câu"). **Dài hơn 60 s** → không xuất: `ok:false`, `next` = trạng thái hiện tại, `outputs.can_bien_kich` = `"do_dai"`, `log` "dài <D> s" (Điều phối giao Biên kịch bỏ câu, rồi dựng lại). Em không tự cắt ý, không tăng tốc lời quá 1,1×. **Ngắn hơn 40 s** (bản nháp, mọi `loai`) → không chỉ ghi `log`: vẫn xuất nháp và bản cuối, rồi trả `needs_owner` = "Clip <mã> chỉ dài <D> s (dưới 40 s). Duyệt = đăng bản ngắn này, Sửa = thu thêm lời theo LỜI ĐỌC dưới đây. LỜI ĐỌC: (1) … (2) …" (em viết sẵn 2–4 câu nối đúng ý clip, đủ bù tới khoảng 45 s; chủ kênh chốt 08/12/2026: việc giao thu âm luôn kèm lời đọc đầy đủ), `outputs["Chờ vì"]` = `clip_ngan`, `next` = `Chờ anh` (Điều phối hỏi chủ kênh trước Kiểm duyệt). `Nhật ký` của mã (trong lời giao việc) đã có `anh_quyet` `Duyệt` với `clip_ngan` → không hỏi lại |
 
 ## 9. Dời giờ sau khi đã dựng (`shift-times`)
 
@@ -449,7 +449,7 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 
 | Ý nghĩ | Thực tế |
 |---|---|
-| "Làm mờ cho nhanh, trông cũng kín" | Chỉ hình đặc. Mờ khôi phục được |
+| "Làm mờ hay đặt khối che cho nhanh" | Không che, không mờ (08/12/2026). Hoặc để nguyên, hoặc bỏ đoạn hình |
 | "Chủ kênh sửa trong Studio rồi, nạp lại công cụ cho sạch" | Đè mất sửa đổi của họ. Chỉ khi ghi chú `Sửa` cho phép |
 | "Cờ 7 trong lời, che cả khung cho chắc" | Rủi ro trong lời sửa bằng cắt chữ (`bo`), không che hình |
 | "Ghép lời bằng ffmpeg concat cho nhanh" | Chỉ `cut-voice.mjs`: nối chéo mờ, trừ `bo` đúng, không hụt tiếng ở mép |
@@ -472,7 +472,7 @@ Mỗi lần ghi đè `renders/nhap.mp4`, `renders/cuoi.mp4`, `renders/bia.jpg`. 
 {"role":"dung","code":"0912-01","ok":true,"next":"Đang dựng","flags":[],
  "outputs":{"Bản nháp":"<P>/renders/nhap.mp4","File cuối":"<MEDIA>/Xuất ra/Clip 05 - 0912-03_ten-ngan/clip.mp4","canh_bao":[]},
  "needs_owner":null,
- "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; che mặt người lạ 12,3–14,0 s; dấu dự án …"}
+ "log":"52,4 s; bìa canh; timing dtw; caption-sync ok 0,08 s; 2 punch-in; 1 cảnh người que; bỏ đoạn hình mặt khách 12,3–14,0 s; dấu dự án …"}
 ```
 
 `outputs.canh_bao` (mảng, có thể rỗng): điều Kiểm duyệt cần nghe lại, hiện là câu lạ của mục 3c. Lỗi: `ok:false`, `next` = trạng thái hiện tại, `log` nói bước hỏng, lệnh đã chạy, dòng lỗi. Cần chủ kênh quyết (không che kín được mặt, xin chạy lại công cụ đè sửa đổi Studio) → `next` = `Chờ anh`, `outputs["Chờ vì"]` = `hoi`, `needs_owner` một câu.

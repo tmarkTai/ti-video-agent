@@ -204,3 +204,14 @@ test("loadConfig: contentHinh có mặc định, điền thiếu, và chặn gi�
   viet({ postTimeFacebook: "08:00" });
   assert.throws(() => loadConfig(p), /trùng giờ đăng Reel Facebook/);
 });
+
+test("thuongHieuChoLo: mặc định rỗng; nhận mảng tên; sai dạng thì báo lỗi", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cfg-"));
+  const p = join(dir, "config.json");
+  writeFileSync(p, JSON.stringify({}));
+  assert.deepEqual(loadConfig(p).thuongHieuChoLo, []);
+  writeFileSync(p, JSON.stringify({ thuongHieuChoLo: ["Hãng A"] }));
+  assert.deepEqual(loadConfig(p).thuongHieuChoLo, ["Hãng A"]);
+  writeFileSync(p, JSON.stringify({ thuongHieuChoLo: "Hãng A" }));
+  assert.throws(() => loadConfig(p), /thuongHieuChoLo/);
+});

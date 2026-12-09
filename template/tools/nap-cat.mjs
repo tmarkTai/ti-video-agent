@@ -521,6 +521,8 @@ export function validateCut(cut, kenh = {}, opt = {}) {
     if (!COVER_KINDS.includes(c.kind || "hinh")) err(`${w}: kind phải là "hinh" hoặc "dau".`);
     if (c.label != null && typeof c.label !== "string") err(`${w}: label phải là chữ (hoặc "" để trống).`);
   });
+  // chủ kênh chốt 08/12/2026: không bao giờ dùng khối che; rủi ro nhìn thấy thì bỏ đoạn hình đó khỏi video[]
+  if (covers.length) warnings.push(`covers: còn ${covers.length} khối che — quy định 08/12/2026 không dùng khối che: bỏ đoạn hình có rủi ro khỏi video[] (lấp cảnh khác) rồi để covers rỗng.`);
 
   // người que
   const sm = Array.isArray(cut.stickman) ? cut.stickman : cut.stickman == null ? [] : (err("stickman phải là mảng."), []);
