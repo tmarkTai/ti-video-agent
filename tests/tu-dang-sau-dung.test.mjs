@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { xetTuDang, demDuyetDe, CO_TU_DUYET, SO_CLIP_MOI_HOI } from "../scripts/lib/tu-dang-sau-dung.mjs";
+import { xetTuDang, demDuyetDe, CO_TU_DUYET, CO_TU_XU_LY, NGUON_TU_DUYET, SO_CLIP_MOI_HOI } from "../scripts/lib/tu-dang-sau-dung.mjs";
 
 const CLI = join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), "scripts", "tu-dang-sau-dung.mjs");
 let t = 0;
@@ -37,7 +37,8 @@ test("mời bật: đủ 10 clip duyệt liền và khoá chưa bật thì hỏi
   assert.equal(r.dem, 10);
   assert.match(r.cau_hoi, /tu_dang_sau_dung/);
   assert.match(r.cau_hoi, /10 clip/);
-  assert.equal(xetTuDang({ khoa: "", nhat_ky: duyet(12), co: [] }).nen_hoi, true);
+  // khoá trống = bật (chủ kênh chốt 08/12/2026): không mời nữa
+  assert.equal(xetTuDang({ khoa: "", nhat_ky: duyet(12), co: [] }).nen_hoi, false);
 });
 
 test("mời bật: đã hỏi rồi thì chỉ hỏi lại sau khi có thêm 10 clip duyệt liền kể từ lần hỏi; đã bật thì không hỏi nữa", () => {
@@ -48,32 +49,40 @@ test("mời bật: đã hỏi rồi thì chỉ hỏi lại sau khi có thêm 10 
   assert.equal(xetTuDang({ khoa: "bật", nhat_ky: duyet(30), co: [] }).nen_hoi, false);
 });
 
-test("tự duyệt: khoá bật và clip chỉ có cờ nhẹ thì qua; khoá tắt thì luôn dừng hỏi", () => {
-  assert.deepEqual(CO_TU_DUYET, [6, 7, 8]);
+test("tự duyệt (08/12/2026): khoá bật hay trống thì clip dựng xong là đã duyệt, kể cả cờ 3, 5, 6, 7, 8; khoá tắt thì dừng hỏi", () => {
+  assert.deepEqual(CO_TU_DUYET, [3, 5, 6, 7, 8]);
   const bat = (co, them = {}) => xetTuDang({ khoa: "bật", nhat_ky: [], co, ...them });
-  assert.equal(bat([6]).tu_duyet, true);
-  assert.equal(bat([7]).tu_duyet, true);
-  assert.equal(bat([8]).tu_duyet, true);
-  assert.equal(bat([6, 7, 8]).tu_duyet, true);
+  for (const c of CO_TU_DUYET) assert.equal(bat([c]).tu_duyet, true, `cờ ${c}`);
+  assert.equal(bat([3, 6, 7, 8]).tu_duyet, true);
+  assert.deepEqual(bat([3, 8]).tu_xu_ly, []);
+  assert.equal(xetTuDang({ khoa: "", nhat_ky: [], co: [3] }).tu_duyet, true);
   assert.equal(xetTuDang({ khoa: "tắt", nhat_ky: duyet(20), co: [6] }).tu_duyet, false);
-  assert.equal(xetTuDang({ khoa: "", nhat_ky: [], co: [6] }).tu_duyet, false);
+  assert.deepEqual(xetTuDang({ khoa: "tắt", nhat_ky: [], co: [4] }).tu_xu_ly, []);
   // không cờ thì không cần tự duyệt: clip sạch vốn đã đi thẳng
   assert.equal(bat([]).tu_duyet, false);
+  assert.match(NGUON_TU_DUYET, /08\/12/);
 });
 
-test("tự duyệt: cờ 1, 2, 3, 4, 5 và cờ 9 luôn dừng hỏi dù đã bật, kể cả khi đi kèm cờ nhẹ", () => {
-  for (const c of [1, 2, 3, 4, 5, 9]) {
+test("quy định cứng (cờ 1, 2, 4, 9): không hỏi chủ kênh, không tự duyệt, trả tu_xu_ly để giao sửa cho an toàn", () => {
+  assert.deepEqual(CO_TU_XU_LY, [1, 2, 4, 9]);
+  for (const c of CO_TU_XU_LY) {
     const r = xetTuDang({ khoa: "bật", nhat_ky: [], co: [c] });
     assert.equal(r.tu_duyet, false, `cờ ${c}`);
+    assert.deepEqual(r.tu_xu_ly, [c]);
     assert.match(r.ly_do, new RegExp(`cờ ${c}`));
-    assert.equal(xetTuDang({ khoa: "bật", nhat_ky: [], co: [6, c] }).tu_duyet, false, `cờ 6 + ${c}`);
   }
+  const r = xetTuDang({ khoa: "bật", nhat_ky: [], co: [3, 4, 9, 8] });
+  assert.equal(r.tu_duyet, false);
+  assert.deepEqual(r.tu_xu_ly, [4, 9]);
 });
 
-test("tự duyệt: mẫu đầu tiên của một kiểu luôn dừng hỏi dù đã bật", () => {
+test("mẫu đầu tiên: khoá bật thì cũng tự duyệt (kể cả clip không cờ), khoá tắt thì dừng hỏi", () => {
   const r = xetTuDang({ khoa: "bật", nhat_ky: [], co: [6], mau_dau: true });
-  assert.equal(r.tu_duyet, false);
+  assert.equal(r.tu_duyet, true);
   assert.match(r.ly_do, /mẫu đầu tiên/);
+  assert.equal(xetTuDang({ khoa: "bật", nhat_ky: [], co: [], mau_dau: true }).tu_duyet, true);
+  assert.equal(xetTuDang({ khoa: "bật", nhat_ky: [], co: [4], mau_dau: true }).tu_duyet, false);
+  assert.equal(xetTuDang({ khoa: "tắt", nhat_ky: [], co: [], mau_dau: true }).tu_duyet, false);
 });
 
 test("dữ liệu sai thì báo lỗi, không tự cho qua", () => {

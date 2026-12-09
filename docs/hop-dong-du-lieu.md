@@ -225,7 +225,7 @@ Câu hỏi không gắn với mã nào là một **dòng hỏi** ở tab `Nguyê
 
 **Tab `Cấu hình`** (hai cột `Khoá` | `Giá trị`)
 
-`giai_doan` (`an_danh` hoặc `lo_dien`), `tu_dang` (`bật` hoặc `tắt`), `tu_dang_sau_dung` (`bật` hoặc `tắt`, trống = `tắt`; mục "Tự đăng sau khi dựng"), `gio_dang_tiktok` (`HH:MM`), `gio_dang_facebook` (`HH:MM`), `kenh_tiktok` (tên tài khoản, không có @), `page_facebook` (mã số của trang, chỉ để chủ kênh đọc: mã trang dùng khi đăng luôn lấy từ `config.facebookPageId`), `ten_page_facebook`, `khoa_ke_hoach_thang` (tháng đã khoá, dạng `YYYY-MM`).
+`giai_doan` (`an_danh` hoặc `lo_dien`), `tu_dang` (`bật` hoặc `tắt`), `tu_dang_sau_dung` (`bật` hoặc `tắt`, trống = `bật` từ 08/12/2026; mục "Tự đăng sau khi dựng"), `gio_dang_tiktok` (`HH:MM`), `gio_dang_facebook` (`HH:MM`), `kenh_tiktok` (tên tài khoản, không có @), `page_facebook` (mã số của trang, chỉ để chủ kênh đọc: mã trang dùng khi đăng luôn lấy từ `config.facebookPageId`), `ten_page_facebook`, `khoa_ke_hoach_thang` (tháng đã khoá, dạng `YYYY-MM`).
 
 Giờ chạy định kỳ: hằng ngày 08:00 và 20:00; các việc ngày 20, 23, 24, 25 chạy lúc 09:00; báo cáo tuần Chủ nhật 20:00.
 
@@ -280,7 +280,7 @@ TikTok: số trong TikTok Studio, trang phân tích của từng video (`tiktok.
 
 - `Mã` + `STT` (1, 2, … trong một mã) là khoá của dòng; không đánh lại số.
 - `Loại`: `Quay` hoặc `Thu âm`.
-- `Cần gì`: một câu nói thứ cần có. `Yêu cầu`: hướng dẫn quay/thu làm được bằng điện thoại trong vài phút (Biên kịch viết, mục "Đường dây truyện"), kèm độ dài cần, ví dụ `≥ 20 s dùng được`.
+- `Cần gì`: một câu nói thứ cần có. `Yêu cầu`: hướng dẫn quay/thu làm được bằng điện thoại trong vài phút (Biên kịch viết, mục "Đường dây truyện"), kèm độ dài cần, ví dụ `≥ 20 s dùng được`. **Bắt buộc kèm lời đọc hoặc kịch bản đầy đủ** (chủ kênh chốt 08/12/2026): dòng `Thu âm` có phần `LỜI ĐỌC:` chép nguyên văn từng câu chủ kênh cần đọc (đúng giọng kênh, đủ độ dài); dòng `Quay` có phần `KỊCH BẢN QUAY:` liệt kê từng cảnh (quay gì, góc máy, bao nhiêu giây, câu nói kèm nếu có). Dòng hỏi không có việc thu/quay thì không cần. Thiếu phần đó → Điều phối giao Biên kịch bổ sung trước khi báo.
 - `Hạn`: `YYYY-MM-DD`, ngày của buổi quay/thu mà dòng thuộc về.
 - `Trạng thái`: `Đã có`, `Thiếu`, `Nên làm lại`, `Dùng luôn`. Agent quyết ba giá trị đầu theo mục "Chuẩn nguyên liệu"; `Dùng luôn` chỉ được ghi sau khi chủ kênh chọn `Dùng luôn`.
 - `File`: tên thư mục `_inbox` của file đang dùng cho dòng (trống khi `Thiếu`). `Nhận xét`: kết luận theo chuẩn kèm một câu lý do.
@@ -370,9 +370,9 @@ Rủi ro của tám cờ trong nguyên liệu (mặt, biển số, giấy tờ) 
 8. Kiểm duyệt không chắc về bất kỳ điều nào ở trên; hoặc hình cho biết nhà, nơi làm, giấy tờ của chủ kênh (số nhà hay biển hiệu sát nơi ở, bảng tên nơi làm).
 9. Lời hoặc phụ đề có từ nhạy cảm với nền tảng (hit `action` `canh_bao` hay `de_nghi_che`, mọi tier) chưa được chủ kênh quyết; hoặc tiêu đề, caption, hashtag, bìa có một hit như vậy (luôn là cờ 9). Cờ 9 không thuộc tám cờ an toàn: nó dừng clip để chủ kênh quyết (mục "Từ nhạy cảm với nền tảng"), không dựa vào khối che hình hay cắt chữ.
 
-**Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường. Chỉ thứ cho biết nhà, nơi làm hay giấy tờ của chủ kênh mới là cờ.
+**Không phải cờ:** mốc phố, toà nhà công cộng, cảnh đường phố, biển hiệu cửa hàng ngoài đường; logo, biển hiệu, áo, màn hình của thương hiệu trong `config.thuongHieuChoLo` (nhìn thấy trên hình, chủ kênh cho để lộ). Chỉ thứ cho biết nhà, nơi làm hay giấy tờ của chủ kênh mới là cờ.
 
-Che vùng nhạy cảm bằng hình đặc (`cover` trong `template/`), không dùng làm mờ. Che cả khung (`box: null`) chỉ dùng cho cờ 2, 3, 4. Cờ 1 và 7 trong lời nói được sửa bằng cách cắt chữ đó khỏi lời (`scenes[].bo`); rủi ro chỉ có trong tiếng không bao giờ thành khối che.
+**Không dùng khối che** (chủ kênh chốt 08/12/2026): không che mặt, bảng hiệu, giấy bằng khối đặc hay làm mờ; `cat.json.covers` luôn rỗng. Rủi ro nhìn thấy hoặc để nguyên (mặt chủ kênh; thương hiệu trong `config.thuongHieuChoLo`, ví dụ nơi chủ kênh làm; tên người, số điện thoại, số tiền không vi phạm luật nền tảng), hoặc bỏ đoạn hình đó khỏi `video[]` (quy định cứng: thu nhập, thông tin khách, thông tin con, tài liệu nội bộ, số tài khoản, QR, thứ vi phạm luật nền tảng). Cờ 1 và 7 trong lời nói được sửa bằng cách cắt chữ đó khỏi lời (`scenes[].bo`); rủi ro chỉ có trong tiếng không bao giờ thành khối che.
 
 ## Từ nhạy cảm với nền tảng
 
@@ -387,7 +387,7 @@ Một số từ trong lời nói dễ làm clip bị nền tảng hạn chế. D
 - **Dựng áp quyết:** `cat` → khoảng của hit vào `scenes[].bo`; `che` → che tiếng trên `media/loi.wav` (giờ timeline) và che chữ trong phụ đề; `thu_lai` chỉ dựng khi có `thay_bang` (câu cũ vào `bo`); mục chưa `quyet`, hay `thu_lai` chưa có `thay_bang` → không dựng. Che chữ phụ đề của `che` luôn là `***`.
 - **Che tiếng:** `node scripts/mask-voice.mjs <voice.wav> --ranges <json|@file> --out <wav> [--mode beep|tone_down|cut] [--sfx <file>]`. `beep` (mặc định) im lời trong khoảng và trộn một hiệu ứng nhẹ cùng độ dài; `tone_down` chỉ hạ 30 dB; `cut` bỏ khoảng và trả `removed`/`pieces` để dời phụ đề bằng `shift-times.mjs`. Độ dài giữ nguyên với `beep`/`tone_down`.
 - **Che chữ:** quyết `che` luôn che chữ phụ đề bằng `***` (`maskCaptionText(text, hit, {maskStyle: "stars"})`, `scripts/lib/sensitive.mjs`); cụm bị tách qua hai nhóm phụ đề thì mỗi nhóm che phần của mình. Kiểu chữ cái đầu và `…` ("nợ xấu" → "n x…") chỉ là mặc định của hàm, quy trình không dùng.
-- **Quy tắc:** từ đã che thì giữ che ở cả phụ đề và ảnh bìa (không để chữ gốc lộ ở nơi khác). Che tiếng bằng hiệu ứng KHÔNG BAO GIỜ dùng cho tám cờ an toàn: những cờ đó vẫn xử lý như cũ (cắt chữ bằng `scenes[].bo`, hay che hình bằng khối đặc). Chủ kênh quyết từng hit, agent không quyết thay.
+- **Quy tắc:** từ đã che thì giữ che ở cả phụ đề và ảnh bìa (không để chữ gốc lộ ở nơi khác). Che tiếng bằng hiệu ứng KHÔNG BAO GIỜ dùng cho tám cờ an toàn: những cờ đó vẫn xử lý như cũ (cắt chữ bằng `scenes[].bo`, hay bỏ đoạn hình). Khoá `tu_dang_sau_dung` tắt: chủ kênh quyết từng hit. Bật hay trống (08/12/2026): Biên kịch tự quyết theo luật nền tảng — `giu` khi không vi phạm (ví dụ "mua bảo hiểm": cứ để), `che` hay ghi âm khác của chủ kênh khi vi phạm — và ghi `de_xuat` = `quyet` kèm lý do.
 
 ## Quy tắc chung của mọi vai
 
@@ -485,11 +485,12 @@ Hai hướng kênh: thấy mặt (`giai_doan` = `lo_dien`, bộ cài khuyên) v�
 
 ## Tự đăng sau khi dựng
 
-Clip không có cờ vốn đi thẳng từ Kiểm duyệt sang đăng. Clip có cờ dừng ở `Chờ anh` (`Chờ vì` = `kiem_duyet`) chờ chủ kênh. Khoá `tu_dang_sau_dung` ở tab `Cấu hình` (chỉ chủ kênh đổi, mặc định `tắt`) cho clip chỉ có **cờ nhẹ** bỏ qua bước chờ đó.
+Clip không có cờ vốn đi thẳng từ Kiểm duyệt sang đăng. Khoá `tu_dang_sau_dung` ở tab `Cấu hình` (chỉ chủ kênh đổi; **trống = `bật`**, chủ kênh chốt 08/12/2026: "clip dựng xong là coi như anh đã duyệt") cho clip có cờ, và mẫu đầu tiên của một kiểu, bỏ qua bước chờ chủ kênh. `tắt` thì clip có cờ dừng ở `Chờ anh` (`Chờ vì` = `kiem_duyet`) như cũ.
 
-- **Cổng quyết:** `node scripts/tu-dang-sau-dung.mjs --in <file.json>` in `{ok, tu_duyet, ly_do, dem, nen_hoi, cau_hoi, viec_moi}`.
-- **Cờ nhẹ** = hằng số `CO_TU_DUYET` ở đầu `scripts/lib/tu-dang-sau-dung.mjs`, hiện là cờ 6 (kịch bản khác kế hoạch: clip quay tự do, clip phát sinh), cờ 7 (chép lời có chỗ nghe không rõ) và cờ 8 (Kiểm duyệt không chắc, hoặc hình cho biết nhà, nơi làm). Cờ 1, 2, 3, 4, 5, cờ 9 và mẫu đầu tiên của một kiểu **luôn** dừng hỏi, kể cả khi khoá bật. Clip tự qua nhờ cờ 7 hay 8 thì tin báo sau khi đăng ghi rõ cờ đó để chủ kênh xem lại.
-- `tu_duyet` = `true` → Điều phối nối `Nhật ký` `Việc` = `tu_duyet` (có `accepted=` như dòng `anh_quyet`), clip đi tiếp tới `Sẵn sàng` và đăng theo `Ngày đăng`, `Giờ` của kế hoạch; hẹn xong thì báo chủ kênh Clip N, giờ, link, caption, bìa.
+- **Cổng quyết:** `node scripts/tu-dang-sau-dung.mjs --in <file.json>` in `{ok, tu_duyet, tu_xu_ly, ly_do, dem, nen_hoi, cau_hoi, viec_moi}`.
+- **Tự duyệt** = hằng số `CO_TU_DUYET` ở đầu `scripts/lib/tu-dang-sau-dung.mjs`: cờ 3 (mặt chủ kênh: không che), 5 (giọng AI: bật nhãn AI), 6, 7, 8; cả mẫu đầu tiên. Tin báo sau khi đăng ghi rõ cờ để chủ kênh xem lại.
+- **Quy định cứng** = `CO_TU_XU_LY`: cờ 1 (số thu nhập, lời hứa, lời mời, tên công ty ngoài `config.thuongHieuChoLo`), 2 (tài liệu nội bộ), 4 (thông tin khách, thông tin con, số tài khoản, QR), 9 (từ nhạy cảm). Không hỏi chủ kênh, không tự duyệt: Điều phối giao sửa cho an toàn (bỏ đoạn hình, bỏ câu bằng `bo`, Biên kịch viết lại chữ, cờ 9 tự quyết `giu` khi không vi phạm luật nền tảng, `che` hay ghi âm thay khi vi phạm) rồi kiểm lại; tự sửa 3 lần một ngày không xong mới hỏi. Không bao giờ dùng khối che hình.
+- `tu_duyet` = `true` → Điều phối nối `Nhật ký` `Việc` = `anh_quyet`, `Kết quả` = `Duyệt`, `Ghi chú` = `kiem_duyet | <NGUON_TU_DUYET> | <ly_do> | accepted=<JSON>` (nguồn ghi rõ là theo lời chủ kênh chốt, không phải chủ kênh bấm), clip đi tiếp tới `Sẵn sàng` và đăng theo `Ngày đăng`, `Giờ` của kế hoạch; hẹn xong thì báo chủ kênh Clip N, giờ, link, caption, bìa. Dòng `tu_duyet` cũ (trước 08/12/2026) vẫn được nhận như một lần Duyệt.
 - **Mời bật:** cổng đếm số lần chủ kênh `Duyệt` liền nhau ở bước duyệt clip (`anh_quyet` có `Ghi chú` bắt đầu bằng `kiem_duyet`; `Sửa` hay `Bỏ` thì đếm lại từ 0; bản cắt `<mã>-fb` không cộng thêm). Đủ 10 và khoá chưa bật → `nen_hoi`, Điều phối gửi `cau_hoi` và nối `Nhật ký` `Việc` = `moi_tu_dang_sau_dung`. Chủ kênh không bật thì hỏi lại sau 10 clip duyệt liền nữa.
 - Không vai nào ghi `tu_dang_sau_dung`. `tu_dang` = `tắt` vẫn giữ mọi clip ở `Sẵn sàng`.
 

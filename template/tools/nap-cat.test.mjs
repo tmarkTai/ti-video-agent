@@ -649,3 +649,11 @@ test("kênh thấy mặt (nguoi_que: false): thẻ kết không tự thêm ngư�
   assert.equal(JSON.parse(bia(THAY_MAT).replace(/&quot;/g, '"')).nguoi, "khong");
   assert.equal(JSON.parse(bia(KENH).replace(/&quot;/g, '"')).nguoi, "co");
 });
+
+test("covers không rỗng: --kiem cảnh báo quy định 08/12 (không dùng khối che)", () => {
+  const c = base();
+  assert.ok(c.covers.length > 0);
+  assert.ok(validateCut(c, KENH).warnings.some((m) => /không dùng khối che/.test(m)));
+  c.covers = [];
+  assert.ok(!validateCut(c, KENH).warnings.some((m) => /không dùng khối che/.test(m)));
+});
